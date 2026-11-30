@@ -111,6 +111,7 @@ button.nav-grupo:hover { color: #8fd8f5; }
 .verde { color: var(--ok); }
 .ambar { color: var(--warn); }
 .rojo { color: var(--error); }
+.tabla small.rojo { color: var(--error); }
 
 .grilla { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .caja { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
@@ -357,6 +358,7 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-ventas th:nth-child(2), .t-ventas td:nth-child(2), .t-ventas th:nth-child(5), .t-ventas td:nth-child(5) { display: none; }
   .t-tareas th:nth-child(2), .t-tareas td:nth-child(2), .t-tareas th:nth-child(4), .t-tareas td:nth-child(4) { display: none; }
   .t-tareas td, .t-tareas th { padding-inline: 8px; }
+  .t-materiales th:nth-child(2), .t-materiales td:nth-child(2), .t-materiales th:nth-child(3), .t-materiales td:nth-child(3) { display: none; }
   .saldo-mini { display: block; }
   .t-ventas td, .t-ventas th { padding-inline: 8px; }
   .caja .t-ventas td, .caja .t-ventas th { padding-inline: 5px; }

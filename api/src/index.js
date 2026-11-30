@@ -3,7 +3,7 @@
 // - Panel de gestión: ingreso con usuario y contraseña, y lectura/escritura de sus datos.
 // Cada registro del panel se guarda como JSON en la tabla docs (col, id); ver schema.sql.
 
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales"];
 const MAX_ITEMS = 50, MAX_CANT = 99;
 
 export default {
@@ -459,7 +459,7 @@ export const PERMISOS = ["ventas", "feria", "pendientes", "clientes", "productos
 // Qué permiso hace falta para escribir cada colección (alcanza con uno de la lista).
 const ESCRIBE = { ventas: ["ventas", "feria", "pendientes"], clientes: ["clientes", "ventas", "feria"], productos: ["productos", "ventas", "feria"],
   gastos: ["reportes"], medios: ["medios"], usuarios: ["usuarios"], cajas: ["feria"], mensajes: ["mensajes"], resenas: ["reportes"], cupones: ["productos"], avisos: ["productos", "ventas"],
-  tareas: ["ventas", "feria", "pendientes", "productos"] };
+  tareas: ["ventas", "feria", "pendientes", "productos"], materiales: ["productos"] };
 const puedeEscribir = (q, col) => (ESCRIBE[col] || []).some((x) => q.permisos.includes(x));
 // Lectura: sin estos permisos, los clientes llegan solo con id y nombre (sin WhatsApp ni correo) y los gastos no llegan.
 const VE_CLIENTES = ["ventas", "pendientes", "clientes", "reportes"];
@@ -629,7 +629,7 @@ async function datos(env, desde, quien) {
   for (const x of results) {
     let d = JSON.parse(x.data);
     if ((x.col === "gastos" && !veGastos) || (x.col === "avisos" && !veClientes && !d?._borrado)) d = null;
-    if (x.col === "productos" && !veCosto && d) delete d.costo;
+    if ((x.col === "productos" || x.col === "materiales") && !veCosto && d) delete d.costo;
     if (x.col === "clientes" && !veClientes && d) d = { id: d.id, nombre: d.nombre, ...(d._borrado ? { _borrado: true } : {}) };
     if (d && r[x.col] && !d.espera) r[x.col].push(d); // pedidos de la tienda sin pagar: el panel no los ve hasta que se pagan
     hasta = Math.max(hasta, x.actualizado);

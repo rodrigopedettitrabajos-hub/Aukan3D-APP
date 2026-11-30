@@ -129,6 +129,7 @@ db.cupones ||= []; // antes de V0.74
 db.avisos ||= []; // antes de V0.75
 db.cajas ||= []; // datos guardados antes del modo feria
 db.tareas ||= []; // antes de V0.84
+db.materiales ||= []; // antes de V0.85
 function avisoPedidos(n) {
   if (n) notificar(n === 1 ? "Llegó 1 pedido nuevo de la tienda." : `Llegaron ${n} pedidos nuevos de la tienda.`);
 }
@@ -242,7 +243,7 @@ function avisar(t, deshacer) {
 }
 
 // --- Navegación ---
-const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes",
+const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos" };
 const PINTAR = {};
@@ -271,7 +272,7 @@ $("#nav").addEventListener("click", (e) => { if (e.target.closest("a")) menuMovi
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classList.contains("menu-abierto")) { menuMovil(false); $("#menu-movil").focus(); } });
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" ? "mensajes" : v === "stock" || v === "cupones" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" ? "mensajes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -376,6 +377,8 @@ function pintarAlertas() {
     const listos = db.avisos.filter((x) => !x._borrado && !x.avisado && productoDe(x.producto)?.stock > 0).length;
     if (listos) a.push([`${plural(listos, "cliente")} ${listos === 1 ? "espera" : "esperan"} aviso: ya tenés stock de lo que pidieron.`, "#stock", "Avisar"]);
     const bajos = db.productos.filter(bajoMinimo);
+    const mat = db.materiales.filter(bajoMinimo);
+    if (mat.length) a.push([`Por agotarse: ${mat.length === 1 ? mat[0].nombre : plural(mat.length, "material", "materiales")}. Hay que comprar.`, "#materiales", "Ver", () => { $("#materiales-filtro").value = "bajo"; }]);
     if (bajos.length) a.push([`Stock bajo: ${bajos.length === 1 ? bajos[0].nombre + " tiene" : plural(bajos.length, "producto") + " tienen"} menos que el mínimo.`, "#stock", "Ver", () => { $("#stock-filtro").value = "bajo"; }]);
   }
   if (API && !PRUEBAS && puede("accesos")) {
@@ -1547,6 +1550,52 @@ fc.addEventListener("submit", (e) => {
   $("#d-carga").close(); guardar(); repintar();
   avisar(`Se cargaron ${n} ${n === 1 ? "producto" : "productos"}.`);
 });
+// --- Materiales: filamentos e insumos, con stock y aviso cuando quedan menos que el mínimo ---
+const cantidad = (n, unidad) => `${(+n || 0).toLocaleString("es-UY", { maximumFractionDigits: 2 })} ${unidad === "unidad" ? (n === 1 ? "unidad" : "unidades") : unidad}`;
+$("#materiales-filtro").addEventListener("input", () => PINTAR.materiales());
+PINTAR.materiales = () => {
+  const f = $("#materiales-filtro").value;
+  const lista = db.materiales.filter((m) => !m._borrado && (!f || (f === "bajo" ? bajoMinimo(m) : m.tipo === f))).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre));
+  $("#materiales-lista").replaceChildren(tabla(["Material", "Distribuidor", "#Costo", "#Stock", ""], lista.map((m) => el("tr", {},
+    td(el("span", {}, el("b", { textContent: m.nombre }), el("small", { textContent: [m.tipo, m.material, m.color].filter(Boolean).join(" · ") }))),
+    td(m.proveedor || "—"), td(m.costo ? `${plata(m.costo)} / ${m.unidad === "unidad" ? "u." : m.unidad}` : "—", "num"),
+    td(el("span", {}, cantidad(m.stock, m.unidad), bajoMinimo(m) ? el("small", { className: "rojo", textContent: "Por agotarse", title: `Mínimo: ${cantidad(m.minimo, m.unidad)}` }) : ""), "num"),
+    td(el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar ${m.nombre}`, onclick: () => abrirMaterial(m) }), "num"))),
+  f === "bajo" ? "No hay materiales por agotarse." : "Todavía no hay materiales. Cargá el primero con \"+ Material\".", "t-materiales"));
+};
+let materialEdit = null;
+function abrirMaterial(m) {
+  materialEdit = m;
+  const f = $("#f-material");
+  f.reset();
+  for (const k of ["tipo", "nombre", "material", "color", "proveedor", "unidad"]) if (m?.[k]) f[k].value = m[k];
+  for (const k of ["costo", "stock", "minimo"]) f[k].value = m?.[k] || "";
+  $("#lista-proveedores").replaceChildren(...[...new Set(db.materiales.map((x) => x.proveedor).filter(Boolean))].map((p) => el("option", { value: p })));
+  $("#d-material-t").textContent = m ? "Editar material" : "Nuevo material";
+  $("#borrar-material").hidden = !m;
+  $("#material-error").textContent = "";
+  $("#d-material").showModal();
+}
+$("#nuevo-material").addEventListener("click", () => abrirMaterial(null));
+$("#borrar-material").addEventListener("click", () => {
+  const m = materialEdit;
+  db.materiales = db.materiales.filter((x) => x !== m);
+  guardar(); $("#d-material").close(); PINTAR.materiales();
+  avisar(`Borramos ${m.nombre}.`, () => { db.materiales.push(m); guardar(); PINTAR.materiales(); });
+});
+$("#f-material").addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const f = e.target, num = (k) => Math.max(+f[k].value || 0, 0);
+  const nombre = f.nombre.value.trim() || [f.material.value.trim(), f.color.value.trim().toLowerCase()].filter(Boolean).join(" ");
+  if (!nombre) { e.preventDefault(); $("#material-error").textContent = "Poné un nombre (o el material y el color)."; return; }
+  const m = materialEdit || { id: "mat" + Date.now().toString(36) };
+  Object.assign(m, { tipo: f.tipo.value, nombre, material: f.material.value.trim(), color: f.color.value.trim(), proveedor: f.proveedor.value.trim(),
+    costo: Math.round(num("costo")), unidad: f.unidad.value, stock: Math.round(num("stock") * 100) / 100, minimo: Math.round(num("minimo") * 100) / 100 });
+  if (!materialEdit) db.materiales.push(m);
+  guardar(); PINTAR.materiales();
+  avisar(`${m.nombre} guardado.`);
+});
+
 // --- Códigos de descuento (la tienda los valida en el servidor: /api/cupon y al hacer el pedido) ---
 const hoyUy = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const usosCupon = (c) => db.ventas.filter((v) => !v._borrado && v.cupon === c.id).length;
@@ -1855,7 +1904,7 @@ $("#f-usuario").addEventListener("submit", (e) => {
 
 // --- Base de datos (solo dev) ---
 const MB = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)).toLocaleString("es-UY") + " KB" : (b / 1048576).toLocaleString("es-UY", { maximumFractionDigits: 1 }) + " MB");
-const NOMBRE_COL = { tareas: "Tareas", productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
+const NOMBRE_COL = { tareas: "Tareas", materiales: "Materiales", productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
 PINTAR.base = async () => {
   const caja = $("#base-estado");
   try {

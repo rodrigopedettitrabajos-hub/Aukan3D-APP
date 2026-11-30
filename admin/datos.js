@@ -10,7 +10,7 @@ const mesDe = (fecha) => (fecha.length > 10 ? diaLocal(new Date(fecha)) : fecha)
 
 const DESCUENTO = "descuento"; // renglón de descuento (código) dentro de los items: el total ya lo resta; no es un producto
 // Stock bajo: el producto tiene un mínimo (lo que querés tener hecho) y hay menos que eso.
-const bajoMinimo = (p) => !p._borrado && p.minimo > 0 && (p.stock || 0) < p.minimo;
+const bajoMinimo = (p) => !p._borrado && p.minimo > 0 && (p.stock || 0) < p.minimo; // productos y materiales
 const ORIGEN = { web: "Tienda web", local: "En persona", feria: "Feria" };
 // De dónde vino el cliente (Instagram, WhatsApp…): si se anotó, manda sobre el tipo.
 const tipoVenta = (v) => v.canal || ORIGEN[v.origen] || "En persona";
@@ -239,6 +239,9 @@ function datosEjemplo(catalogo, ahora = Date.now()) {
     { id: "m3", nombre: "Mercado Pago", detalle: "Link o QR de la tienda" }, { id: "m4", nombre: "Tarjeta (POS)", detalle: "" },
   ];
   const db = { version: 1, ultimo: 1040, productos, clientes, usuarios, medios, ventas: [], gastos: [], cajas: [],
+    materiales: [{ id: "m1", tipo: "Filamento", nombre: "PLA negro", material: "PLA", color: "Negro", proveedor: "Filamentos UY", costo: 900, unidad: "kg", stock: 3, minimo: 2 },
+      { id: "m2", tipo: "Filamento", nombre: "PETG transparente", material: "PETG", color: "Transparente", proveedor: "Impresoras 3D Montevideo", costo: 1100, unidad: "kg", stock: 0.5, minimo: 1 },
+      { id: "m3", tipo: "Otro insumo", nombre: "Pegamento instantáneo", material: "", color: "", proveedor: "Ferretería", costo: 120, unidad: "unidad", stock: 4, minimo: 2 }],
     tareas: [{ id: "t1", titulo: "Imprimir 3 llaveros de Pikachu", tipo: "Impresión", detalle: "Amarillos, para el sábado", para: "", creadaPor: "Romina", creada: new Date(ahora - 3600_000).toISOString(), hecha: null },
       { id: "t2", titulo: "Mandarle el modelo del dragón a Sofía", tipo: "Enviar modelo", detalle: "Foto del avance por WhatsApp", para: "", creadaPor: "Federico", creada: new Date(ahora - 86400_000).toISOString(), hecha: null }] };
   for (let i = 0; i < 34; i++) {
@@ -287,7 +290,7 @@ function resumenCaja(db, caja) {
 const cajaAbierta = (db) => db.cajas.find((c) => !c.cerrada) || null;
 // Respaldo de la base -> hojas de Excel (una por colección). Las listas (productos de la venta, pagos, movimientos) quedan en texto.
 const HOJAS_RESPALDO = { ventas: "Ventas", clientes: "Clientes", productos: "Productos", gastos: "Gastos", cajas: "Cajas", medios: "Medios de pago",
-  usuarios: "Usuarios", cupones: "Códigos de descuento", avisos: "Avisos de stock", resenas: "Reseñas", mensajes: "Mensajes", tareas: "Tareas" };
+  usuarios: "Usuarios", cupones: "Códigos de descuento", avisos: "Avisos de stock", resenas: "Reseñas", mensajes: "Mensajes", tareas: "Tareas", materiales: "Materiales" };
 function respaldoAHojas(datos) {
   const medio = (id) => (datos.medios || []).find((m) => m.id === id)?.nombre || id;
   const cliente = (id) => { const c = (datos.clientes || []).find((x) => x.id === id); return c ? `${c.nombre}${c.whatsapp ? " · " + c.whatsapp : ""}` : id; };
@@ -385,7 +388,7 @@ function textoCierre(db, caja, plata, vendedor = "") {
 }
 
 // --- Sincronización con el servidor (api/) ---
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales"];
 const idDoc = (col, d) => String(col === "ventas" ? d.numero : d.id);
 const dbVacia = () => ({ version: 1, ultimo: 0, ...Object.fromEntries(COLECCIONES.map((c) => [c, []])) });
 // Lo cambiado desde el último envío. enviado: Map "col id" -> JSON tal como lo tiene el servidor.

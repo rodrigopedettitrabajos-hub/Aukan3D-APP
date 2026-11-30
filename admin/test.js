@@ -196,5 +196,8 @@ const dbe = { medios: [], cajas: [{ id: "k1", abierta: "2026-11-14T17:00:00Z", e
   { id: "k3", abierta: "2026-11-20T17:00:00Z", evento: "", movimientos: [], fondo: 0 }],
   ventas: [{ caja: "k1", items: [{ id: "1", precio: 500, cant: 2 }, { id: "descuento", precio: -100, cant: 1 }], pagos: [] }, { caja: "k2", items: [{ id: "2", precio: 300, cant: 1 }], pagos: [] }, { caja: "k3", items: [{ id: "2", precio: 300, cant: 1 }], pagos: [] }] };
 assert.deepStrictEqual(d.resultadosEventos(dbe).map((x) => [x.evento, x.dias, x.ventas, x.unidades, x.total]), [["Friki Fest", 2, 2, 3, 1200]]);
+// V0.85: materiales por agotarse (con decimales: 0,5 kg de 1 kg mínimo).
+assert.ok(d.bajoMinimo({ stock: 0.5, minimo: 1 }) && !d.bajoMinimo({ stock: 3, minimo: 2 }) && !d.bajoMinimo({ stock: 0, minimo: 0 }));
+assert.strictEqual(d.datosEjemplo(cat).materiales.filter(d.bajoMinimo).length, 1);
 console.log("admin: ok");
 })();

@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.84">
-  <script src="../tema.js?v=0.84"></script>
+  <link rel="stylesheet" href="admin.css?v=0.85">
+  <script src="../tema.js?v=0.85"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -43,6 +43,7 @@
       <a href="#productos" data-permiso="productos">Productos y precios</a>
       <a href="#stock" data-permiso="productos">Stock</a>
       <a href="#cupones" data-permiso="productos">Códigos de descuento</a>
+      <a href="#materiales" data-permiso="productos">Materiales</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Administración</button>
       <a href="#reportes" data-permiso="reportes">Estadísticas</a>
       <a href="#usuarios" data-permiso="usuarios">Usuarios y comisiones</a>
@@ -208,6 +209,13 @@
         <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Códigos de descuento</h1><p class="sub">Códigos para ferias o Instagram (ej. FERIA10). El cliente lo escribe en el carrito de la tienda y el descuento se aplica al pedido.</p></div>
           <button class="btn" type="button" id="nuevo-cupon">+ Código</button></div>
         <div id="cupones-lista"></div>
+      </section>
+
+      <section id="v-materiales" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Materiales</h1><p class="sub">Filamentos e insumos (pegamento, argollas, pintura…): a quién se compraron, cuánto costaron y cuánto queda. Con un mínimo, el panel avisa cuando está por agotarse.</p></div>
+          <button class="btn" type="button" id="nuevo-material">+ Material</button></div>
+        <div class="filtros"><select id="materiales-filtro" aria-label="Mostrar"><option value="">Todos</option><option value="Filamento">Filamentos</option><option value="Otro insumo">Otros insumos</option><option value="bajo">Por agotarse</option></select></div>
+        <div id="materiales-lista"></div>
       </section>
 
       <section id="v-medios" class="vista" hidden>
@@ -389,6 +397,26 @@
     <label class="campo-solo">Nota interna <input name="nota" maxlength="200" placeholder="Color, tamaño, fecha de entrega…"></label>
     <p class="error" id="venta-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok" id="guardar-venta">Guardar venta</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-material" class="ventana" aria-labelledby="d-material-t">
+  <form method="dialog" id="f-material" novalidate>
+    <header><h2 id="d-material-t">Material</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos dos">
+      <label>Tipo <select name="tipo"><option>Filamento</option><option>Otro insumo</option></select></label>
+      <label>Nombre <input name="nombre" required maxlength="60" placeholder="Ej. PLA negro o Pegamento"></label>
+      <label>Material <input name="material" maxlength="30" list="lista-materiales" placeholder="Ej. PLA, PETG"></label>
+      <label>Color <input name="color" maxlength="30" placeholder="Ej. Negro"></label>
+      <label class="todo">Distribuidor donde se compró <input name="proveedor" maxlength="60" list="lista-proveedores" placeholder="Ej. Filamentos UY"></label>
+      <datalist id="lista-proveedores"></datalist>
+      <label>Costo de compra ($) <input name="costo" type="number" min="0" step="1" inputmode="numeric" placeholder="Por unidad de medida"></label>
+      <label>Se mide en <select name="unidad"><option value="kg">Kilos (kg)</option><option value="g">Gramos (g)</option><option value="m">Metros (m)</option><option value="ml">Mililitros (ml)</option><option value="unidad">Unidades</option></select></label>
+      <label>Stock disponible <input name="stock" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0"></label>
+      <label>Avisar con menos de <input name="minimo" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Sin aviso"></label>
+    </div>
+    <p class="error" id="material-error" aria-live="polite"></p>
+    <footer><button class="btn sec peligro" type="button" id="borrar-material" hidden>Borrar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
   </form>
 </dialog>
 
@@ -715,11 +743,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.84"></script>
-<script src="../productos.js?v=0.84"></script>
-<script src="../catalogo.js?v=0.84"></script>
-<script src="datos.js?v=0.84"></script>
-<script src="excel.js?v=0.84"></script>
-<script src="admin.js?v=0.84"></script>
+<script src="../config.js?v=0.85"></script>
+<script src="../productos.js?v=0.85"></script>
+<script src="../catalogo.js?v=0.85"></script>
+<script src="datos.js?v=0.85"></script>
+<script src="excel.js?v=0.85"></script>
+<script src="admin.js?v=0.85"></script>
 </body>
 </html>

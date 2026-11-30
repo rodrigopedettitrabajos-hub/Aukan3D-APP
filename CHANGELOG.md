@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.85 · 2026-11-30
+- Panel, Catálogo > Materiales: filamentos y otros insumos (pegamento, argollas, pintura…) con tipo de material, color, distribuidor donde se compró, costo de compra, unidad (kg, g, m, ml o unidades), stock y mínimo. Filtro "Por agotarse".
+- Aviso en el panel principal cuando un material queda por debajo del mínimo.
+- El costo de los materiales solo lo ven quienes tienen permiso de Productos o Estadísticas, igual que el costo de los productos. Servidor: nueva colección `materiales`.
+
 ## V0.84 · 2026-11-30
 - Panel: nueva sección "Tareas pendientes", arriba de todo en el menú, con un contador de lo que falta. Cualquiera del equipo con permiso de Ventas, Feria, Cuentas pendientes o Productos carga una tarea (qué hacer, tipo: Impresión, Enviar modelo u Otro, para cuándo y detalle) y la marca como hecha. Se ve quién la cargó y quién la terminó.
 - Aviso: cuando otra persona carga una tarea, al resto le aparece el aviso en el panel y, si dieron permiso desde la campana, una notificación del navegador. El panel principal muestra "N tareas por hacer".
