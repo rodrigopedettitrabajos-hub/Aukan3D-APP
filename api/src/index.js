@@ -112,13 +112,21 @@ async function pasaLimite(env, clave, n, ventana) {
 // ---------- catálogo público ----------
 async function catalogoCsv(env, url) {
   const campo = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-  const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material"];
+  const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material", "ficha"];
   const lista = (await docs(env, "productos")).filter((p) => p.activo && !p._borrado).sort((a, b) => (+a.id || 0) - (+b.id || 0));
   // Las fotos subidas desde el panel (data:) se sirven en /api/fotos/<id>.webp; las demás son archivos de la tienda.
   const fotoDe = (p) => (String(p.foto || "").startsWith("data:") ? `${url.origin}/api/fotos/${encodeURIComponent(p.id)}.webp?v=${p.fotoV || 1}` : p.foto || "");
   const csv = [cols.join(","), ...lista.map((p) => cols.map((c) =>
-    campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : p[c])).join(","))].join("\r\n");
+    campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : c === "ficha" ? fichaPublica(p) : p[c])).join(","))].join("\r\n");
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "public, max-age=60" } });
+}
+// Ficha técnica para la tienda: solo los datos que el panel marcó como públicos, en texto ("Peso: 120 g | Colores: 3").
+const decimal = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
+const FICHA = { gramos: ["Peso", (n) => (n >= 1000 ? `${String(Math.round(n / 10) / 100).replace(".", ",")} kg` : `${Math.round(n)} g`)], metros: ["Filamento usado", (n) => `${decimal(n)} m`],
+  minutos: ["Tiempo de impresión", (n) => [Math.floor(n / 60) && `${Math.floor(n / 60)} h`, n % 60 && `${Math.round(n % 60)} min`].filter(Boolean).join(" ")], colores: ["Colores", (n) => String(Math.round(n))] };
+export function fichaPublica(p) {
+  const f = p.ficha && typeof p.ficha === "object" ? p.ficha : {};
+  return (Array.isArray(f.publica) ? f.publica : []).filter((k) => FICHA[k] && +f[k] > 0).map((k) => `${FICHA[k][0]}: ${FICHA[k][1](+f[k])}`).join(" | ");
 }
 async function foto(env, id) {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'productos' AND id = ?").bind(decodeURIComponent(id)).first();

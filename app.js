@@ -243,6 +243,8 @@ function abrirDetalle(p) {
   $("#detalle-nombre").textContent = p.nombre;
   $("#detalle-precio").textContent = precioTexto(p);
   $("#detalle-datos").textContent = [p.tamano, p.material].filter(Boolean).join(" · ");
+  $("#detalle-ficha").hidden = !p.ficha?.length; $("#detalle-ficha").open = false;
+  $("#detalle-ficha-lista").replaceChildren(...(p.ficha || []).map((t) => el("li", { textContent: t })));
   pintarPlazo(p);
   $("#avisame").open = false; $("#avisame-msj").textContent = "";
   const yo = sesion(), fa = $("#f-avisame");

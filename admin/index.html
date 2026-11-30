@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.85">
-  <script src="../tema.js?v=0.85"></script>
+  <link rel="stylesheet" href="admin.css?v=0.86">
+  <script src="../tema.js?v=0.86"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -585,8 +585,22 @@
         <label>Stock listo <input name="stock" type="number" min="0" step="1" inputmode="numeric" placeholder="0 = a pedido"></label>
         <label>Stock mínimo <input name="minimo" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin alerta"></label>
         <label>Tamaño <input name="tamano" maxlength="40" placeholder="Ej. 12 cm de alto"></label>
-        <label>Material <input name="material" maxlength="40" placeholder="Ej. PLA"></label>
+        <label>Material <input name="material" maxlength="40" list="lista-materiales" placeholder="Ej. PLA"></label>
         <label class="check todo"><input name="activo" type="checkbox"> Se muestra en la tienda</label>
+        <fieldset class="ficha-form todo"><legend>Ficha técnica</legend>
+          <div class="campos dos">
+            <label>Peso (gramos) <input name="gramos" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 120"></label>
+            <label>Filamento (metros) <input name="metros" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Ej. 40"></label>
+            <label>Tiempo de impresión (horas) <input name="horas" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+            <label>y minutos <input name="minutos" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label>
+            <label>Cantidad de colores <input name="colores" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 3"></label>
+          </div>
+          <p class="etiqueta">Se ve en la tienda (botón "Ficha técnica")</p>
+          <div class="checks"><label class="check"><input type="checkbox" name="pub" value="gramos"> Peso</label><label class="check"><input type="checkbox" name="pub" value="metros"> Filamento</label>
+            <label class="check"><input type="checkbox" name="pub" value="minutos"> Tiempo</label><label class="check"><input type="checkbox" name="pub" value="colores"> Colores</label></div>
+          <p class="etiqueta">Materiales que usa</p>
+          <div class="checks" id="producto-materiales"></div>
+        </fieldset>
       </div>
       <div class="foto-sube">
         <p class="etiqueta">Foto</p>
@@ -743,11 +757,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.85"></script>
-<script src="../productos.js?v=0.85"></script>
-<script src="../catalogo.js?v=0.85"></script>
-<script src="datos.js?v=0.85"></script>
-<script src="excel.js?v=0.85"></script>
-<script src="admin.js?v=0.85"></script>
+<script src="../config.js?v=0.86"></script>
+<script src="../productos.js?v=0.86"></script>
+<script src="../catalogo.js?v=0.86"></script>
+<script src="datos.js?v=0.86"></script>
+<script src="excel.js?v=0.86"></script>
+<script src="admin.js?v=0.86"></script>
 </body>
 </html>

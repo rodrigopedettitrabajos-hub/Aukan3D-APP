@@ -1353,6 +1353,14 @@ function abrirProducto(p) {
   fp.precio.value = p?.precio || ""; fp.stock.value = p?.stock || ""; fp.costo.value = p?.costo || ""; fp.minimo.value = p?.minimo || "";
   fp.ganancia.value = p ? gananciaPct(p) ?? "" : ""; gananciaForm();
   fp.activo.checked = p ? p.activo : true;
+  const ficha = p?.ficha || {};
+  for (const k of ["gramos", "metros", "colores"]) fp[k].value = ficha[k] || "";
+  fp.horas.value = ficha.minutos ? Math.floor(ficha.minutos / 60) : ""; fp.minutos.value = ficha.minutos ? ficha.minutos % 60 : "";
+  for (const c of fp.querySelectorAll("[name=pub]")) c.checked = (ficha.publica || []).includes(c.value);
+  const mats = db.materiales.filter((m) => !m._borrado).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $("#producto-materiales").replaceChildren(...(mats.length ? mats.map((m) => el("label", { className: "check" },
+    el("input", { type: "checkbox", name: "mat", value: m.id, checked: (ficha.materiales || []).includes(m.id) }), ` ${m.nombre}`))
+    : [el("p", { className: "sub chico", textContent: "Cargalos en Catálogo > Materiales para poder elegirlos acá." })]));
   $("#foto-prev").hidden = !p?.foto; $("#foto-vacia").hidden = !!p?.foto;
   if (p?.foto) $("#foto-prev").src = foto(p.foto);
   $("#foto-estado").textContent = "Se ajusta a 600 × 600 px en WebP liviano, sin recortar.";
@@ -1407,6 +1415,11 @@ fp.addEventListener("submit", (e) => {
   const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "" };
   Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: d.subcategoria.trim(), tamano: d.tamano.trim(), material: d.material.trim(),
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
+  // Ficha técnica: solo números positivos; vacía no se guarda.
+  const n = (k, dec = 0) => { const x = Math.max(+d[k] || 0, 0); return dec ? Math.round(x * 10) / 10 : Math.round(x); };
+  const ficha = { gramos: n("gramos"), metros: n("metros", 1), minutos: n("horas") * 60 + Math.min(n("minutos"), 59), colores: n("colores"),
+    materiales: [...fp.querySelectorAll("[name=mat]:checked")].map((c) => c.value), publica: [...fp.querySelectorAll("[name=pub]:checked")].map((c) => c.value) };
+  if (ficha.gramos || ficha.metros || ficha.minutos || ficha.colores || ficha.materiales.length) p.ficha = ficha; else delete p.ficha;
   if (fotoNueva && API) { p.foto = fotoNueva; p.fotoV = (p.fotoV || 0) + 1; } // el servidor la publica para la tienda
   else if (fotoNueva) {
     // Demo: la foto nueva se baja con el nombre que usa el CSV, para subirla a fotos/ del sitio.

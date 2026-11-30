@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.86 · 2026-11-30
+- Panel, Producto: bloque "Ficha técnica" con peso (gramos), filamento (metros), tiempo de impresión (horas y minutos) y cantidad de colores. El tipo de material es el campo Material de siempre, ahora con sugerencias (PLA, PETG…).
+- Producto: "Materiales que usa", para elegir los cargados en Catálogo > Materiales. La descripción del producto no cambia.
+- Producto: casillas "Se ve en la tienda" para elegir qué datos de la ficha ve el cliente.
+- Tienda: en el detalle del producto aparece el botón "Ficha técnica" con solo esos datos. El servidor manda a la tienda únicamente los datos marcados.
+
 ## V0.85 · 2026-11-30
 - Panel, Catálogo > Materiales: filamentos y otros insumos (pegamento, argollas, pintura…) con tipo de material, color, distribuidor donde se compró, costo de compra, unidad (kg, g, m, ml o unidades), stock y mínimo. Filtro "Por agotarse".
 - Aviso en el panel principal cuando un material queda por debajo del mínimo.

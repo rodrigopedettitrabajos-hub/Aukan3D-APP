@@ -112,6 +112,10 @@ button.nav-grupo:hover { color: #8fd8f5; }
 .ambar { color: var(--warn); }
 .rojo { color: var(--error); }
 .tabla small.rojo { color: var(--error); }
+.ficha-form { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.ficha-form legend { font-weight: 600; padding: 0 4px; }
+.ficha-form .etiqueta { margin: 4px 0 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 
 .grilla { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .caja { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
