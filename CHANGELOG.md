@@ -7,6 +7,7 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 - Tienda: al volver de Mercado Pago aparece una ventana con el resultado ("¡Pago recibido!", "en proceso" o "no se completó"), el número de pedido, el comprobante para descargar y la opción de crear la cuenta. El servidor ahora devuelve a `/?pago=mp` en vez de `#mis-pedidos`.
 - Tienda: al crear la cuenta se puede marcar "Quiero enterarme primero de promociones" y queda anotado en Novedades (antes la cuenta prometía promociones pero no anotaba a nadie).
 - Servidor (auditoría): el orden "Popular" se calcula una vez cada 10 minutos en vez de en cada visita; aceptar una invitación nunca pisa una cuenta que se creó en el mismo momento con ese usuario.
+- Servidor: ya no acepta pedidos desde la copia de GitHub Pages (desactivada); solo aukan3d.uy, www y aukan3d.pages.dev.
 
 ## V1.07 · 2026-11-30
 - Tienda: invita a crear cuenta sin hacerla obligatoria. Franja "Creá tu cuenta gratis" bajo el encabezado (si la cierran, vuelve a la semana), beneficios en la ventana de cuenta y un aviso más claro en el carrito. Al terminar un pedido sin cuenta, un recuadro destacado ofrece guardarlo en una cuenta nueva con sus datos ya cargados.
