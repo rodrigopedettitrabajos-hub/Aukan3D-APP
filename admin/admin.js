@@ -768,6 +768,7 @@ function descTicket() {
   const t = $("#pos-desc-tipo").value, sub = subtotalTicket();
   if (!t || !sub) return null;
   const c = t.startsWith("c:") ? db.cupones.find((x) => x.id === t.slice(2)) : null;
+  if (t.startsWith("c:") && (!c || estadoCupon(c)[0] !== "Activo")) return null; // se agotó o lo pausaron con la feria abierta
   const tipo = c ? c.tipo : t, valor = c ? c.valor : Math.max(Math.round(+$("#pos-desc-valor").value || 0), 0);
   const monto = Math.min(tipo === "%" ? Math.round((sub * Math.min(valor, 100)) / 100) : valor, sub);
   return monto > 0 ? { monto, cupon: c?.id || "", nombre: c ? `Descuento ${c.id}` : `Descuento${tipo === "%" ? ` ${Math.min(valor, 100)} %` : ""}` } : null;
@@ -783,7 +784,7 @@ function opcionesDescuento() {
 }
 $("#pos-desc-tipo").addEventListener("change", () => { opcionesDescuento(); if (!$("#pos-desc-valor-l").hidden) $("#pos-desc-valor").focus(); pintarTicket(); });
 $("#pos-desc-valor").addEventListener("input", pintarTicket);
-function quitarDescuento() { $("#pos-desc-tipo").value = ""; $("#pos-desc-valor").value = ""; $("#pos-desc-valor-l").hidden = true; }
+function quitarDescuento() { $("#pos-desc-tipo").value = ""; $("#pos-desc-valor").value = ""; opcionesDescuento(); }
 const MAX_CANT = 9999; // ventas del panel: por mayor pasan de 99 (la tienda web sigue en 99)
 
 $("#f-abrir").addEventListener("submit", (e) => {
