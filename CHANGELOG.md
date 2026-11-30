@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.96 · 2026-11-30
+- Panel, Productos: el botón "Categorías" pasa a ser "+ Categoría" (azul, al lado de "+ Producto") y abre directo la creación. "Volver" lleva a la lista de categorías para renombrar o sumar productos.
+
 ## V0.95 · 2026-11-30
 - Tienda: el menú de categorías "opción A" queda fijo para todos (`menu: "a"` en `config.js`).
 
