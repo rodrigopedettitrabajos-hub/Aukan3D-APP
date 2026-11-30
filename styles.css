@@ -602,3 +602,14 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .no-existe h2 { margin: 8px 0 12px; font-size: 28px; }
 .no-existe-texto { margin: 0 0 28px; color: var(--muted); }
 .no-existe .primary { padding: 12px 28px; text-decoration: none; }
+
+/* Política de privacidad */
+.legal { max-width: 720px; padding-top: 24px; padding-bottom: 64px; line-height: 1.6; }
+.legal h2 { font-size: 32px; margin: 8px 0 4px; }
+.legal h3 { font-size: 20px; margin: 32px 0 8px; }
+.legal ul { padding-left: 20px; }
+.legal li { margin-bottom: 8px; }
+.legal a { color: var(--brand-ink); }
+.legal-fecha, .legal-volver { color: var(--muted); font-size: 14px; margin: 0; }
+.legal-volver a { text-decoration: none; }
+.pie a.pie-legal { color: inherit; }
