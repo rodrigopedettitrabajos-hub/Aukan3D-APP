@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /distribuidores/
+
+Sitemap: https://aukan3d.uy/sitemap.xml

@@ -595,3 +595,10 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .top-row #buscar { height: 40px; min-height: 0; padding-block: 0; background-color: #1b1d20; border: 1px solid #2c2f33; color: #fff; }
 .top-row #buscar::placeholder { color: #8d9197; }
 .top-row .buscar-borrar { top: 2px; bottom: auto; color: #a3a7ad; }
+
+/* Página 404 */
+.no-existe { max-width: 520px; padding-top: 64px; padding-bottom: 64px; text-align: center; }
+.no-existe-num { margin: 0; font-family: Oswald, "Arial Narrow", sans-serif; font-weight: 600; font-size: clamp(88px, 22vw, 140px); line-height: 1; color: var(--brand-ink); }
+.no-existe h2 { margin: 8px 0 12px; font-size: 28px; }
+.no-existe-texto { margin: 0 0 28px; color: var(--muted); }
+.no-existe .primary { padding: 12px 28px; text-decoration: none; }
