@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.11 · 2026-11-30
+- Tienda: el botón del inicio dice "¿Tenés una idea? Cuéntanos".
+
 ## V1.10 · 2026-11-30
 - Tienda: página **Política de privacidad** (`/privacidad/`) según la Ley 18.331: responsable (razón social y RUT), qué datos se guardan y para qué, con quién se comparten, cuánto tiempo y cómo pedir verlos, corregirlos o borrarlos. Enlace en el pie de la tienda y junto a las casillas de promociones.
 
