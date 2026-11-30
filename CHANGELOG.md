@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.97 · 2026-11-30
+- Panel, Productos: los botones van en tres grupos. Excel (Importar, Exportar), Revisar (Categorías, Tamaño y material) y Agregar (Carga rápida, + Categoría, + Producto). Vuelve el botón "Categorías" para ver la lista.
+
 ## V0.96 · 2026-11-30
 - Panel, Productos: el botón "Categorías" pasa a ser "+ Categoría" (azul, al lado de "+ Producto") y abre directo la creación. "Volver" lleva a la lista de categorías para renombrar o sumar productos.
 

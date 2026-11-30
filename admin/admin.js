@@ -1765,6 +1765,7 @@ fcat.q.addEventListener("input", productosCategoria);
 fcat.soloSin.addEventListener("change", productosCategoria);
 // "+ Categoría" abre directo la creación; "Volver" lleva a la lista para renombrar o sumar productos.
 $("#ver-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); editarCategoria("nueva"); });
+$("#lista-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); });
 $("#cat-nueva").addEventListener("click", () => editarCategoria("nueva"));
 $("#cat-volver").addEventListener("click", () => pasoCategorias(false));
 fcat.addEventListener("submit", (e) => {
