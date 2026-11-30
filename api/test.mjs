@@ -428,5 +428,25 @@ assert.strictEqual((await pedir("/api/dist/clave", { token: ld.token, body: { ac
 assert.strictEqual((await pedir("/api/admin/distribuidores", { token, body: { cliente: idDist, usuario: "ignorado" } })).j.usuario, usuD);
 assert.ok((await pedir("/api/admin/distribuidores/quitar", { token, body: { usuario: usuD } })).j.ok);
 assert.strictEqual((await pedir("/api/dist/catalogo", { token: ld.token })).r.status, 401);
+// Invitación personal: link de un uso; la persona completa sus datos y elige usuario y contraseña.
+const inv1 = (await pedir("/api/admin/distribuidores/invitar", { token, body: { cliente: idDist } })).j;
+const inv = (await pedir("/api/admin/distribuidores/invitar", { token, body: { cliente: idDist } })).j; // la nueva reemplaza a la anterior
+assert.ok(inv.ok && inv.token.length >= 30 && inv.vence > Date.now() + 6 * 86400_000, JSON.stringify(inv));
+assert.deepStrictEqual((await pedir("/api/admin/distribuidores", { token })).j.invitaciones.filter((i) => i.cliente === idDist).length, 1);
+assert.strictEqual((await pedir("/api/dist/invitacion?t=" + inv1.token, { ip: ipD })).r.status, 404);
+const vi = (await pedir("/api/dist/invitacion?t=" + inv.token, { ip: ipD })).j;
+assert.ok(vi.ok && vi.nombre === "Tienda Dist" && vi.whatsapp === "099 000 111" && vi.usuario === "tiendadist", JSON.stringify(vi));
+const usuI = "inv" + unico.slice(-5);
+const alta2 = { t: inv.token, usuario: usuI, clave: "clave-elegida-1", nombre: "Tienda Dist SRL", whatsapp: "099 222 333", email: "x@y.uy", zona: "Paysandú" };
+assert.strictEqual((await pedir("/api/dist/invitacion", { body: { ...alta2, clave: "corta" }, ip: ipD })).j.error, "corta");
+assert.strictEqual((await pedir("/api/dist/invitacion", { body: { ...alta2, usuario: usu }, ip: ipD })).j.error, "existe");
+const ai = (await pedir("/api/dist/invitacion", { body: alta2, ip: ipD })).j;
+assert.ok(ai.ok && ai.nombre === "Tienda Dist SRL" && ai.token, JSON.stringify(ai));
+assert.ok((await pedir("/api/dist/catalogo", { token: ai.token })).j.ok);
+assert.strictEqual((await pedir("/api/dist/invitacion", { body: { ...alta2, usuario: usuI + "b" }, ip: ipD })).r.status, 404); // un solo uso
+const ci = (await pedir("/api/admin/datos", { token })).j.clientes.find((c) => c.id === idDist);
+assert.ok(ci.nombre === "Tienda Dist SRL" && ci.whatsapp === "099 222 333" && ci.zona === "Paysandú" && ci.dist.desc === 20, JSON.stringify(ci));
+assert.strictEqual((await pedir("/api/admin/distribuidores/invitar", { token, body: { cliente: idDist } })).j.error, "existe");
+assert.ok((await pedir("/api/dist/login", { body: { usuario: usuI, clave: "clave-elegida-1" }, ip: ipD })).j.ok);
 
 console.log("api ok");

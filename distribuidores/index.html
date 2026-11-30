@@ -11,9 +11,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
   <meta name="theme-color" content="#000000">
-  <link rel="stylesheet" href="../styles.css?v=1.05">
-  <link rel="stylesheet" href="portal.css?v=1.05">
-  <script src="../tema.js?v=1.05"></script>
+  <link rel="stylesheet" href="../styles.css?v=1.06">
+  <link rel="stylesheet" href="portal.css?v=1.06">
+  <script src="../tema.js?v=1.06"></script>
 </head>
 <body>
   <header class="top">
@@ -40,6 +40,23 @@
         <button class="primary" type="submit">Ingresar</button>
       </form>
       <p class="muted chico" id="ingreso-demo" hidden>Demo: usuario <b>demo</b> y contraseña <b>demo</b> (usa el distribuidor de ejemplo del panel de demo).</p>
+    </section>
+
+    <section id="registro" class="tarjeta-portal" aria-labelledby="registro-t" hidden>
+      <h2 id="registro-t">Te damos la bienvenida al portal</h2>
+      <p class="muted">Revisá tus datos y elegí con qué usuario y contraseña vas a entrar.</p>
+      <form id="f-registro" novalidate>
+        <label>Nombre o negocio <input name="nombre" maxlength="60" autocomplete="organization" required></label>
+        <label>WhatsApp <input name="whatsapp" type="tel" maxlength="30" autocomplete="tel" placeholder="Ej. 099 123 456"></label>
+        <label>Correo (opcional) <input name="email" type="email" maxlength="120" autocomplete="email"></label>
+        <label>Ciudad o zona <input name="zona" maxlength="80" placeholder="Ej. Paysandú"></label>
+        <label>Usuario <input name="usuario" maxlength="30" autocomplete="username" autocapitalize="none" required>
+          <small class="muted">Letras, números, punto o guion. Sin espacios.</small></label>
+        <label>Contraseña <input name="clave" type="password" autocomplete="new-password" minlength="10" required></label>
+        <label>Repetila <input name="otra" type="password" autocomplete="new-password" minlength="10" required></label>
+        <p class="error" id="registro-error" aria-live="polite"></p>
+        <button class="primary" type="submit">Crear mi acceso</button>
+      </form>
     </section>
 
     <section id="cambiar" class="tarjeta-portal" aria-labelledby="cambiar-t" hidden>
@@ -92,8 +109,8 @@
   </dialog>
   <p id="anuncio" class="sr" aria-live="polite"></p>
 
-  <script src="../config.js?v=1.05"></script>
-  <script src="../admin/datos.js?v=1.05"></script>
-  <script src="portal.js?v=1.05"></script>
+  <script src="../config.js?v=1.06"></script>
+  <script src="../admin/datos.js?v=1.06"></script>
+  <script src="portal.js?v=1.06"></script>
 </body>
 </html>

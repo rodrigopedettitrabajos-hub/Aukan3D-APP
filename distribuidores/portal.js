@@ -55,7 +55,7 @@ const demo = {
 
 // --- Pantallas ---
 function mostrar(cual) {
-  for (const id of ["ingreso", "cambiar", "tienda"]) $("#" + id).hidden = id !== cual;
+  for (const id of ["ingreso", "registro", "cambiar", "tienda"]) $("#" + id).hidden = id !== cual;
   $("#salir").hidden = cual === "ingreso";
   $("#barra").hidden = cual !== "tienda" || $("#tab-pedir").ariaSelected !== "true";
 }
@@ -200,6 +200,43 @@ fc.addEventListener("submit", async (e) => {
   finally { boton.disabled = false; }
 });
 
-// Al abrir: con sesión de esta pestaña, directo a los productos.
-if (leer(TOKEN)) cargar().catch(() => salir("No pudimos conectar. Revisá la conexión."));
+// Invitación personal (?i=…): completa sus datos y elige usuario y contraseña. El link sirve una vez.
+const INVITA = new URLSearchParams(location.search).get("i");
+async function abrirInvitacion() {
+  history.replaceState(null, "", location.pathname + E); // el link no queda en el historial ni en una captura
+  if (!API) return salir("Las invitaciones funcionan con el servidor conectado.");
+  let r;
+  try { r = await llamar("/api/dist/invitacion?t=" + encodeURIComponent(INVITA) + (E ? "&e=pruebas" : "")); } catch { r = { ok: false, error: "conexion" }; }
+  if (!r.ok) return salir(r.error === "conexion" ? "No pudimos conectar. Revisá la conexión y volvé a abrir el link."
+    : r.error === "limite" ? "Demasiados intentos. Probá de nuevo en 15 minutos." : "Este link ya se usó o venció. Pedile uno nuevo a Aukan3D, o ingresá si ya creaste tu acceso.");
+  const f = $("#f-registro");
+  for (const k of ["nombre", "whatsapp", "email", "zona", "usuario"]) f[k].value = r[k] || "";
+  mostrar("registro");
+  $("#salir").hidden = true;
+  f.nombre.focus();
+}
+$("#f-registro").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, boton = f.querySelector("button"), error = (t) => ($("#registro-error").textContent = t);
+  const usuario = f.usuario.value.trim().toLowerCase();
+  if (!f.nombre.value.trim()) return error("Poné tu nombre o el de tu negocio.");
+  if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return error("El usuario va con letras, números, punto o guion (3 a 30), sin espacios.");
+  if (f.clave.value.length < 10) return error("La contraseña tiene que tener al menos 10 caracteres.");
+  if (f.clave.value !== f.otra.value) return error("Las dos contraseñas no coinciden.");
+  boton.disabled = true; error("");
+  try {
+    const r = await llamar("/api/dist/invitacion", { t: INVITA, usuario, clave: f.clave.value,
+      nombre: f.nombre.value.trim(), whatsapp: f.whatsapp.value.trim(), email: f.email.value.trim(), zona: f.zona.value.trim() });
+    if (!r.ok) return error({ existe: "Ese usuario ya existe. Probá con otro.", limite: "Demasiados intentos. Probá de nuevo en 15 minutos.",
+      invitacion: "Este link ya se usó o venció. Pedile uno nuevo a Aukan3D." }[r.error] || "No se pudo crear el acceso. Revisá los datos y probá de nuevo.");
+    escribir(TOKEN, r.token);
+    f.reset();
+    await cargar();
+  } catch (err) { if (err.message !== "sesion") error("No pudimos conectar. Probá de nuevo."); }
+  finally { boton.disabled = false; }
+});
+
+// Al abrir: con invitación, el alta; con sesión de esta pestaña, directo a los productos.
+if (INVITA) abrirInvitacion();
+else if (leer(TOKEN)) cargar().catch(() => salir("No pudimos conectar. Revisá la conexión."));
 else salir();
