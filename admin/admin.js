@@ -1500,8 +1500,8 @@ const bajarArchivo = (blob, nombre) => { const url = URL.createObjectURL(blob); 
 let modoImport = "precios"; // "stock" desde la pantalla Stock: solo cambia el stock
 $("#inv-subir").addEventListener("click", () => { modoImport = "stock"; $("#excel-input").click(); });
 $("#inv-excel").addEventListener("click", () => {
-  bajarArchivo(crearXlsx(inventarioAFilas(productosStock()), { hoja: "Inventario", anchos: [8, 40, 18, 18, 10, 10, 16, 12] }), `inventario-aukan3d-${hoy()}.xlsx`);
-  avisar("Planilla descargada. Completá Contado y subila con \"Importar inventario\".");
+  bajarArchivo(crearXlsx(inventarioAFilas(productosStock()), { hoja: "Stock", anchos: [8, 40, 18, 18, 10, 10, 13, 14], resaltar: COL_NUEVO_STOCK }), `inventario-aukan3d-${hoy()}.xlsx`);
+  avisar("Planilla descargada. Completá la columna Nuevo stock (en amarillo) y subila con \"Importar inventario\".");
 });
 $("#inv-imprimir").addEventListener("click", () => {
   const lista = productosStock(), cat = $("#stock-cat").value, f = $("#stock-filtro").value;
@@ -1509,7 +1509,7 @@ $("#inv-imprimir").addEventListener("click", () => {
   $("#imprimir").replaceChildren(
     el("header", {}, el("img", { src: "../logo-comprobante.webp", alt: "" }), el("div", {}, el("h1", { textContent: "Planilla de conteo" }),
       el("p", { textContent: `${fecha(new Date())} · ${cat || "Todas las categorías"}${f === "con" ? " · solo con stock" : f === "sin" ? " · sin stock" : ""} · ${plural(lista.length, "producto")}` }))),
-    el("table", { className: "conteo" }, el("thead", {}, el("tr", {}, ...["ID", "Producto", "Categoría", "En sistema", "Contado"].map((t) => el("th", { textContent: t })))),
+    el("table", { className: "conteo" }, el("thead", {}, el("tr", {}, ...["ID", "Producto", "Categoría", "Stock actual", "Nuevo stock"].map((t) => el("th", { textContent: t })))),
       el("tbody", {}, ...lista.map((p) => el("tr", {}, td(p.id), td(p.nombre), td(p.categoria), td(String(p.stock || 0), "num"), td(""))))),
     el("p", { className: "pie-imp", textContent: "Contado por: ____________________   Fecha: ____/____/______" }));
   print();
@@ -1532,7 +1532,7 @@ $("#excel-input").addEventListener("change", async (e) => {
   catch { return avisar("No pudimos leer ese archivo. Guardalo como Excel (.xlsx) y probá de nuevo."); }
   importacion = filasAProductos(filas, db.productos, modoImport);
   $("#d-importar-t").textContent = modoImport === "stock" ? "Importar inventario" : "Importar productos";
-  $("#importar-ayuda").textContent = modoImport === "stock" ? "Se actualiza solo el stock, por ID: vale la columna Contado o, si está vacía, lo que hayas cambiado en Stock en sistema. Precios y costos no cambian."
+  $("#importar-ayuda").textContent = modoImport === "stock" ? "Se actualiza solo el stock, por ID: vale la columna Nuevo stock o, si está vacía, lo que hayas cambiado en Stock actual. Precios y costos no cambian."
     : "Se actualizan los productos por su ID y las filas sin ID se agregan como productos nuevos. El stock no cambia y no se borra nada. Si dejás el precio vacío y ponés costo y ganancia, el precio se calcula.";
   const { cambios, nuevos, errores, iguales } = importacion;
   const NOMBRE = { nombre: "nombre", categoria: "categoría", subcategoria: "subcategoría", costo: "costo", precio: "precio", stock: "stock", tamano: "tamaño", material: "material", activo: "visible" };

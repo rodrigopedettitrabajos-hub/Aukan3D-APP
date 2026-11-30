@@ -33,15 +33,16 @@ function zip(archivos) { // [[nombre, Uint8Array]] -> Uint8Array (sin comprimir)
 }
 
 // filas: [[celda, ...], ...]; la primera fila va en negrita. anchos: ancho de cada columna (en caracteres).
-function crearXlsx(filas, { hoja = "Hoja1", anchos = [] } = {}) { return crearLibro([{ hoja, filas, anchos }]); }
-// Varias hojas: [{ hoja, filas, anchos }] (nombres de hoja de hasta 31 letras, sin repetir).
+function crearXlsx(filas, { hoja = "Hoja1", anchos = [], resaltar } = {}) { return crearLibro([{ hoja, filas, anchos, resaltar }]); }
+// Varias hojas: [{ hoja, filas, anchos, resaltar }] (nombres de hoja de hasta 31 letras, sin repetir). resaltar: índice de la columna a completar (azul arriba, amarillo abajo).
 function crearLibro(hojas) {
   const enc = new TextEncoder();
   const celda = (v, c, r, s) => (typeof v === "number" && Number.isFinite(v) ? `<c r="${letraCol(c)}${r}"${s}><v>${v}</v></c>`
-    : v == null || v === "" ? "" : `<c r="${letraCol(c)}${r}" t="inlineStr"${s}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`);
+    : v == null || v === "" ? (s ? `<c r="${letraCol(c)}${r}"${s}/>` : "") : `<c r="${letraCol(c)}${r}" t="inlineStr"${s}><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`);
   const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  const hojaXml = ({ filas, anchos = [] }) => {
-    const xmlFilas = filas.map((f, i) => `<row r="${i + 1}">${f.map((v, c) => celda(v, c, i + 1, i === 0 ? ' s="1"' : "")).join("")}</row>`).join("");
+  const hojaXml = ({ filas, anchos = [], resaltar = -1 }) => {
+    const estilo = (i, c) => (c === resaltar ? (i === 0 ? ' s="2"' : ' s="3"') : i === 0 ? ' s="1"' : "");
+    const xmlFilas = filas.map((f, i) => `<row r="${i + 1}">${f.map((v, c) => celda(v, c, i + 1, estilo(i, c))).join("")}</row>`).join("");
     const cols = anchos.length ? `<cols>${anchos.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${ns}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${xmlFilas}</sheetData></worksheet>`;
   };
@@ -51,7 +52,7 @@ function crearLibro(hojas) {
     "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${ns} xmlns:r="${R}"><sheets>${hojas.map((h, i) => `<sheet name="${xmlEsc(String(h.hoja || "Hoja" + (i + 1)).slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${n.map((i) => `<Relationship Id="rId${i}" Type="${R}/worksheet" Target="worksheets/sheet${i}.xml"/>`).join("")}<Relationship Id="rId${hojas.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
-    "xl/styles.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${ns}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    "xl/styles.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${ns}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0277A6"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4C2"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFC9A227"/></left><right style="thin"><color rgb="FFC9A227"/></right><top style="thin"><color rgb="FFC9A227"/></top><bottom style="thin"><color rgb="FFC9A227"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
     ...Object.fromEntries(hojas.map((h, i) => [`xl/worksheets/sheet${i + 1}.xml`, hojaXml(h)])),
   };
   return new Blob([zip(Object.entries(archivos).map(([n, t]) => [n, enc.encode(t)]))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

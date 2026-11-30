@@ -29,7 +29,8 @@ assert.deepStrictEqual(imp.cambios, [{ producto: prods[1], datos: { costo: 50, p
 const st = d.filasAProductos([...d.inventarioAFilas(prods).map((f, i) => (i === 1 ? [...f.slice(0, 5), 999, f[6], 7] : f)), ["77", "Nuevo", "X", "", "", "", "", "3"]], prods, "stock");
 assert.deepStrictEqual(st.cambios, [{ producto: prods[0], datos: { stock: 7 } }]);
 assert.deepStrictEqual([st.nuevos.length, st.errores.length], [0, 1]);
-// Planilla con Contado vacío: vale lo que se cambió en "Stock en sistema"; sin cambios, nada.
+// Planilla con Nuevo stock vacío: vale lo que se cambió en "Stock actual"; sin cambios, nada. Las planillas viejas (Contado) siguen sirviendo.
+assert.strictEqual(d.filasAProductos([["ID", "Stock en sistema", "Contado"], ["1", 2, 6]], prods, "stock").cambios[0].datos.stock, 6);
 const enSis = d.inventarioAFilas(prods).map((f, i) => (i === 1 ? [...f.slice(0, 6), 5, null] : f));
 assert.deepStrictEqual(d.filasAProductos(enSis, prods, "stock"), { cambios: [{ producto: prods[0], datos: { stock: 5 } }], nuevos: [], errores: [], iguales: 1 });
 assert.strictEqual(d.filasAProductos([["ID", "Precio"], ["1", "5"]], prods, "stock").errores.length, 1);
