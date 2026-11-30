@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.92 · 2026-11-30
+- Panel, Productos > Categorías: lista de categorías con su cantidad de productos. Desde cada una, "Agregar productos" (arranca mostrando los que no tienen categoría) y "Renombrar" (si el nombre ya existe, las junta). "+ Nueva categoría" la crea eligiendo sus productos.
+- Panel, Productos: con productos marcados, "Cambiar categoría" los pasa todos a una categoría (existente o nueva), con subcategoría opcional.
+- El filtro de categorías se actualiza solo y suma "Sin categoría (N)" cuando hay productos sin categoría. Todo se puede deshacer.
+
 ## V0.91 · 2026-11-30
 - Panel, ficha técnica del producto: "Colores que usa". Se eligen tocando una paleta (colores comunes, los de los filamentos cargados en Materiales y los ya usados en otras figuras) o se escribe otro. La cantidad de colores se completa sola.
 - Tienda: si "Colores" está marcado para mostrarse, la ficha nombra los colores ("Colores: Rojo, Amarillo y Verde agua") en lugar de dar solo la cantidad.

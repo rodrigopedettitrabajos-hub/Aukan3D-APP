@@ -671,3 +671,18 @@ legend { padding: 0 6px; font-weight: 600; }
 .tono .muestra { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .25); flex: none; }
 .tono-nuevo { display: flex; gap: 8px; }
 .tono-nuevo input { flex: 1; min-width: 0; }
+/* Categorías (Productos) */
+#d-categorias { width: min(640px, calc(100% - 24px)); }
+.acciones-cat { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.cat-filtros input[type=search] { flex: 1 1 200px; min-width: 0; }
+.cat-productos { display: grid; gap: 2px; max-height: min(46vh, 420px); overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+.cat-prod { padding: 8px; border-radius: 8px; align-items: flex-start; }
+.cat-prod:hover { background: var(--soft); }
+.cat-prod small { display: block; color: var(--muted); font-size: 12px; }
+#cat-nombre-l { display: grid; gap: 4px; margin-bottom: 12px; }
+.cat-filas { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.cat-fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 10px 14px; }
+.cat-fila + .cat-fila { border-top: 1px solid var(--line); }
+.cat-fila small { display: block; color: var(--muted); font-size: 12px; }
+.cat-fila .sub.chico { max-width: 260px; }
+.filtros.cat-filtros { margin-bottom: 8px; }
