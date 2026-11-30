@@ -80,10 +80,15 @@ function cerrarMenu() {
 }
 
 // Menú de categorías arriba; las que tienen subcategorías (Crochet) se despliegan por personaje.
+const porNombre = (a, b) => a.localeCompare(b, "es");
+const categorias = () => [...new Set(productos.map((p) => p.categoria))].sort(porNombre);
+const subcategorias = (c) => [...new Set(productos.filter((p) => p.categoria === c && p.subcategoria).map((p) => p.subcategoria))].sort(porNombre);
+
 function pintarFiltros() {
-  const cats = ["Todo", ...new Set(productos.map((p) => p.categoria))];
+  if (MENU_A) return pintarMega();
+  const cats = ["Todo", ...categorias()];
   $("#menu").replaceChildren(...cats.map((c) => {
-    const subs = [...new Set(productos.filter((p) => p.categoria === c && p.subcategoria).map((p) => p.subcategoria))];
+    const subs = subcategorias(c);
     const elegida = filtro.cat === c;
     if (!subs.length) return opcion(c, elegida, () => { filtro.cat = c; filtro.sub = ""; });
     const titulo = el("summary", { className: "menu-item" + (elegida ? " on" : "") }, c);
@@ -94,6 +99,71 @@ function pintarFiltros() {
   }), ...enlacesInfo("link-info"), el("details", { className: "drop mas" },
     el("summary", { className: "menu-item" }, "Más"), el("div", { className: "drop-panel" }, ...enlacesInfo(""))));
 }
+
+// Opción A (?menu=a o menu: "a" en config.js): un botón "Categorías" abre un panel grande con
+// categorías, subcategorías de la que se señala y una foto. En el celular baja como acordeón.
+const MENU_A = new URLSearchParams(location.search).get("menu") === "a" || cfg.menu === "a";
+let megaActiva = null; // categoría señalada en el panel
+const conHover = () => matchMedia("(hover: hover) and (min-width: 720px)").matches;
+function elegirCat(c, sub = "") { filtro.cat = c; filtro.sub = sub; cerrarMenu(); verCatalogo(); irA(1); }
+
+function pintarMega() {
+  const cats = categorias();
+  if (megaActiva === null) megaActiva = filtro.cat !== "Todo" ? filtro.cat : cats.find((c) => subcategorias(c).length) || cats[0];
+  const panel = el("div", { className: "mega-panel" });
+  llenarMega(panel, cats);
+  const titulo = filtro.cat === "Todo" ? "Categorías" : filtro.cat + (filtro.sub ? ` · ${filtro.sub}` : "");
+  $("#menu").replaceChildren(
+    el("details", { className: "drop mega" }, el("summary", { className: "menu-item" + (filtro.cat !== "Todo" ? " on" : "") },
+      el("span", { className: "mega-ico", ariaHidden: "true" }), titulo), panel),
+    el("span", { className: "mega-hueco" }), ...enlacesInfo("link-info-a"));
+}
+
+function llenarMega(panel, cats) {
+  const n = (c) => productos.filter((p) => p.categoria === c).length;
+  const subs = subcategorias(megaActiva);
+  const chipsSub = (clase) => el("div", { className: clase },
+    opcionA(`Todo ${megaActiva}`, filtro.cat === megaActiva && !filtro.sub, () => elegirCat(megaActiva)),
+    ...subs.map((s) => opcionA(s, filtro.cat === megaActiva && filtro.sub === s, () => elegirCat(megaActiva, s))));
+  const fila = (c) => {
+    const tiene = subcategorias(c).length > 0, activa = c === megaActiva;
+    const b = el("button", { className: "mega-cat" + (activa ? " activa" : ""), type: "button", ariaPressed: String(filtro.cat === c),
+      ariaExpanded: tiene ? String(activa) : null,
+      onclick: () => { if (!tiene || conHover()) return elegirCat(c); megaActiva = activa ? "" : c; llenarMega(panel, cats); [...panel.querySelectorAll(".mega-cat")].find((x) => x.dataset.cat === c)?.focus(); },
+      onmouseenter: () => conHover() && marcar(c), onfocus: () => conHover() && marcar(c) },
+      c, el("small", { textContent: n(c) + (tiene ? " ›" : "") }));
+    b.dataset.cat = c;
+    return activa && tiene ? [b, chipsSub("mega-subs-cel")] : [b];
+  };
+  const marcar = (c) => {
+    if (c === megaActiva) return;
+    megaActiva = c;
+    panel.querySelectorAll(".mega-cat").forEach((b) => b.classList.toggle("activa", b.dataset.cat === c));
+    panel.querySelector(".mega-lado").replaceWith(lado());
+  };
+  const lado = () => {
+    const subsAhora = subcategorias(megaActiva);
+    const dest = productos.find((p) => p.categoria === megaActiva && p.foto);
+    return el("div", { className: "mega-lado" },
+      el("div", { className: "mega-subs" },
+        el("p", { className: "mega-titulo", textContent: subsAhora.length ? `${megaActiva} por personaje` : megaActiva }),
+        subsAhora.length ? el("div", { className: "mega-subs-grid" }, ...subsAhora.map((s) =>
+          opcionA(s, filtro.cat === megaActiva && filtro.sub === s, () => elegirCat(megaActiva, s))))
+          : el("p", { className: "mega-n", textContent: `${n(megaActiva)} productos` }),
+        el("button", { className: "mega-todo", type: "button", textContent: `Ver todo ${megaActiva} ›`, onclick: () => elegirCat(megaActiva) })),
+      dest ? el("button", { className: "mega-foto", type: "button", onclick: () => { cerrarMenu(); abrirDetalle(dest); } },
+        el("img", { src: dest.foto, alt: "", loading: "lazy", referrerPolicy: "no-referrer" }),
+        el("span", {}, dest.nombre, el("small", { textContent: [dest.categoria, dest.subcategoria].filter(Boolean).join(" · ") }))) : "");
+  };
+  panel.replaceChildren(
+    el("div", { className: "mega-cats" },
+      el("button", { className: "mega-cat", type: "button", ariaPressed: String(filtro.cat === "Todo"), onclick: () => elegirCat("Todo") },
+        "Todo el catálogo", el("small", { textContent: productos.length })),
+      ...cats.flatMap(fila)),
+    lado(),
+    el("div", { className: "mega-info" }, ...enlacesInfo("")));
+}
+const opcionA = (texto, activo, elegir) => el("button", { className: "mega-sub", type: "button", textContent: texto, ariaPressed: String(activo), onclick: elegir });
 
 // Galería, Nosotros y Preguntas son pantallas aparte (#galeria, etc.); sin # se ve el catálogo.
 // En pantallas chicas sus botones van dentro de "Más".
@@ -132,7 +202,7 @@ function verCatalogo() {
 addEventListener("hashchange", mostrarVista);
 addEventListener("popstate", mostrarVista);
 
-document.addEventListener("click", (e) => { if (!e.target.closest("#menu details")) cerrarMenu(); });
+document.addEventListener("click", (e) => { if (e.target.isConnected && !e.target.closest("#menu details")) cerrarMenu(); }); // isConnected: el panel A se repinta al tocar
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarMenu(); });
 $("#menu").addEventListener("toggle", (e) => { // una sola abierta a la vez
   if (e.target.open) document.querySelectorAll("#menu details[open]").forEach((d) => d !== e.target && d.removeAttribute("open"));

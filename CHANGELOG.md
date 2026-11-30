@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.94 · 2026-11-30
+- Tienda: menú de categorías "opción A" para mostrar al cliente, con `?menu=a` en la dirección (o `menu: "a"` en `config.js`). Un botón "Categorías" abre un panel grande: categorías con su cantidad, subcategorías de la que se señala, una foto destacada y "Ver todo". Eventos, Galería, Nosotros y Preguntas quedan a la derecha. En el celular baja como acordeón, con las páginas al pie.
+- Tienda: categorías y subcategorías en orden alfabético (también en el menú de siempre).
+
 ## V0.93 · 2026-11-30
 - Panel, Estadísticas > Visitas: visitas por día (o por mes), de dónde llegan (Instagram, Facebook, WhatsApp, Google, TikTok, directo u otros), celular o computadora, productos más vistos con cuántos se vendieron, pedidos web y conversión del período.
 - Tienda: avisa una visita por sesión (con el sitio de origen o el `utm_source` del link) y cada producto abierto una vez por sesión.
