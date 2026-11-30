@@ -93,8 +93,9 @@ const COLS_EXCEL = [["id", "ID"], ["nombre", "Nombre"], ["categoria", "Categorí
   ["ganancia", "Ganancia %"], ["precio", "Precio"], ["tamano", "Tamaño"], ["material", "Material"], ["activo", "Visible"]];
 const productosAFilas = (productos) => [COLS_EXCEL.map((c) => c[1]), ...productos.map((p) => COLS_EXCEL.map(([k]) =>
   k === "activo" ? (p.activo ? "SI" : "NO") : k === "ganancia" ? gananciaPct(p) ?? "" : ["costo", "precio"].includes(k) ? p[k] || "" : p[k] || ""))];
-// Planilla de conteo: la columna Contado se llena a mano y al importarla pasa a ser el stock.
-const inventarioAFilas = (productos) => [["ID", "Nombre", "Categoría", "Subcategoría", "Costo", "Precio", "Stock en sistema", "Contado"],
+// Planilla de stock: la columna "Nuevo stock" (resaltada) se llena a mano y al importarla pasa a ser el stock.
+const COL_NUEVO_STOCK = 7;
+const inventarioAFilas = (productos) => [["ID", "Nombre", "Categoría", "Subcategoría", "Costo", "Precio", "Stock actual", "Nuevo stock"],
   ...productos.map((p) => [p.id, p.nombre, p.categoria, p.subcategoria || "", p.costo || "", p.precio || "", p.stock || 0, ""])];
 // "1.200", "$ 1.200,50" o 1200 -> número; "" -> null; texto que no es número -> NaN.
 function numeroCelda(v) {
@@ -110,12 +111,12 @@ function numeroCelda(v) {
 // modo "precios" (Productos y precios) no toca el stock; modo "stock" (planilla de stock) solo toca el stock y no crea productos.
 function filasAProductos(filas, productos, modo = "precios") {
   const nombres = { id: "id", nombre: "nombre", categoria: "categoria", subcategoria: "subcategoria", costo: "costo", "ganancia %": "ganancia", ganancia: "ganancia",
-    precio: "precio", stock: "stock", "stock en sistema": "stock", contado: "contado", tamano: "tamano", material: "material", visible: "activo", activo: "activo" };
+    precio: "precio", stock: "stock", "stock en sistema": "stock", "stock actual": "stock", contado: "contado", "nuevo stock": "contado", tamano: "tamano", material: "material", visible: "activo", activo: "activo" };
   const [cab = [], ...resto] = filas, col = {};
   cab.forEach((h, i) => { const k = nombres[normalizar(String(h)).trim()]; if (k && !(k in col)) col[k] = i; });
   if (modo === "precios") { delete col.stock; delete col.contado; }
   else for (const k of Object.keys(col)) if (!["id", "stock", "contado"].includes(k)) delete col[k];
-  if (modo === "stock" && !("id" in col && ("stock" in col || "contado" in col))) return { cambios: [], nuevos: [], errores: ["La hoja tiene que tener las columnas ID y Contado (o Stock)."], iguales: 0 };
+  if (modo === "stock" && !("id" in col && ("stock" in col || "contado" in col))) return { cambios: [], nuevos: [], errores: ["La hoja tiene que tener las columnas ID y Nuevo stock."], iguales: 0 };
   if (!("id" in col) && !("nombre" in col)) return { cambios: [], nuevos: [], errores: ["La hoja no tiene columna ID ni Nombre."], iguales: 0 };
   const porId = new Map(productos.filter((p) => !p._borrado).map((p) => [String(p.id), p]));
   let proximo = Math.max(0, ...productos.map((p) => +p.id || 0)) + 1;
@@ -130,14 +131,14 @@ function filasAProductos(filas, productos, modo = "precios") {
     for (const k of ["costo", "precio", "stock", "contado", "ganancia"]) {
       if (!(k in col)) continue;
       const n = numeroCelda(celda(k));
-      if (Number.isNaN(n) || n < 0) return errores.push(`Fila ${fila}: "${celda(k)}" no es un número válido en ${{ costo: "Costo", precio: "Precio", stock: "Stock", contado: "Contado", ganancia: "Ganancia %" }[k]}.`);
+      if (Number.isNaN(n) || n < 0) return errores.push(`Fila ${fila}: "${celda(k)}" no es un número válido en ${{ costo: "Costo", precio: "Precio", stock: "Stock", contado: "Nuevo stock", ganancia: "Ganancia %" }[k]}.`);
       d[k] = n;
     }
     if (errores.length && errores[errores.length - 1].startsWith(`Fila ${fila}:`)) return;
     if ("activo" in col && texto("activo")) d.activo = !/^(no|false|falso|0|oculto)$/i.test(texto("activo"));
-    // Precio vacío con costo y ganancia: se calcula. Contado (planilla de inventario) reemplaza al stock.
+    // Precio vacío con costo y ganancia: se calcula. Nuevo stock (planilla de stock) reemplaza al stock.
     if (d.precio == null && d.ganancia != null && (d.costo ?? actual?.costo) > 0) d.precio = precioConGanancia(d.costo ?? actual.costo, d.ganancia);
-    // Contado manda; si está vacío vale lo que se haya cambiado en Stock / Stock en sistema. Vacíos los dos: el stock no se toca.
+    // Nuevo stock manda; si está vacío vale lo que se haya cambiado en Stock actual. Vacíos los dos: el stock no se toca.
     if (d.contado != null) d.stock = d.contado;
     if (d.stock == null) delete d.stock;
     delete d.ganancia; delete d.contado;
@@ -508,6 +509,6 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };
