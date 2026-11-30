@@ -760,18 +760,40 @@ fv.addEventListener("submit", (e) => {
 // --- Modo feria: punto de venta simple con control de caja ---
 // Cada cobro es una venta pagada y entregada (origen "feria"), a "Consumidor final", ligada a la caja abierta.
 const ticket = new Map(); // id de producto -> cantidad
-let feriaCat = "", feriaMedio = "";
+let feriaCat = "", feriaSub = "", feriaMedio = "";
 const productoDe = (id) => db.productos.find((p) => p.id === id);
-const totalTicket = () => [...ticket].reduce((s, [id, n]) => s + (productoDe(id)?.precio || 0) * n, 0);
+const subtotalTicket = () => [...ticket].reduce((s, [id, n]) => s + (productoDe(id)?.precio || 0) * n, 0);
+// Descuento del ticket: un código de descuento activo (Catálogo > Códigos de descuento) o uno a mano, en % o en pesos.
+function descTicket() {
+  const t = $("#pos-desc-tipo").value, sub = subtotalTicket();
+  if (!t || !sub) return null;
+  const c = t.startsWith("c:") ? db.cupones.find((x) => x.id === t.slice(2)) : null;
+  const tipo = c ? c.tipo : t, valor = c ? c.valor : Math.max(Math.round(+$("#pos-desc-valor").value || 0), 0);
+  const monto = Math.min(tipo === "%" ? Math.round((sub * Math.min(valor, 100)) / 100) : valor, sub);
+  return monto > 0 ? { monto, cupon: c?.id || "", nombre: c ? `Descuento ${c.id}` : `Descuento${tipo === "%" ? ` ${Math.min(valor, 100)} %` : ""}` } : null;
+}
+const totalTicket = () => subtotalTicket() - (descTicket()?.monto || 0);
+function opcionesDescuento() {
+  const s = $("#pos-desc-tipo"), antes = s.value;
+  s.replaceChildren(el("option", { value: "", textContent: "Sin descuento" }),
+    ...db.cupones.filter((c) => !c._borrado && estadoCupon(c)[0] === "Activo").map((c) => el("option", { value: "c:" + c.id, textContent: `${c.id} · ${c.tipo === "%" ? c.valor + " %" : plata(c.valor)}` })),
+    el("option", { value: "%", textContent: "Otro, en %" }), el("option", { value: "$", textContent: "Otro, en pesos" }));
+  s.value = [...s.options].some((o) => o.value === antes) ? antes : "";
+  $("#pos-desc-valor-l").hidden = !["%", "$"].includes(s.value);
+}
+$("#pos-desc-tipo").addEventListener("change", () => { opcionesDescuento(); if (!$("#pos-desc-valor-l").hidden) $("#pos-desc-valor").focus(); pintarTicket(); });
+$("#pos-desc-valor").addEventListener("input", pintarTicket);
+function quitarDescuento() { $("#pos-desc-tipo").value = ""; $("#pos-desc-valor").value = ""; $("#pos-desc-valor-l").hidden = true; }
 const MAX_CANT = 9999; // ventas del panel: por mayor pasan de 99 (la tienda web sigue en 99)
 
 $("#f-abrir").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target, fondo = Math.round(+f.fondo.value || 0);
   if (fondo < 0) { $("#abrir-error").textContent = "El efectivo inicial no puede ser negativo."; return; }
-  db.cajas.push({ id: "k" + Date.now().toString(36), abierta: new Date().toISOString(), cerrada: null, fondo, vendedor: f.vendedor.value, movimientos: [], contado: null });
+  const evento = f.evento.value.trim().slice(0, 60);
+  db.cajas.push({ id: "k" + Date.now().toString(36), abierta: new Date().toISOString(), cerrada: null, fondo, vendedor: f.vendedor.value, evento, movimientos: [], contado: null });
   guardar(); PINTAR.feria();
-  avisar("Caja abierta. ¡Buena feria!");
+  avisar(evento ? `Caja abierta en ${evento}. ¡Buena feria!` : "Caja abierta. ¡Buena feria!");
 });
 
 function sumarAlTicket(id, n) {
@@ -789,7 +811,7 @@ function marcarGrilla() {
 }
 function pintarGrilla() {
   const q = normalizar($("#pos-q").value.trim());
-  const lista = db.productos.filter((p) => p.precio > 0 && (!feriaCat || (feriaCat === "stock" ? p.stock > 0 : p.categoria === feriaCat))
+  const lista = db.productos.filter((p) => p.precio > 0 && (!feriaCat || (feriaCat === "stock" ? p.stock > 0 : p.categoria === feriaCat)) && (!feriaSub || p.subcategoria === feriaSub)
     && (!q || normalizar(`${p.nombre} ${p.subcategoria} ${p.id}`).includes(q)));
   $("#pos-grilla").replaceChildren(...lista.slice(0, 120).map((p) => {
     const src = foto(p.foto), n = ticket.get(p.id);
@@ -810,6 +832,8 @@ function pintarTicket() {
         el("button", { type: "button", className: "paso", textContent: "+", ariaLabel: `Sumar uno de ${p.nombre}`, onclick: () => sumarAlTicket(id, 1) })),
       el("small", { textContent: `${n} × ${plata(p.precio)} = ${plata(p.precio * n)}` }));
   }), ticket.size ? "" : el("p", { className: "vacio", textContent: "Tocá un producto para agregarlo." }));
+  const d = descTicket();
+  $("#pos-desc-linea").textContent = d ? `Subtotal ${plata(subtotalTicket())} · ${d.nombre}: − ${plata(d.monto)}` : "";
   $("#pos-total").textContent = plata(total);
   $("#pos-cobrar").textContent = total ? `Cobrar ${plata(total)}${conQr() ? " con QR" : ""}` : "Cobrar";
   $("#pos-cobrar").disabled = !total;
@@ -835,7 +859,7 @@ function pintarVuelto() {
 }
 $("#pos-recibido").addEventListener("input", pintarVuelto);
 $("#pos-q").addEventListener("input", pintarGrilla);
-$("#pos-vaciar").addEventListener("click", () => { ticket.clear(); $("#pos-recibido").value = ""; pintarTicket(); marcarGrilla(); });
+$("#pos-vaciar").addEventListener("click", () => { ticket.clear(); $("#pos-recibido").value = ""; quitarDescuento(); pintarTicket(); marcarGrilla(); });
 $("#pos-barra").addEventListener("click", () => $("#pos-ticket").scrollIntoView({ behavior: "smooth" }));
 
 function consumidorFinal() {
@@ -856,10 +880,12 @@ $("#pos-cobrar").addEventListener("click", () => {
   const v = { numero, fecha: ahora, origen: "feria", cliente: consumidorFinal().id, vendedor: caja.vendedor, moneda: "UYU",
     items: [...ticket].map(([id, cant]) => { const p = productoDe(id); return { id, nombre: p.nombre, precio: p.precio, cant }; }),
     pagos: qr ? [] : [{ fecha: ahora, medio: feriaMedio, monto: total }], estado: 4, sena: false, entrega: "En la feria", nota: "",
-    comision: usuario(caja.vendedor)?.comision ?? 0, caja: caja.id };
+    comision: usuario(caja.vendedor)?.comision ?? 0, caja: caja.id, evento: caja.evento || "" };
+  const d = descTicket();
+  if (d) { v.items.push({ id: DESCUENTO, nombre: d.nombre, precio: -d.monto, cant: 1 }); if (d.cupon) v.cupon = d.cupon; }
   for (const i of v.items) { const p = productoDe(i.id); if (p) p.stock = Math.max((p.stock || 0) - i.cant, 0); }
   db.ventas.unshift(v);
-  ticket.clear(); $("#pos-recibido").value = "";
+  ticket.clear(); $("#pos-recibido").value = ""; quitarDescuento();
   guardar(); reservarNumero(); pintarTicket(); pintarGrilla();
   if (qr) cobrarFeriaQr(v, recibido); else terminarVentaFeria(v, recibido);
 });
@@ -888,7 +914,7 @@ function lineasCaja(caja) {
 }
 function pintarResumenCaja() {
   const caja = cajaAbierta(db);
-  if (caja) $("#pos-resumen").replaceChildren(el("p", {}, el("span", { textContent: `Caja abierta ${new Date(caja.abierta).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" })} · ${usuario(caja.vendedor)?.nombre || ""}` })), ...lineasCaja(caja));
+  if (caja) $("#pos-resumen").replaceChildren(el("p", {}, el("span", { textContent: `Caja abierta ${new Date(caja.abierta).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" })} · ${usuario(caja.vendedor)?.nombre || ""}${caja.evento ? " · " + caja.evento : ""}` })), ...lineasCaja(caja));
 }
 
 $("#caja-mov").addEventListener("click", () => { const f = $("#f-mov"); f.reset(); $("#mov-error").textContent = ""; $("#d-mov").showModal(); });
@@ -952,22 +978,33 @@ PINTAR.feria = () => {
     const f = $("#f-abrir");
     f.vendedor.replaceChildren(...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
     fijarVendedor(f.vendedor);
+    $("#lista-eventos").replaceChildren(...new Set([...(window.AUKAN_CONFIG?.eventos || []).map((x) => x.nombre), ...db.cajas.map((c) => c.evento).filter(Boolean)].map((n) => el("option", { value: n }))));
     $("#abrir-error").textContent = "";
   } else {
     const cats = [...new Set(db.productos.filter((p) => p.precio > 0).map((p) => p.categoria))].sort();
     $("#pos-cats").replaceChildren(...[["", "Todo"], ["stock", "Con stock"], ...cats.map((c) => [c, c])].map(([v, t]) =>
-      el("button", { type: "button", className: "chip", textContent: t, ariaPressed: String(v === feriaCat), onclick: () => { feriaCat = v; PINTAR.feria(); } })));
+      el("button", { type: "button", className: "chip", textContent: t, ariaPressed: String(v === feriaCat), onclick: () => { feriaCat = v; feriaSub = ""; PINTAR.feria(); } })));
+    // Familias: las subcategorías de la categoría elegida (Pokémon, Dragon Ball…).
+    const subs = feriaCat && feriaCat !== "stock" ? [...new Set(db.productos.filter((p) => p.precio > 0 && p.categoria === feriaCat && p.subcategoria).map((p) => p.subcategoria))].sort() : [];
+    $("#pos-subcats").hidden = !subs.length;
+    $("#pos-subcats").replaceChildren(...[["", "Todas"], ...subs.map((x) => [x, x])].map(([v, t]) =>
+      el("button", { type: "button", className: "chip", textContent: t, ariaPressed: String(v === feriaSub), onclick: () => { feriaSub = v; PINTAR.feria(); } })));
+    opcionesDescuento();
     for (const id of [...ticket.keys()]) if (!productoDe(id)) ticket.delete(id);
     pintarGrilla(); pintarTicket(); reservarNumero();
   }
   const viejas = db.cajas.filter((c) => c.cerrada).sort((a, b) => b.abierta.localeCompare(a.abierta)).slice(0, 10);
   $("#cajas-viejas").replaceChildren(viejas.length ? el("div", { className: "cajas-viejas" }, el("h2", { textContent: "Cajas anteriores" }),
-    tabla(["Fecha", "Vendió", "#Ventas", "#Total", "#Contado", "#Diferencia", ""], viejas.map((c) => {
+    tabla(["Fecha", "Evento", "Vendió", "#Ventas", "#Total", "#Contado", "#Diferencia", ""], viejas.map((c) => {
       const r = resumenCaja(db, c);
-      return el("tr", {}, td(fecha(c.abierta)), td(usuario(c.vendedor)?.nombre || "—"), td(String(r.ventas.length), "num"), td(plata(r.total), "num"),
+      return el("tr", {}, td(fecha(c.abierta)), td(c.evento || "—"), td(usuario(c.vendedor)?.nombre || "—"), td(String(r.ventas.length), "num"), td(plata(r.total), "num"),
         td(plata(c.contado), "num"), td(r.diferencia ? (r.diferencia > 0 ? "+ " : "− ") + plata(Math.abs(r.diferencia)) : "Justa", "num " + (r.diferencia < 0 ? "rojo" : r.diferencia > 0 ? "ambar" : "verde")),
         td(el("button", { type: "button", className: "btn sec chico", textContent: "Resumen", ariaLabel: `Resumen de la caja del ${fecha(c.abierta)}`, onclick: () => abrirCierre(c) })));
     }), "")) : "");
+  const eventos = resultadosEventos(db);
+  if (eventos.length) $("#cajas-viejas").prepend(el("div", { className: "cajas-viejas" }, el("h2", { textContent: "Resultados por evento" }),
+    tabla(["Evento", "Desde", "#Días", "#Ventas", "#Unidades", "#Total"], eventos.map((x) => el("tr", {}, td(el("b", { textContent: x.evento })), td(fecha(x.desde)),
+      td(String(x.dias), "num"), td(String(x.ventas), "num"), td(String(x.unidades), "num"), td(plata(x.total), "num verde"))), "")));
 };
 
 // --- Cuentas pendientes ---

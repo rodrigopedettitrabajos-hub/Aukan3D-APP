@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.83 · 2026-11-30
+- Modo feria, Abrir caja: campo "Evento o feria" (sugiere los eventos de la tienda y los ya usados). Cada venta de esa caja queda con el evento, que sale en el resumen de la caja, en el cierre por WhatsApp y en el CSV de ventas.
+- Modo feria: "Resultados por evento" junta las cajas con el mismo nombre (una feria de dos días son dos cajas): días, ventas, unidades y total.
+- Modo feria: al elegir una categoría aparecen sus familias (subcategorías, por ejemplo Anime o Dragon Ball) para filtrar.
+- Modo feria, Ticket: descuento por porcentaje, por monto fijo o eligiendo un código de descuento activo (los de Catálogo > Códigos de descuento). El ticket muestra subtotal y descuento; la venta guarda el renglón del descuento y, si fue un código, cuenta como un uso.
+
 ## V0.82 · 2026-11-30
 - Usuarios y comisiones: cada vendedor puede ligarse a su cuenta del panel ("Cuenta del panel", ej. jhoan). Cuando esa cuenta carga una venta o abre la caja de la feria, el vendedor queda fijo en su nombre y la venta lleva su comisión (10 % por defecto).
 - Botón "Detalle" por vendedor: cada venta del mes con su total, el % y cuánto es la comisión en plata, con "Descargar CSV". Arriba, "Descargar CSV del mes" con las comisiones de todos.

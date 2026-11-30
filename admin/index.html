@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.82">
-  <script src="../tema.js?v=0.82"></script>
+  <link rel="stylesheet" href="admin.css?v=0.83">
+  <script src="../tema.js?v=0.83"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -114,6 +114,8 @@
           <div class="campos dos">
             <label>Efectivo inicial <input name="fondo" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
             <label>Quién vende <select name="vendedor"></select></label>
+            <label class="todo">Evento o feria <input name="evento" maxlength="60" list="lista-eventos" autocomplete="off" placeholder="Ej. Friki Fest (opcional)"></label>
+            <datalist id="lista-eventos"></datalist>
           </div>
           <p class="error" id="abrir-error" aria-live="polite"></p>
           <button class="btn" type="submit">Abrir caja</button>
@@ -123,11 +125,17 @@
           <div class="pos-catalogo">
             <div class="filtros"><input id="pos-q" type="search" placeholder="Buscar producto" aria-label="Buscar producto"></div>
             <div class="pos-cats" id="pos-cats" role="group" aria-label="Categorías"></div>
+            <div class="pos-cats pos-subcats" id="pos-subcats" role="group" aria-label="Familias" hidden></div>
             <div class="pos-grilla" id="pos-grilla"></div>
           </div>
           <aside class="pos-ticket caja" id="pos-ticket" aria-label="Ticket">
             <div class="caja-cab"><h2>Ticket</h2><button type="button" class="link" id="pos-vaciar">Vaciar</button></div>
             <div id="pos-items"></div>
+            <div class="pos-desc">
+              <label>Descuento <select id="pos-desc-tipo"></select></label>
+              <label id="pos-desc-valor-l" hidden>Cuánto <input id="pos-desc-valor" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+            </div>
+            <p class="pos-desc-linea" id="pos-desc-linea" aria-live="polite"></p>
             <p class="pos-total"><span>Total</span><b id="pos-total">$ 0</b></p>
             <fieldset><legend>Cómo paga</legend><div class="pos-medios" id="pos-medios"></div></fieldset>
             <div id="pos-efectivo" class="pos-efectivo">
@@ -685,11 +693,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.82"></script>
-<script src="../productos.js?v=0.82"></script>
-<script src="../catalogo.js?v=0.82"></script>
-<script src="datos.js?v=0.82"></script>
-<script src="excel.js?v=0.82"></script>
-<script src="admin.js?v=0.82"></script>
+<script src="../config.js?v=0.83"></script>
+<script src="../productos.js?v=0.83"></script>
+<script src="../catalogo.js?v=0.83"></script>
+<script src="datos.js?v=0.83"></script>
+<script src="excel.js?v=0.83"></script>
+<script src="admin.js?v=0.83"></script>
 </body>
 </html>

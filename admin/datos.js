@@ -319,10 +319,10 @@ const aCsv = (filas) => "\ufeff" + filas.map((f) => f.map(celdaCsv).join(";")).j
 const enRango = (fecha, desde, hasta) => { const d = diaLocal(new Date(fecha)); return (!desde || d >= desde) && (!hasta || d <= hasta); };
 function ventasAFilas(db, ventas) {
   const cli = (id) => db.clientes.find((c) => c.id === id) || {};
-  return [["Número", "Fecha", "Hora", "Origen", "Cliente", "WhatsApp", "Vendedor", "Productos", "Moneda", "Total", "Cobrado", "Saldo", "Estado", "Entrega", "Nota"],
+  return [["Número", "Fecha", "Hora", "Origen", "Evento", "Cliente", "WhatsApp", "Vendedor", "Productos", "Moneda", "Total", "Cobrado", "Saldo", "Estado", "Entrega", "Nota"],
     ...ventas.map((v) => {
       const f = new Date(v.fecha);
-      return [v.numero, diaLocal(f), f.toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false }), tipoVenta(v), cli(v.cliente).nombre || "", cli(v.cliente).whatsapp || "",
+      return [v.numero, diaLocal(f), f.toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false }), tipoVenta(v), v.evento || "", cli(v.cliente).nombre || "", cli(v.cliente).whatsapp || "",
         db.usuarios.find((u) => u.id === v.vendedor)?.nombre || "", v.items.map((i) => `${i.cant} x ${i.nombre}`).join(", "), v.moneda,
         totalVenta(v), cobrado(v), saldo(v), ESTADOS[v.estado] || "", v.entrega || "", v.nota || ""];
     })];
@@ -339,6 +339,21 @@ function comisionesAFilas(db, filas) {
   return [["Número", "Fecha", "Vendedor", "Cliente", "Moneda", "Total de la venta", "Comisión %", "Comisión"],
     ...filas.map((x) => [x.venta.numero, diaLocal(new Date(x.venta.fecha)), x.vendedor, cli(x.venta.cliente), x.venta.moneda, x.total, x.pct, x.comision])];
 }
+// Resultados por evento: junta las cajas abiertas con el mismo nombre (una feria de dos días = dos cajas), del más nuevo al más viejo.
+function resultadosEventos(db) {
+  const m = new Map();
+  for (const c of db.cajas) {
+    const nombre = (c.evento || "").trim();
+    if (!nombre) continue;
+    const r = resumenCaja(db, c), k = normalizar(nombre);
+    const x = m.get(k) || { evento: nombre, desde: c.abierta, dias: new Set(), ventas: 0, unidades: 0, total: 0 };
+    x.dias.add(diaLocal(new Date(c.abierta))); x.ventas += r.ventas.length; x.total += r.total;
+    x.unidades += suma(r.ventas, (v) => suma(v.items.filter((i) => i.id !== DESCUENTO), (i) => i.cant));
+    if (c.abierta < x.desde) x.desde = c.abierta;
+    m.set(k, x);
+  }
+  return [...m.values()].map((x) => ({ ...x, dias: x.dias.size })).sort((a, b) => b.desde.localeCompare(a.desde));
+}
 // Cierre de caja para compartir por WhatsApp o imprimir: ventas por medio de pago, lo más vendido y la diferencia de caja.
 function cierreCaja(db, caja) {
   const r = resumenCaja(db, caja);
@@ -350,7 +365,7 @@ function textoCierre(db, caja, plata, vendedor = "") {
   const dia = new Date(caja.abierta).toLocaleDateString("es-UY", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
   const dif = c.diferencia;
   return [
-    "*Cierre de caja · Aukan3D*",
+    `*Cierre de caja · Aukan3D*${caja.evento ? " · " + caja.evento : ""}`,
     `${dia[0].toUpperCase() + dia.slice(1)} · ${hora(caja.abierta)}${caja.cerrada ? " a " + hora(caja.cerrada) : " (abierta)"}${vendedor ? " · Vendió: " + vendedor : ""}`,
     "",
     `*Ventas:* ${c.ventas.length} · ${plata(c.total)}`,
@@ -435,6 +450,6 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { ESTADOS, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { ESTADOS, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

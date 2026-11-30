@@ -270,6 +270,14 @@ legend { padding: 0 6px; font-weight: 600; }
 .pos-linea > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pos-linea .stock { grid-row: span 2; }
 .pos-linea small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pos-subcats { margin-top: -8px; }
+.pos-subcats .chip { min-height: 36px; font-size: 13px; }
+.pos-desc { display: flex; gap: 8px; align-items: end; }
+.pos-desc label { display: grid; gap: 4px; flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+.pos-desc label + label { flex: 0 0 96px; }
+.pos-desc select, .pos-desc input { width: 100%; min-width: 0; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 4px 10px; }
+.pos-desc-linea { margin: 0; font-size: 13px; color: var(--ok); }
+.pos-desc-linea:empty { display: none; }
 .pos-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-family: Oswald, sans-serif; font-size: 18px; }
 .pos-total b { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pos-medios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
