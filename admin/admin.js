@@ -128,6 +128,7 @@ db.mensajes ||= []; // datos guardados antes de V0.51
 db.cupones ||= []; // antes de V0.74
 db.avisos ||= []; // antes de V0.75
 db.cajas ||= []; // datos guardados antes del modo feria
+db.tareas ||= []; // antes de V0.84
 function avisoPedidos(n) {
   if (n) notificar(n === 1 ? "Llegó 1 pedido nuevo de la tienda." : `Llegaron ${n} pedidos nuevos de la tienda.`);
 }
@@ -135,6 +136,11 @@ function notificar(t, tag = "pedidos") {
   avisar(t);
   // En otra pestaña o ventana: aviso del navegador, si se dio permiso desde la campana.
   try { if (document.hidden && Notification.permission === "granted") new Notification("Aukan3D", { body: t, icon: "../logo.webp", tag }); } catch { /* sin notificaciones */ }
+}
+// Tareas nuevas que cargó otra persona (las de esta cuenta ya se vieron al guardarlas).
+function avisoTareas(antes) {
+  for (const t of db.tareas) if (!antes.has(t.id) && !t.hecha && t.creadaPor !== cuentaActual().nombre)
+    notificar(`${t.creadaPor || "Alguien"} cargó una tarea: ${t.titulo}`, "tarea-" + t.id);
 }
 // Pagos que anotó el servidor cuando Mercado Pago avisó (los que anota este panel ya estaban antes de traer).
 const pagosMp = () => new Set(db.ventas.flatMap((v) => v.pagos.filter((p) => p.mp).map((p) => p.mp)));
@@ -158,12 +164,12 @@ async function llamar(ruta, body) {
 }
 async function traerServidor() {
   const r = await llamar("/api/admin/datos?desde=" + hasta);
-  const primera = !hasta, antes = pagosMp();
+  const primera = !hasta, antes = pagosMp(), tareasAntes = new Set(db.tareas.map((t) => t.id));
   const n = aplicarServidor(db, r, enviado);
   hasta = r.hasta; servidorMensajes = "mensajes" in r; // servidor anterior a V0.51: no guarda mensajes
   if (primera && ["#mensajes", "#envios"].includes(location.hash)) PINTAR[location.hash.slice(1)](); // no se repinta solo: borraría lo que se está escribiendo
 
-  if (!primera) { avisoPedidos(n); avisoPagosMp(antes); } // el pago va último: si llegan juntos, es el aviso que queda a la vista
+  if (!primera) { avisoTareas(tareasAntes); avisoPedidos(n); avisoPagosMp(antes); } // el pago va último: si llegan juntos, es el aviso que queda a la vista
   return primera ? 0 : n;
 }
 function sincronizar() {
@@ -236,7 +242,7 @@ function avisar(t, deshacer) {
 }
 
 // --- Navegación ---
-const VISTAS = { panel: "Panel principal", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes",
+const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos" };
 const PINTAR = {};
@@ -265,17 +271,17 @@ $("#nav").addEventListener("click", (e) => { if (e.target.closest("a")) menuMovi
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classList.contains("menu-abierto")) { menuMovil(false); $("#menu-movil").focus(); } });
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
-  if (!puede(v === "panel" ? "" : v === "envios" ? "mensajes" : v === "stock" || v === "cupones" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" ? "mensajes" : v === "stock" || v === "cupones" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
   $("#crumb").textContent = VISTAS[v];
   document.title = `${VISTAS[v]} · Aukan3D Gestión`;
   PINTAR[v]();
-  pintarCampana();
+  pintarCampana(); pintarTareasN();
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
-const repintar = () => { const v = location.hash.slice(1); if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos"].includes(v)) PINTAR[v in VISTAS ? v : "panel"](); pintarCampana(); };
+const repintar = () => { const v = location.hash.slice(1); if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos"].includes(v)) PINTAR[v in VISTAS ? v : "panel"](); pintarCampana(); pintarTareasN(); };
 
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
 const VISTOS = PRUEBAS ? "aukan_vistos_pruebas" : "aukan_vistos"; // los números se repiten entre la base real y la de pruebas
@@ -364,6 +370,8 @@ const celdaComprobante = (v) => td(el("span", { className: "imp-formatos" }, bot
 // Avisos del día a día arriba del panel principal: enlaces a la pantalla donde se resuelven.
 function pintarAlertas() {
   const a = [];
+  const tareas = porHacer().length;
+  if (tareas) a.push([`${plural(tareas, "tarea")} por hacer (impresiones, modelos para mandar).`, "#tareas", "Ver"]);
   if (puede("productos")) {
     const listos = db.avisos.filter((x) => !x._borrado && !x.avisado && productoDe(x.producto)?.stock > 0).length;
     if (listos) a.push([`${plural(listos, "cliente")} ${listos === 1 ? "espera" : "esperan"} aviso: ya tenés stock de lo que pidieron.`, "#stock", "Avisar"]);
@@ -1007,6 +1015,39 @@ PINTAR.feria = () => {
     tabla(["Evento", "Desde", "#Días", "#Ventas", "#Unidades", "#Total"], eventos.map((x) => el("tr", {}, td(el("b", { textContent: x.evento })), td(fecha(x.desde)),
       td(String(x.dias), "num"), td(String(x.ventas), "num"), td(String(x.unidades), "num"), td(plata(x.total), "num verde"))), "")));
 };
+
+// --- Tareas pendientes (impresiones, modelos para mandar): las carga cualquiera del equipo y al resto le llega el aviso ---
+const escribeTareas = () => ["ventas", "feria", "pendientes", "productos"].some(puede); // igual que el servidor
+const porHacer = () => db.tareas.filter((t) => !t._borrado && !t.hecha);
+function pintarTareasN() { const n = porHacer().length; $("#tareas-n").hidden = !n; $("#tareas-n").textContent = String(n); }
+$("#tareas-filtro").addEventListener("input", () => PINTAR.tareas());
+PINTAR.tareas = () => {
+  const hechas = $("#tareas-filtro").value === "hechas", puedo = escribeTareas();
+  $("#nueva-tarea").hidden = !puedo;
+  const lista = db.tareas.filter((t) => !t._borrado && !!t.hecha === hechas)
+    .sort((a, b) => (hechas ? b.hecha.localeCompare(a.hecha) : (a.para || "9").localeCompare(b.para || "9") || a.creada.localeCompare(b.creada)));
+  const vencida = (t) => t.para && t.para < hoy();
+  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Cargó", ""], lista.map((t) => el("tr", {},
+    td(el("span", {}, el("b", { textContent: t.titulo }), t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
+    td(t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "—", vencida(t) && !hechas ? "rojo" : ""),
+    td(el("span", {}, t.creadaPor || "—", el("small", { textContent: hechas ? `Hecha por ${t.hechaPor || "—"} el ${fecha(t.hecha)}` : fecha(t.creada) }))),
+    td(puedo ? el("button", { type: "button", className: "btn sec chico", textContent: hechas ? "Volver a abrir" : "Hecha",
+      ariaLabel: `${hechas ? "Volver a abrir" : "Marcar hecha"}: ${t.titulo}`,
+      onclick: () => { Object.assign(t, hechas ? { hecha: null, hechaPor: "" } : { hecha: new Date().toISOString(), hechaPor: cuentaActual().nombre }); guardar(); PINTAR.tareas();
+        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`); } }) : "", "num"))),
+  hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
+  pintarTareasN();
+};
+$("#nueva-tarea").addEventListener("click", () => { $("#f-tarea").reset(); $("#tarea-error").textContent = ""; $("#d-tarea").showModal(); });
+$("#f-tarea").addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const f = e.target, titulo = f.titulo.value.trim();
+  if (!titulo) { e.preventDefault(); $("#tarea-error").textContent = "Escribí qué hay que hacer."; return; }
+  db.tareas.push({ id: "t" + Date.now().toString(36), titulo, tipo: f.tipo.value, para: f.para.value, detalle: f.detalle.value.trim(),
+    creadaPor: cuentaActual().nombre, creada: new Date().toISOString(), hecha: null });
+  guardar(); PINTAR.tareas();
+  avisar("Tarea guardada. Al resto del equipo le llega el aviso.");
+});
 
 // --- Cuentas pendientes ---
 PINTAR.pendientes = () => {
@@ -1814,7 +1855,7 @@ $("#f-usuario").addEventListener("submit", (e) => {
 
 // --- Base de datos (solo dev) ---
 const MB = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)).toLocaleString("es-UY") + " KB" : (b / 1048576).toLocaleString("es-UY", { maximumFractionDigits: 1 }) + " MB");
-const NOMBRE_COL = { productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
+const NOMBRE_COL = { tareas: "Tareas", productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
 PINTAR.base = async () => {
   const caja = $("#base-estado");
   try {

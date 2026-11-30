@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.84 · 2026-11-30
+- Panel: nueva sección "Tareas pendientes", arriba de todo en el menú, con un contador de lo que falta. Cualquiera del equipo con permiso de Ventas, Feria, Cuentas pendientes o Productos carga una tarea (qué hacer, tipo: Impresión, Enviar modelo u Otro, para cuándo y detalle) y la marca como hecha. Se ve quién la cargó y quién la terminó.
+- Aviso: cuando otra persona carga una tarea, al resto le aparece el aviso en el panel y, si dieron permiso desde la campana, una notificación del navegador. El panel principal muestra "N tareas por hacer".
+- Servidor: nueva colección `tareas` (se despliega sola al mergear).
+
 ## V0.83 · 2026-11-30
 - Modo feria, Abrir caja: campo "Evento o feria" (sugiere los eventos de la tienda y los ya usados). Cada venta de esa caja queda con el evento, que sale en el resumen de la caja, en el cierre por WhatsApp y en el CSV de ventas.
 - Modo feria: "Resultados por evento" junta las cajas con el mismo nombre (una feria de dos días son dos cajas): días, ventas, unidades y total.

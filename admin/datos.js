@@ -238,7 +238,9 @@ function datosEjemplo(catalogo, ahora = Date.now()) {
     { id: "m1", nombre: "Efectivo", detalle: "" }, { id: "m2", nombre: "Transferencia BROU", detalle: "Caja de ahorro en pesos" },
     { id: "m3", nombre: "Mercado Pago", detalle: "Link o QR de la tienda" }, { id: "m4", nombre: "Tarjeta (POS)", detalle: "" },
   ];
-  const db = { version: 1, ultimo: 1040, productos, clientes, usuarios, medios, ventas: [], gastos: [], cajas: [] };
+  const db = { version: 1, ultimo: 1040, productos, clientes, usuarios, medios, ventas: [], gastos: [], cajas: [],
+    tareas: [{ id: "t1", titulo: "Imprimir 3 llaveros de Pikachu", tipo: "Impresión", detalle: "Amarillos, para el sábado", para: "", creadaPor: "Romina", creada: new Date(ahora - 3600_000).toISOString(), hecha: null },
+      { id: "t2", titulo: "Mandarle el modelo del dragón a Sofía", tipo: "Enviar modelo", detalle: "Foto del avance por WhatsApp", para: "", creadaPor: "Federico", creada: new Date(ahora - 86400_000).toISOString(), hecha: null }] };
   for (let i = 0; i < 34; i++) {
     const d = Math.floor(i * 1.9 + azar() * 2), web = azar() < 0.55, fecha = dias(d);
     const items = Array.from({ length: 1 + Math.floor(azar() * 3) }, () => { const p = elegir(conPrecio); return { id: p.id, nombre: p.nombre, precio: p.precio, cant: 1 + Math.floor(azar() * 2) }; });
@@ -285,7 +287,7 @@ function resumenCaja(db, caja) {
 const cajaAbierta = (db) => db.cajas.find((c) => !c.cerrada) || null;
 // Respaldo de la base -> hojas de Excel (una por colección). Las listas (productos de la venta, pagos, movimientos) quedan en texto.
 const HOJAS_RESPALDO = { ventas: "Ventas", clientes: "Clientes", productos: "Productos", gastos: "Gastos", cajas: "Cajas", medios: "Medios de pago",
-  usuarios: "Usuarios", cupones: "Códigos de descuento", avisos: "Avisos de stock", resenas: "Reseñas", mensajes: "Mensajes" };
+  usuarios: "Usuarios", cupones: "Códigos de descuento", avisos: "Avisos de stock", resenas: "Reseñas", mensajes: "Mensajes", tareas: "Tareas" };
 function respaldoAHojas(datos) {
   const medio = (id) => (datos.medios || []).find((m) => m.id === id)?.nombre || id;
   const cliente = (id) => { const c = (datos.clientes || []).find((x) => x.id === id); return c ? `${c.nombre}${c.whatsapp ? " · " + c.whatsapp : ""}` : id; };
@@ -383,7 +385,7 @@ function textoCierre(db, caja, plata, vendedor = "") {
 }
 
 // --- Sincronización con el servidor (api/) ---
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas"];
 const idDoc = (col, d) => String(col === "ventas" ? d.numero : d.id);
 const dbVacia = () => ({ version: 1, ultimo: 0, ...Object.fromEntries(COLECCIONES.map((c) => [c, []])) });
 // Lo cambiado desde el último envío. enviado: Map "col id" -> JSON tal como lo tiene el servidor.

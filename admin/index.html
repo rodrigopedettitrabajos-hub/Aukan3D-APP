@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.83">
-  <script src="../tema.js?v=0.83"></script>
+  <link rel="stylesheet" href="admin.css?v=0.84">
+  <script src="../tema.js?v=0.84"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -34,6 +34,7 @@
     </a>
     <nav class="nav" id="nav" aria-label="Secciones">
       <a href="#panel">Panel principal</a>
+      <a href="#tareas">Tareas pendientes <span class="nav-n" id="tareas-n" hidden></span></a>
       <button type="button" class="nav-grupo" aria-expanded="false">Ventas</button>
       <a href="#ventas" data-permiso="ventas">Ventas y pedidos</a>
       <a href="#pendientes" data-permiso="pendientes">Cuentas pendientes</a>
@@ -152,6 +153,13 @@
         </div>
 
         <div id="cajas-viejas"></div>
+      </section>
+
+      <section id="v-tareas" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Equipo</p><h1>Tareas pendientes</h1><p class="sub">Impresiones por hacer, modelos para mandar a clientes y lo que haya que recordar. Cuando alguien carga una, al resto le llega el aviso.</p></div>
+          <button class="btn" type="button" id="nueva-tarea">+ Nueva tarea</button></div>
+        <div class="filtros"><select id="tareas-filtro" aria-label="Mostrar"><option value="">Por hacer</option><option value="hechas">Hechas</option></select></div>
+        <div id="tareas-lista"></div>
       </section>
 
       <section id="v-pendientes" class="vista" hidden>
@@ -381,6 +389,20 @@
     <label class="campo-solo">Nota interna <input name="nota" maxlength="200" placeholder="Color, tamaño, fecha de entrega…"></label>
     <p class="error" id="venta-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok" id="guardar-venta">Guardar venta</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-tarea" class="ventana" aria-labelledby="d-tarea-t">
+  <form method="dialog" id="f-tarea" novalidate>
+    <header><h2 id="d-tarea-t">Nueva tarea</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos">
+      <label>Qué hay que hacer <input name="titulo" required maxlength="100" placeholder="Ej. Imprimir 3 llaveros de Pikachu"></label>
+      <label>Tipo <select name="tipo"><option>Impresión</option><option>Enviar modelo</option><option>Otro</option></select></label>
+      <label>Para cuándo (opcional) <input name="para" type="date"></label>
+      <label>Detalle (opcional) <input name="detalle" maxlength="300" placeholder="Color, cliente, medidas…"></label>
+    </div>
+    <p class="error" id="tarea-error" aria-live="polite"></p>
+    <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
   </form>
 </dialog>
 
@@ -693,11 +715,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.83"></script>
-<script src="../productos.js?v=0.83"></script>
-<script src="../catalogo.js?v=0.83"></script>
-<script src="datos.js?v=0.83"></script>
-<script src="excel.js?v=0.83"></script>
-<script src="admin.js?v=0.83"></script>
+<script src="../config.js?v=0.84"></script>
+<script src="../productos.js?v=0.84"></script>
+<script src="../catalogo.js?v=0.84"></script>
+<script src="datos.js?v=0.84"></script>
+<script src="excel.js?v=0.84"></script>
+<script src="admin.js?v=0.84"></script>
 </body>
 </html>

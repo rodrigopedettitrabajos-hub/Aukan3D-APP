@@ -45,6 +45,8 @@ button { cursor: pointer; }
 .nav { display: grid; gap: 2px; }
 .nav a { color: #e6e8ea; text-decoration: none; padding: 9px 12px; border-radius: 10px; font-size: 15px; font-weight: 600; }
 .nav a:hover { background: rgb(255 255 255 / .08); color: #fff; }
+.nav-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--brand); color: #000; font-size: 12px; font-weight: 700; vertical-align: 1px; }
+.nav-n[hidden] { display: none; }
 .nav a[aria-current="page"] { background: rgb(3 146 202 / .18); color: #fff; box-shadow: inset 3px 0 0 var(--brand); }
 .nav-grupo { display: flex; align-items: center; gap: 10px; margin: 18px 12px 6px; color: #5cc4ee; font: 600 12px Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
 .nav-grupo::after { content: ""; flex: 1; border-top: 1px solid #3a3e44; }
@@ -353,6 +355,8 @@ legend { padding: 0 6px; font-weight: 600; }
   .salir-movil { display: inline-flex; }
   .side-pie { gap: 6px; }
   .t-ventas th:nth-child(2), .t-ventas td:nth-child(2), .t-ventas th:nth-child(5), .t-ventas td:nth-child(5) { display: none; }
+  .t-tareas th:nth-child(2), .t-tareas td:nth-child(2), .t-tareas th:nth-child(4), .t-tareas td:nth-child(4) { display: none; }
+  .t-tareas td, .t-tareas th { padding-inline: 8px; }
   .saldo-mini { display: block; }
   .t-ventas td, .t-ventas th { padding-inline: 8px; }
   .caja .t-ventas td, .caja .t-ventas th { padding-inline: 5px; }
@@ -387,6 +391,7 @@ legend { padding: 0 6px; font-weight: 600; }
 /* Revisión V0.36: textos que se cortaban o se encimaban */
 .ventana input[type="file"] { max-width: 100%; min-width: 0; }
 .tabla td > span > b:first-child { white-space: nowrap; } /* "N° 1042" no se parte */
+.tabla.t-tareas td > span > b:first-child { white-space: normal; } /* el título de una tarea sí se parte */
 .crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .top { gap: 12px; }
 @media (max-width: 1000px) {
