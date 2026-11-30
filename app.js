@@ -657,6 +657,50 @@ $("#crear-cuenta").addEventListener("click", () => {
   $("#cuenta").showModal();
   f.clave.focus();
 });
+// Vuelta de Mercado Pago (?pago=mp&collection_status=approved&external_reference=AUKAN-123): ventana con el número y el comprobante.
+// El estado que trae la dirección solo elige el texto; los pagos del comprobante los confirma el servidor.
+const VUELTA_MP = {
+  approved: ["¡Pago recibido!", "Tu pedido quedó confirmado. Te escribimos por WhatsApp para coordinar la entrega."],
+  pending: ["Tu pago está en proceso", "Mercado Pago lo está confirmando. Cuando se acredite, el pedido queda confirmado y te avisamos."],
+  otro: ["El pago no se completó", "No se cobró nada. Escribinos por WhatsApp y te mandamos el link para pagar de nuevo."],
+};
+function volverDeMp() {
+  const q = new URLSearchParams(location.search + "&" + (location.hash.split("?")[1] || ""));
+  if (q.get("pago") !== "mp" && !q.has("external_reference")) return;
+  history.replaceState(null, "", location.pathname + location.hash.split("?")[0]);
+  const numero = (String(q.get("external_reference") || "").match(/^AUKAN-(?:P-)?(\w+)$/) || [])[1];
+  if (!numero) return;
+  const estado = q.get("collection_status") || q.get("status") || "";
+  const [titulo, texto] = VUELTA_MP[estado === "approved" ? "approved" : /pending|in_process/.test(estado) ? "pending" : "otro"];
+  const p = leerPedidos().find((x) => String(x.numero) === numero) || [leerJson(CLAVE_ULTIMO, null)].find((x) => String(x?.numero) === numero);
+  $("#volvio-titulo").textContent = titulo;
+  $("#volvio-numero").textContent = `Pedido N° ${numero}`;
+  $("#volvio-texto").textContent = texto;
+  $("#volvio-comprobante").hidden = !p;
+  $("#volvio-pedidos").hidden = !sesion();
+  $("#volvio-cuenta").hidden = !!sesion() || !p;
+  $("#volvio-wa").hidden = estado === "approved";
+  $("#volvio-wa").className = estado === "approved" || /pending|in_process/.test(estado) ? "secundario" : "primary azul"; // si falló, lo primero es escribirnos
+  $("#volvio-comprobante").className = $("#volvio-wa").className === "secundario" ? "primary azul" : "secundario";
+  $("#volvio-wa").href = waLink(`¡Hola! Te escribo por el pedido N° ${numero}: el pago con Mercado Pago no se completó.`);
+  $("#volvio-mp").dataset.numero = numero;
+  ultimoPedido = p || ultimoPedido;
+  $("#volvio-mp").showModal();
+}
+$("#volvio-comprobante").addEventListener("click", async () => {
+  const p = ultimoPedido;
+  let pagos = p.pagos;
+  if (cfg.pedidosUrl) try { // pagos confirmados por el servidor (el aviso de Mercado Pago puede tardar unos segundos)
+    const r = await (await fetch(cfg.pedidosUrl.replace("/api/pedidos", "/api/pedidos/estado"), { method: "POST", headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ pedidos: [{ numero: String(p.numero), whatsapp: p.cliente.whatsapp }] }) })).json();
+    pagos = r.pagos?.[p.numero] || pagos;
+  } catch { /* sin conexión: comprobante sin pagos */ }
+  comprobante({ ...p, pagos: pagos || [] });
+});
+$("#volvio-pedidos").addEventListener("click", () => $("#volvio-mp").close());
+$("#volvio-crear").addEventListener("click", () => { $("#volvio-mp").close(); $("#crear-cuenta").click(); });
+volverDeMp();
+
 // Visor: si la foto viene de un carrusel, se pasa a las otras con flechas, deslizando o con ← →.
 let visorFotos = [], visorI = 0;
 function verGrande(src, alt, fotos = [src]) {

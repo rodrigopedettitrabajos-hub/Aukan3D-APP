@@ -69,6 +69,20 @@ fn.addEventListener("submit", async (e) => {
   } catch { error("No pudimos conectar. Probá de nuevo en un rato."); }
   finally { boton.disabled = false; }
 });
+// Al crear la cuenta con "Quiero enterarme de promociones" marcado: se anota por WhatsApp y correo, sin otro formulario.
+async function anotarNovedadesDeCuenta(p) {
+  const canales = ["whatsapp", "correo"], datos = { nombre: p.nombre.split(" ")[0], whatsapp: p.whatsapp, email: p.email, canales, acepto: true, web: "" };
+  try {
+    if (API_BASE) {
+      const r = await (await fetch(API_BASE + "/api/novedades" + CON_E, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(datos) })).json();
+      if (!r.ok) return;
+    } else {
+      const id = "s-" + (datos.whatsapp.replace(/\D/g, "") || datos.email);
+      escribir(NOV_DEMO, [...leerJson(NOV_DEMO, []).filter((x) => x.id !== id), { id, nombre: datos.nombre, whatsapp: datos.whatsapp, email: datos.email, canales, fecha: new Date().toISOString(), baja: "" }]);
+    }
+    escribir(NOVEDADES, { canales, whatsapp: datos.whatsapp, email: datos.email, endpoint: "" });
+  } catch { /* sin conexión: puede anotarse después desde Novedades */ }
+}
 $("#novedades-baja").addEventListener("click", async () => {
   const yo = leerJson(NOVEDADES, null);
   if (!yo) return;

@@ -8,13 +8,13 @@
   <title>Pedidos Aukan3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png?v=1.07">
+  <link rel="icon" href="favicon.png?v=1.08">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.07">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.08">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.07">
-  <script src="tema.js?v=1.07"></script>
+  <link rel="stylesheet" href="styles.css?v=1.08">
+  <script src="tema.js?v=1.08"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -346,6 +346,24 @@
     </div>
   </dialog>
 
+  <dialog id="volvio-mp" class="modal" aria-labelledby="volvio-titulo">
+    <form method="dialog"><button class="icon cerrar claro" aria-label="Cerrar">✕</button></form>
+    <div class="pago">
+      <img src="logo.webp" alt="" width="64" height="64" class="volvio-logo">
+      <h2 id="volvio-titulo"></h2>
+      <p id="volvio-numero" class="pago-numero"></p>
+      <p id="volvio-texto"></p>
+      <button id="volvio-comprobante" class="primary azul" type="button">Descargar comprobante (PDF)</button>
+      <a id="volvio-pedidos" class="secundario" href="#mis-pedidos">Ver mis pedidos</a>
+      <a id="volvio-wa" class="secundario" target="_blank" rel="noopener">Escribirnos por WhatsApp</a>
+      <div id="volvio-cuenta" class="ofrecer">
+        <p class="ofrecer-tit">Seguí este pedido con tu cuenta</p>
+        <p>Creala ahora con tus datos ya cargados y lo ves en "Mis pedidos", con aviso cuando cambie.</p>
+        <button id="volvio-crear" class="primary-sm azul" type="button">Crear mi cuenta gratis</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="cuenta" class="modal cuenta" aria-labelledby="cuenta-titulo">
     <form method="dialog"><button class="icon cerrar claro" aria-label="Cerrar">✕</button></form>
     <div class="cuenta-body">
@@ -369,6 +387,7 @@
           <label>Correo electrónico *<input name="email" type="email" required maxlength="120" autocomplete="email" data-falta="Escribí tu correo." data-formato="Revisá el correo: falta la @ o el dominio (ej. ana@gmail.com)."></label>
           <label>Contraseña *<input name="clave" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
           <label>Repetir contraseña *<input name="clave2" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label class="check-promos"><input type="checkbox" name="promos" value="si"> Quiero enterarme primero de promociones y novedades por WhatsApp y correo. Me puedo dar de baja cuando quiera.</label>
           <p id="registro-error" class="error" role="alert"></p>
           <button class="primary azul" type="submit">Crear cuenta</button>
         </form>
@@ -425,11 +444,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.07"></script>
-  <script src="catalogo.js?v=1.07"></script>
-  <script src="productos.js?v=1.07"></script>
-  <script src="app.js?v=1.07"></script>
-  <script src="cuenta.js?v=1.07"></script>
-  <script src="novedades.js?v=1.07"></script>
+  <script src="config.js?v=1.08"></script>
+  <script src="catalogo.js?v=1.08"></script>
+  <script src="productos.js?v=1.08"></script>
+  <script src="app.js?v=1.08"></script>
+  <script src="cuenta.js?v=1.08"></script>
+  <script src="novedades.js?v=1.08"></script>
 </body>
 </html>

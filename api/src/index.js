@@ -195,11 +195,18 @@ async function productosListos(env) {
   return results.map((x) => x.id);
 }
 // Orden "Popular" de la tienda: ids de los productos más vendidos (unidades), sin cantidades.
+// Recorre todas las ventas, así que se guarda 10 minutos por instancia del Worker (cada visita a la tienda lo pide).
+// shortcut: memoria por instancia (en workers.dev no hay Cache API); con el Worker en un dominio propio se puede pasar a caches.default.
+const POPULARES = new Map(); // base -> { hasta, ids }
 async function productosPopulares(env) {
+  const guardado = POPULARES.get(env.DB);
+  if (guardado && guardado.hasta > Date.now()) return guardado.ids;
   const { results } = await env.DB.prepare(`SELECT json_extract(i.value, '$.id') AS pid, SUM(json_extract(i.value, '$.cant')) AS n
     FROM docs d, json_each(d.data, '$.items') i WHERE d.col = 'ventas' AND json_extract(d.data, '$._borrado') IS NULL
     AND json_extract(i.value, '$.id') IS NOT NULL AND json_extract(i.value, '$.id') != ? GROUP BY pid ORDER BY n DESC LIMIT 300`).bind(DESCUENTO).all();
-  return results.map((x) => String(x.pid));
+  const ids = results.map((x) => String(x.pid));
+  POPULARES.set(env.DB, { hasta: Date.now() + 600_000, ids });
+  return ids;
 }
 // "Avisame cuando esté listo": el cliente deja su WhatsApp en un producto sin stock; el panel le avisa cuando se carga stock.
 async function nuevoAviso(req, env) {
@@ -345,7 +352,8 @@ async function nuevoPedido(req, env) {
 // Dirección de vuelta tras pagar: la tienda que hizo el pedido, solo si es un origen permitido (ORIGENES).
 // Referencia del pago: las dos bases numeran por separado y comparten la credencial, así que la de pruebas lleva "P-".
 const referencia = (env, numero) => `AUKAN-${env.PRUEBAS ? "P-" : ""}${numero}`;
-const volverATienda = (env) => (String(env.TIENDA || "").startsWith("https://") ? env.TIENDA + "/#mis-pedidos" : "");
+// Mercado Pago agrega ?collection_status=…&external_reference=… y la tienda muestra la ventana "Pedido recibido".
+const volverATienda = (env) => (String(env.TIENDA || "").startsWith("https://") ? env.TIENDA + "/?pago=mp" : "");
 // La credencial se carga desde el panel (o queda el secreto MP_ACCESS_TOKEN de wrangler), una por modo: la real (mp_token) y la de
 // Modo pruebas (mp_token_pruebas), las dos en la base real. Nunca se devuelve al navegador: solo sus últimos 4 caracteres.
 const mpApi = (env) => env.MP_API || "https://api.mercadopago.com"; // MP_API solo para pruebas locales
@@ -786,11 +794,18 @@ async function aceptarInvitacion(req, env) {
   if (FIJAS(env).some((x) => x.usuario === usuario) || usuario === "dev" || usuario === "admin" || (await cuentaGuardada(env, usuario))) return json({ ok: false, error: "existe" }, 409);
   if ((await cuentasDist(env)).some((x) => x.distribuidor === i.cliente)) return json({ ok: false, error: "invitacion" }, 404);
   // Se borra antes de crear la cuenta: si dos pedidos llegan juntos, solo uno se lleva la invitación.
-  const usada = await (await tablaInvitaciones(env)).prepare("DELETE FROM invitaciones WHERE token = ? RETURNING token").bind(await hashToken(b.t)).first();
+  const db = await tablaInvitaciones(env), hash = await hashToken(b.t);
+  const usada = await db.prepare("DELETE FROM invitaciones WHERE token = ? RETURNING data, vence").bind(hash).first();
   if (!usada) return json({ ok: false, error: "invitacion" }, 404);
-  const ahora = Date.now();
+  const ahora = Date.now(), { usuario: _, ...datosCuenta } = { usuario, creado: ahora, permisos: [], email: "", distribuidor: i.cliente, entorno: entornoAqui(env), nombre, activo: true, hash: await hashClave(clave), cambiarClave: false };
+  // Nunca pisa una cuenta: si otro tomó ese usuario en el medio, la invitación vuelve a quedar disponible.
+  const nueva = await (await tablaCuentas(env)).prepare("INSERT INTO cuentas (usuario, data, actualizado) VALUES (?, ?, ?) ON CONFLICT (usuario) DO NOTHING RETURNING usuario")
+    .bind(usuario, JSON.stringify(datosCuenta), ahora).first();
+  if (!nueva) {
+    await db.prepare("INSERT INTO invitaciones (token, data, vence) VALUES (?, ?, ?)").bind(hash, usada.data, usada.vence).run();
+    return json({ ok: false, error: "existe" }, 409);
+  }
   await guardarDoc(env, "clientes", cli.id, { ...cli, nombre, whatsapp: limpio(b.whatsapp, 30).replace(/[^\d+ ]/g, ""), email: limpio(b.email, 120), zona: limpio(b.zona, 80) }, ahora).run();
-  await escribirCuenta(env, { usuario, creado: ahora, permisos: [], email: "", distribuidor: i.cliente, entorno: entornoAqui(env), nombre, activo: true, hash: await hashClave(clave), cambiarClave: false });
   const datos = b64url(texto(JSON.stringify({ u: usuario, exp: ahora + 12 * 3600_000, d: 1 })));
   return json({ ok: true, nombre, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
 }
