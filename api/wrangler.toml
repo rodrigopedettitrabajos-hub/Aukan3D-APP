@@ -20,6 +20,6 @@ crons = ["0 6 * * 1"]
 
 [vars]
 # Páginas que pueden usar el servidor (la tienda y el panel). Separadas por coma.
-ORIGENES = "https://aukan3d.pages.dev,https://*.aukan3d.pages.dev,https://rodrigopedettitrabajos-hub.github.io"
+ORIGENES = "https://aukan3d.uy,https://www.aukan3d.uy,https://aukan3d.pages.dev,https://*.aukan3d.pages.dev,https://rodrigopedettitrabajos-hub.github.io"
 
 # Secretos (no van acá): npx wrangler secret put ADMIN_USUARIO / ADMIN_CLAVE_HASH / DEV_CLAVE_HASH / FIRMA / MP_ACCESS_TOKEN
