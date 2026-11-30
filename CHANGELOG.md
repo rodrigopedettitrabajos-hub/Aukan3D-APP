@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.14 · 2026-11-30
+- Stock, "Importar inventario": si la columna Contado está vacía, toma lo que se cambió en "Stock en sistema" (antes esa columna se ignoraba y no cambiaba nada). Si están vacías las dos, el stock no se toca.
+
 ## V1.13 · 2026-11-30
 - Tienda: el botón del inicio vuelve a decir "¿Tenés una idea? Cuéntanos".
 

@@ -1532,7 +1532,7 @@ $("#excel-input").addEventListener("change", async (e) => {
   catch { return avisar("No pudimos leer ese archivo. Guardalo como Excel (.xlsx) y probá de nuevo."); }
   importacion = filasAProductos(filas, db.productos, modoImport);
   $("#d-importar-t").textContent = modoImport === "stock" ? "Importar inventario" : "Importar productos";
-  $("#importar-ayuda").textContent = modoImport === "stock" ? "Se actualiza solo el stock, por ID, con la columna Contado. Las filas con Contado vacío no se tocan. Precios y costos no cambian."
+  $("#importar-ayuda").textContent = modoImport === "stock" ? "Se actualiza solo el stock, por ID: vale la columna Contado o, si está vacía, lo que hayas cambiado en Stock en sistema. Precios y costos no cambian."
     : "Se actualizan los productos por su ID y las filas sin ID se agregan como productos nuevos. El stock no cambia y no se borra nada. Si dejás el precio vacío y ponés costo y ganancia, el precio se calcula.";
   const { cambios, nuevos, errores, iguales } = importacion;
   const NOMBRE = { nombre: "nombre", categoria: "categoría", subcategoria: "subcategoría", costo: "costo", precio: "precio", stock: "stock", tamano: "tamaño", material: "material", activo: "visible" };
