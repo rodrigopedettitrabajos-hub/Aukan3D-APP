@@ -672,7 +672,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .tono-nuevo { display: flex; gap: 8px; }
 .tono-nuevo input { flex: 1; min-width: 0; }
 /* Categorías (Productos) */
-#d-categorias { width: min(640px, calc(100% - 24px)); }
+#d-categorias { width: min(760px, calc(100% - 24px)); }
 .acciones-cat { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .cat-filtros input[type=search] { flex: 1 1 200px; min-width: 0; }
 .cat-productos { display: grid; gap: 2px; max-height: min(46vh, 420px); overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
@@ -695,3 +695,10 @@ legend { padding: 0 6px; font-weight: 600; }
 /* V1.01 · con muchos grupos abiertos, la barra lateral se desplaza sola (antes el fondo y la línea se cortaban) */
 @media (min-width: 701px) { .side { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3e44 transparent; } }
 .cat-foto { max-width: 230px; min-height: 36px; padding: 4px 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); } /* foto del menú de la tienda */
+/* V1.04 · Categorías: cada fila en una línea, con los botones alineados en columnas */
+@media (min-width: 600px) {
+  .cat-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .cat-fila .acciones-cat { flex-wrap: nowrap; }
+  .cat-foto { width: 190px; }
+}
+@media (max-width: 599px) { .cat-fila .acciones-cat { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .cat-foto { grid-column: 1 / -1; max-width: none; width: 100%; } }

@@ -1736,7 +1736,7 @@ function fotoMenu(c) {
   const conFoto = db.productos.filter((p) => !p._borrado && p.categoria === c && p.foto).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   if (!conFoto.length) return "";
   const s = el("select", { className: "cat-foto", ariaLabel: `Foto del menú para ${c}`, title: "Foto que se ve en el menú de la tienda" },
-    el("option", { value: "", textContent: "Foto del menú: automática" }),
+    el("option", { value: "", textContent: "Foto: automática" }),
     ...conFoto.map((p) => el("option", { value: p.id, textContent: `Foto: ${p.nombre}`, selected: !!p.portada })));
   s.onchange = () => {
     for (const p of db.productos) if (p.categoria === c && (p.portada || p.id === s.value)) p.portada = p.id === s.value;
