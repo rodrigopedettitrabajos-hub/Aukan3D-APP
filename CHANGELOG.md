@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.13 · 2026-11-30
+- Tienda: el botón del inicio vuelve a decir "¿Tenés una idea? Cuéntanos".
+
 ## V1.12 · 2026-11-30
 - Tienda: el botón del inicio dice "¿Tenés una idea? Contanos" (con "vos", como el resto de la tienda).
 
