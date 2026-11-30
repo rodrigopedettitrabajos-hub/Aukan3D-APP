@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.05 · 2026-11-30
+- Servidor: acepta pedidos y panel desde el dominio propio https://aukan3d.uy (y www).
+
 ## V1.04 · 2026-11-30
 - Panel, Productos > Categorías: cada categoría en una sola línea, con los botones alineados en columnas.
 
