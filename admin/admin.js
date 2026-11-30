@@ -2481,15 +2481,50 @@ function elegirPestana(id, foco = false) {
 }
 const pestanas = [...document.querySelectorAll("#v-reportes [role=tab]")];
 for (const t of pestanas) {
-  t.addEventListener("click", () => elegirPestana(t.id));
+  t.addEventListener("click", () => { elegirPestana(t.id); if (t.id === "tab-visitas") PINTAR.reportes(); });
   t.addEventListener("keydown", (e) => { // flechas entre pestañas, como pide el patrón de accesibilidad
     const i = pestanas.indexOf(t), n = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (n) { e.preventDefault(); elegirPestana(pestanas[(i + n + pestanas.length) % pestanas.length].id, true); }
   });
 }
 if (pestanas.some((t) => t.id === leerLocal(PESTANA))) elegirPestana(leerLocal(PESTANA));
+// --- Visitas de la tienda: se piden al servidor solo con la pestaña abierta, y se recuerdan un minuto para no pedirlas en cada repintado.
+let visitasCache = { clave: "", hora: 0, filas: [] };
+async function pintarVisitas(desde, hasta, ventas) {
+  if ($("#rep-visitas").hidden) return;
+  const nota = $("#visitas-nota"), clave = desde + "|" + hasta;
+  if (!API) {
+    nota.textContent = "Las visitas se cuentan en la tienda publicada, con el servidor. En esta vista previa no hay datos.";
+    for (const id of ["#kpis-visitas", "#visitas-serie", "#visitas-origen", "#visitas-disp", "#visitas-productos"]) $(id).replaceChildren();
+    return;
+  }
+  if (visitasCache.clave !== clave || Date.now() - visitasCache.hora > 60_000) {
+    nota.textContent = "Cargando las visitas…";
+    try { visitasCache = { clave, hora: Date.now(), filas: (await llamar(`/api/admin/visitas?desde=${desde}&hasta=${hasta}`)).filas }; }
+    catch { nota.textContent = "No pudimos traer las visitas. Probá de nuevo en un rato."; return; }
+    if (rangoReporte().join("|") !== clave) return; // cambiaron el período mientras cargaba
+  }
+  nota.textContent = "";
+  const v = resumenVisitas(visitasCache.filas, db.productos), web = ventas.filter((x) => x.origen === "web").length;
+  $("#kpis-visitas").replaceChildren(kpi("Visitas", String(v.visitas), "En el período"), kpi("Productos vistos", String(v.vistos), v.visitas ? `${String(Math.round((v.vistos / v.visitas) * 10) / 10).replace(".", ",")} por visita` : "Veces que abrieron uno"),
+    kpi("Pedidos web", String(web), "Hechos en la tienda", "verde"), v.visitas >= web && v.visitas ? kpi("Conversión", `${String(Math.round((web / v.visitas) * 1000) / 10).replace(".", ",")} %`, "Visitas que terminaron en pedido")
+      : kpi("Conversión", "—", v.visitas ? "Hay más pedidos que visitas contadas (empezaron a contarse en V0.93)" : "Sin visitas contadas"));
+  const dias = (new Date(hasta) - new Date(desde)) / 864e5 + 1, porMes = dias > 62, serie = {};
+  for (let t = new Date(desde + "T12:00"); diaLocal(t) <= hasta; t.setDate(t.getDate() + 1)) serie[porMes ? diaLocal(t).slice(0, 7) : diaLocal(t)] = 0;
+  for (const [d, n] of Object.entries(v.porDia)) { const k = porMes ? d.slice(0, 7) : d; if (k in serie) serie[k] += n; }
+  $("#visitas-serie-t").textContent = porMes ? "Visitas por mes" : "Visitas por día";
+  const nombre = (k) => (porMes ? nombreMes(k) : new Date(k + "T12:00").toLocaleDateString("es-UY", { weekday: "short", day: "numeric", month: "numeric" }));
+  $("#visitas-serie").replaceChildren(v.visitas ? barras(Object.entries(serie).slice(-62).map(([k, n]) => [nombre(k), n, n ? plural(n, "visita") : "—"])) : el("p", { className: "vacio", textContent: "Todavía no hay visitas en este período." }));
+  const barrasN = (o, palabra) => barras(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n, `${plural(n, palabra)} · ${Math.round((n / (v.visitas || 1)) * 100)} %`]));
+  $("#visitas-origen").replaceChildren(barrasN(v.origen, "visita"));
+  $("#visitas-disp").replaceChildren(barrasN(v.disp, "visita"));
+  const vendidos = (id) => ventas.reduce((t, x) => t + x.items.filter((i) => String(i.id) === id).reduce((s, i) => s + i.cant, 0), 0);
+  $("#visitas-productos").replaceChildren(tabla(["Producto", "#Vistas", "#Vendidos"], v.productos.map((x) => el("tr", {}, td(x.nombre), td(String(x.n), "num"), td(String(vendidos(x.id)), "num"))),
+    "Todavía nadie abrió un producto en este período."));
+}
 PINTAR.reportes = () => {
   const [desde, hasta] = rangoReporte(), r = resumenRango(db, desde, hasta);
+  pintarVisitas(desde, hasta, r.ventas);
   const rango = rep.tipo === "rango";
   $("#rep-nav").classList.toggle("solo-etiqueta", rango);
   $("#rep-rango").hidden = !rango;

@@ -22,6 +22,19 @@ const MAX = 99; // mismo tope por producto que el servidor (api: MAX_CANT)
 const guardarCarrito = () => escribir("aukan_carrito", carrito.size ? [...carrito] : null);
 const favs = new Set(leerJson("aukan_favoritos", []));
 let enDetalle = null;
+// Visitas: una por sesión (de dónde llegó y si es celular) y cada producto abierto, una vez por sesión. El servidor guarda solo contadores por día.
+const visitaUrl = cfg.apiUrl && cfg.pedidosUrl.replace("/api/pedidos", "/api/visita");
+const contados = (() => { try { return JSON.parse(sessionStorage.getItem("aukan_contados")) || {}; } catch { return {}; } })();
+function unaVez(clave, datos) {
+  if (!visitaUrl || contados[clave]) return;
+  contados[clave] = 1;
+  try { sessionStorage.setItem("aukan_contados", JSON.stringify(contados)); navigator.sendBeacon(visitaUrl, JSON.stringify(datos)); } catch { /* sin almacenamiento o sin conexión */ }
+}
+{
+  let ref = new URLSearchParams(location.search).get("utm_source") || "";
+  try { const u = new URL(document.referrer); if (!ref && u.host !== location.host) ref = u.hostname; } catch { /* entró directo */ }
+  unaVez("visita", { tipo: "visita", ref: ref.slice(0, 80), disp: matchMedia("(pointer: coarse)").matches ? "cel" : "compu" });
+}
 let pagina = 1;
 let porPagina = 20;
 try { porPagina = [10, 20, 50].includes(+localStorage.aukan_por_pagina) ? +localStorage.aukan_por_pagina : 20; } catch { /* sin storage */ }
@@ -238,6 +251,7 @@ function pintarPlazo(p) {
 }
 function abrirDetalle(p) {
   enDetalle = p;
+  unaVez("p:" + p.id, { tipo: "producto", id: p.id });
   $("#detalle-foto").replaceChildren(...carrusel(p));
   $("#detalle-sub").textContent = [p.categoria, p.subcategoria].filter(Boolean).join(" · ");
   $("#detalle-nombre").textContent = p.nombre;

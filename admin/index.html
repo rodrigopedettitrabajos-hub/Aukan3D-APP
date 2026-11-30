@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.92">
-  <script src="../tema.js?v=0.92"></script>
+  <link rel="stylesheet" href="admin.css?v=0.93">
+  <script src="../tema.js?v=0.93"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -371,6 +371,7 @@
           <button type="button" role="tab" id="tab-productos" aria-controls="rep-productos" aria-selected="false" tabindex="-1">Productos y márgenes</button>
           <button type="button" role="tab" id="tab-resenas" aria-controls="rep-resenas" aria-selected="false" tabindex="-1">Reseñas</button>
           <button type="button" role="tab" id="tab-gastos" aria-controls="rep-gastos" aria-selected="false" tabindex="-1">Gastos</button>
+          <button type="button" role="tab" id="tab-visitas" aria-controls="rep-visitas" aria-selected="false" tabindex="-1">Visitas</button>
         </div>
         <div role="tabpanel" id="rep-resumen" aria-labelledby="tab-resumen">
           <div class="kpis" id="kpis-reporte"></div>
@@ -398,6 +399,17 @@
         <div role="tabpanel" id="rep-gastos" aria-labelledby="tab-gastos" hidden>
           <div class="kpis" id="kpis-gastos"></div>
           <div class="caja"><h2>Gastos del período</h2><div id="gastos-lista"></div></div>
+        </div>
+        <div role="tabpanel" id="rep-visitas" aria-labelledby="tab-visitas" hidden>
+          <p class="sub" id="visitas-nota" aria-live="polite"></p>
+          <div class="kpis" id="kpis-visitas"></div>
+          <div class="caja"><h2 id="visitas-serie-t">Visitas por día</h2><p class="sub">Personas que entraron a la tienda (una por visita, aunque miren muchas páginas)</p><div id="visitas-serie"></div></div>
+          <div class="grilla">
+            <div class="caja"><h2>De dónde llegan</h2><p class="sub">El sitio desde el que tocaron el link a la tienda</p><div id="visitas-origen"></div></div>
+            <div class="caja"><h2>Desde qué entran</h2><p class="sub">Celular o computadora</p><div id="visitas-disp"></div></div>
+          </div>
+          <div class="caja"><h2>Productos más vistos</h2><p class="sub">Veces que abrieron cada producto · cuántos se vendieron en el período</p><div id="visitas-productos"></div></div>
+          <p class="sub chico">Se cuentan solo números por día: no se guarda quién entró, ni su IP, ni se usan cookies.</p>
         </div>
       </section>
 
@@ -907,11 +919,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.92"></script>
-<script src="../productos.js?v=0.92"></script>
-<script src="../catalogo.js?v=0.92"></script>
-<script src="datos.js?v=0.92"></script>
-<script src="excel.js?v=0.92"></script>
-<script src="admin.js?v=0.92"></script>
+<script src="../config.js?v=0.93"></script>
+<script src="../productos.js?v=0.93"></script>
+<script src="../catalogo.js?v=0.93"></script>
+<script src="datos.js?v=0.93"></script>
+<script src="excel.js?v=0.93"></script>
+<script src="admin.js?v=0.93"></script>
 </body>
 </html>

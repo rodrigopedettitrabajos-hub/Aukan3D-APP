@@ -188,6 +188,14 @@ const x = require("./excel.js");
     assert.deepStrictEqual(h[0].filas, [["numero", "items", "pagos", "sena"], ["1", "2 x Pika ($400)", "Efectivo $800 2026-11-28", "SI"]]);
     assert.deepStrictEqual(d.respaldoAHojas({ eventos: [{ nombre: "Feria", foto: "data:image/webp;base64," + "A".repeat(40000) }] })[0], { hoja: "Eventos", filas: [["nombre", "foto"], ["Feria", "(foto subida al panel)"]] });
   }
+  // Visitas: contadores del servidor sumados por tipo; los productos con su nombre.
+  {
+    const v = d.resumenVisitas([{ dia: "2026-11-28", clave: "visitas", n: 3 }, { dia: "2026-11-29", clave: "visitas", n: 5 }, { dia: "2026-11-29", clave: "origen:instagram", n: 4 },
+      { dia: "2026-11-28", clave: "origen:raro", n: 1 }, { dia: "2026-11-29", clave: "disp:cel", n: 6 }, { dia: "2026-11-29", clave: "prod:1", n: 2 }, { dia: "2026-11-28", clave: "prod:1", n: 1 }, { dia: "2026-11-28", clave: "prod:9", n: 1 }],
+    [{ id: "1", nombre: "Charizard" }]);
+    assert.deepStrictEqual([v.visitas, v.vistos, v.porDia, v.origen, v.disp], [8, 4, { "2026-11-28": 3, "2026-11-29": 5 }, { Instagram: 4, "Otros sitios": 1 }, { "Celular o tablet": 6 }]);
+    assert.deepStrictEqual(v.productos, [{ id: "1", n: 3, nombre: "Charizard" }, { id: "9", n: 1, nombre: "Producto 9" }]);
+  }
   // Stock bajo: solo con mínimo cargado y menos stock que el mínimo.
   assert.deepStrictEqual([{ minimo: 3, stock: 1 }, { minimo: 3, stock: 3 }, { minimo: 0, stock: 0 }, { minimo: 2 }, { minimo: 2, _borrado: true }].map(d.bajoMinimo), [true, false, false, true, false]);
   // V0.81: CSV de ventas (rango por día de Uruguay, celdas seguras para Excel) y origen de la venta.

@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.93 · 2026-11-30
+- Panel, Estadísticas > Visitas: visitas por día (o por mes), de dónde llegan (Instagram, Facebook, WhatsApp, Google, TikTok, directo u otros), celular o computadora, productos más vistos con cuántos se vendieron, pedidos web y conversión del período.
+- Tienda: avisa una visita por sesión (con el sitio de origen o el `utm_source` del link) y cada producto abierto una vez por sesión.
+- Servidor: `POST /api/visita` (límite por IP) y `GET /api/admin/visitas` (permiso Estadísticas). Tabla `visitas` con contadores por día: no guarda IP, ni quién entró, ni usa cookies.
+
 ## V0.92 · 2026-11-30
 - Panel, Productos > Categorías: lista de categorías con su cantidad de productos. Desde cada una, "Agregar productos" (arranca mostrando los que no tienen categoría) y "Renombrar" (si el nombre ya existe, las junta). "+ Nueva categoría" la crea eligiendo sus productos.
 - Panel, Productos: con productos marcados, "Cambiar categoría" los pasa todos a una categoría (existente o nueva), con subcategoría opcional.

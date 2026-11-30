@@ -50,6 +50,7 @@ async function rutear(req, env, url) {
   if (m === "POST" && p === "/api/push/alta") return altaPush(req, env);
   if (m === "POST" && p === "/api/push/ultimo") return ultimoPush(req, env);
   if (m === "POST" && p === "/api/novedades") return altaNovedades(req, env);
+  if (m === "POST" && p === "/api/visita") return nuevaVisita(req, env);
   if (m === "POST" && p === "/api/novedades/baja") return bajaNovedades(req, env);
   if (p.startsWith("/api/dist/")) return portal(req, env, url, p, m);
   if (p.startsWith("/api/admin/")) {
@@ -63,6 +64,7 @@ async function rutear(req, env, url) {
     if (m === "POST" && p === "/api/admin/numero") return json({ ok: true, numero: await contador(env) });
     if (m === "POST" && p === "/api/admin/push/alta") return altaPushPanel(req, env, quien);
     if (m === "POST" && p === "/api/admin/novedades") return quien.permisos.includes("mensajes") ? enviarNovedad(req, env, quien) : no();
+    if (m === "GET" && p === "/api/admin/visitas") return quien.permisos.includes("reportes") ? visitas(env, url) : no();
     if (m === "GET" && p === "/api/admin/novedades") {
       if (!quien.permisos.includes("mensajes")) return no();
       await tablaPush(env);
@@ -345,6 +347,7 @@ const TABLAS = {
   ajustes: "CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado INTEGER NOT NULL)",
   cuentas: "CREATE TABLE IF NOT EXISTS cuentas (usuario TEXT PRIMARY KEY, data TEXT NOT NULL, actualizado INTEGER NOT NULL)",
   respaldos: "CREATE TABLE IF NOT EXISTS respaldos (fecha TEXT NOT NULL, col TEXT NOT NULL, parte INTEGER NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (fecha, col, parte))",
+  visitas: "CREATE TABLE IF NOT EXISTS visitas (dia TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (dia, clave))",
   push: "CREATE TABLE IF NOT EXISTS push (endpoint TEXT NOT NULL, numero TEXT NOT NULL, ultimo TEXT, actualizado INTEGER NOT NULL, PRIMARY KEY (endpoint, numero))",
 };
 const creadas = new WeakMap(); // base -> Set de tablas ya creadas
@@ -914,6 +917,37 @@ async function altaPushPanel(req, env, quien) {
 // desde el panel con un toque por contacto (no hay envío automático: haría falta la API de WhatsApp de Meta o un servicio de correo).
 const CANALES = ["whatsapp", "correo", "celular"];
 const idSuscriptor = (tel, email) => ("s-" + (tel || email.replace(/[^a-z0-9]/g, "-"))).slice(0, 60);
+// ---------- visitas de la tienda ----------
+// Solo contadores por día (sin IP, cookies ni datos de la persona): visitas, de dónde llegan, celular o compu, y productos vistos.
+// La tienda avisa una visita por sesión y cada producto que abre una vez por sesión.
+// ref = el dominio de donde vino (l.instagram.com) o el utm_source del link (instagram).
+const ORIGENES_VISITA = [["instagram", /instagram|^ig$/], ["facebook", /facebook|fb\.me|^fb$/], ["whatsapp", /whatsapp|wa\.me/], ["google", /google/], ["tiktok", /tiktok/],
+  ["mercadolibre", /mercadoli/]];
+export function origenVisita(ref) {
+  const host = String(ref || "").toLowerCase().trim();
+  if (!host) return "directo";
+  return ORIGENES_VISITA.find(([, re]) => re.test(host))?.[0] || "otro";
+}
+async function nuevaVisita(req, env) {
+  let b;
+  try { b = await leerJson(req, 1_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  if (!(await pasaLimite(env, "vis:" + (req.headers.get("CF-Connecting-IP") || ""), 200, 600_000))) return json({ ok: false, error: "limite" }, 429);
+  let claves;
+  if (b.tipo === "visita") claves = ["visitas", "origen:" + origenVisita(b.ref), "disp:" + (b.disp === "cel" ? "cel" : "compu")];
+  else if (b.tipo === "producto" && /^[\w.-]{1,40}$/.test(String(b.id))) claves = ["prod:" + b.id];
+  else return json({ ok: false, error: "datos" }, 400);
+  const db = await tabla(env.DB, "visitas"), dia = hoyUy();
+  await db.batch(claves.map((c) => db.prepare("INSERT INTO visitas (dia, clave, n) VALUES (?, ?, 1) ON CONFLICT (dia, clave) DO UPDATE SET n = n + 1").bind(dia, c)));
+  return json({ ok: true });
+}
+async function visitas(env, url) {
+  const desde = url.searchParams.get("desde") || "", hasta = url.searchParams.get("hasta") || "";
+  if (!FECHA_ISO.test(desde) || !FECHA_ISO.test(hasta)) return json({ ok: false, error: "fechas" }, 400);
+  const db = await tabla(env.DB, "visitas");
+  const { results } = await db.prepare("SELECT dia, clave, n FROM visitas WHERE dia BETWEEN ? AND ?").bind(desde, hasta).all();
+  return json({ ok: true, filas: results });
+}
+
 async function altaNovedades(req, env) {
   let b;
   try { b = await leerJson(req, 5_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
