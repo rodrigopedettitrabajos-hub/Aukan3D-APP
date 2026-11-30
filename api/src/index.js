@@ -139,9 +139,13 @@ const fotoPublica = (p, url) => (String(p.foto || "").startsWith("data:") ? `${u
 const decimal = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 const FICHA = { gramos: ["Peso", (n) => (n >= 1000 ? `${String(Math.round(n / 10) / 100).replace(".", ",")} kg` : `${Math.round(n)} g`)], metros: ["Filamento usado", (n) => `${decimal(n)} m`],
   minutos: ["Tiempo de impresión", (n) => [Math.floor(n / 60) && `${Math.floor(n / 60)} h`, n % 60 && `${Math.round(n % 60)} min`].filter(Boolean).join(" ")], colores: ["Colores", (n) => String(Math.round(n))] };
+// Con los colores elegidos en el panel, se nombran ("Colores: Rojo, Naranja y Amarillo") en lugar de contarlos.
+const listaY = (l) => (l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l.at(-1) : l[0] || "");
 export function fichaPublica(p) {
   const f = p.ficha && typeof p.ficha === "object" ? p.ficha : {};
-  return (Array.isArray(f.publica) ? f.publica : []).filter((k) => FICHA[k] && +f[k] > 0).map((k) => `${FICHA[k][0]}: ${FICHA[k][1](+f[k])}`).join(" | ");
+  const tonos = (Array.isArray(f.tonos) ? f.tonos : []).map((t) => limpio(t, 24).replace(/[|,\s]+/g, " ").trim()).filter(Boolean).slice(0, 15);
+  return (Array.isArray(f.publica) ? f.publica : []).filter((k) => FICHA[k] && (+f[k] > 0 || (k === "colores" && tonos.length)))
+    .map((k) => (k === "colores" && tonos.length ? `Colores: ${listaY(tonos)}` : `${FICHA[k][0]}: ${FICHA[k][1](+f[k])}`)).join(" | ");
 }
 async function foto(env, id) {
   const [col, clave] = id.startsWith("evento/") ? ["eventos", id.slice(7)] : ["productos", id];

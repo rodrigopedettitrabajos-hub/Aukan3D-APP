@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.91 · 2026-11-30
+- Panel, ficha técnica del producto: "Colores que usa". Se eligen tocando una paleta (colores comunes, los de los filamentos cargados en Materiales y los ya usados en otras figuras) o se escribe otro. La cantidad de colores se completa sola.
+- Tienda: si "Colores" está marcado para mostrarse, la ficha nombra los colores ("Colores: Rojo, Amarillo y Verde agua") en lugar de dar solo la cantidad.
+
 ## V0.90 · 2026-11-30
 - Panel, Administración > Eventos: se cargan los eventos con nombre, primer y último día, horario, lugar, ubicación para el mapa, dato destacado y afiche (se achica solo, sin recortar). Se puede marcar "Ya pasó" o "No mostrarlo en la tienda". Debajo de las fechas se ve cómo las lee el cliente ("12 y 13 de diciembre").
 - Tienda, Eventos: los próximos siguen arriba (y el primero en el inicio). Nueva sección "Eventos pasados" con el afiche, las fechas con el año y el lugar. Un evento pasa ahí solo al terminar su último día, o antes si se marca en el panel.

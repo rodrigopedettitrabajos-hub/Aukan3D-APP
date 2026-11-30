@@ -23,6 +23,8 @@ const { fichaPublica } = await import("./src/index.js");
 assert.strictEqual(fichaPublica({ ficha: { gramos: 1250, metros: 40, minutos: 390, colores: 3, publica: ["gramos", "minutos", "colores", "x"] } }), "Peso: 1,25 kg | Tiempo de impresión: 6 h 30 min | Colores: 3");
 assert.strictEqual(fichaPublica({ ficha: { gramos: 120, minutos: 45, publica: ["gramos", "minutos", "metros"] } }), "Peso: 120 g | Tiempo de impresión: 45 min");
 assert.strictEqual(fichaPublica({}), "");
+assert.strictEqual(fichaPublica({ ficha: { colores: 3, tonos: ["Rojo", "Naranja|x", "Amarillo, claro"], publica: ["colores"] } }), "Colores: Rojo, Naranja x y Amarillo claro");
+assert.strictEqual(fichaPublica({ ficha: { tonos: ["Negro"], publica: ["colores"] } }), "Colores: Negro");
 const deB64 = (t) => Uint8Array.from(Buffer.from(t.replace(/-/g, "+").replace(/_/g, "/"), "base64"));
 
 // Catálogo público.

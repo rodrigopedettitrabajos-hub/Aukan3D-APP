@@ -663,3 +663,11 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-eventos td, .t-eventos th { padding-inline: 8px; }
   .t-eventos .fechas-cel { display: block; color: var(--ink); }
 }
+/* Colores que usa la figura (ficha técnica) */
+.tonos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip.tono { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; color: var(--ink); }
+.chip.tono[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand-ink); color: var(--brand-ink); font-weight: 600; }
+.chip.tono[aria-pressed="true"]::after { content: "✓"; }
+.tono .muestra { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .25); flex: none; }
+.tono-nuevo { display: flex; gap: 8px; }
+.tono-nuevo input { flex: 1; min-width: 0; }

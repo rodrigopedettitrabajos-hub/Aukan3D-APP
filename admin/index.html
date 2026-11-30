@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.90">
-  <script src="../tema.js?v=0.90"></script>
+  <link rel="stylesheet" href="admin.css?v=0.91">
+  <script src="../tema.js?v=0.91"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -706,6 +706,9 @@
             <label>y minutos <input name="minutos" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label>
             <label>Cantidad de colores <input name="colores" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 3"></label>
           </div>
+          <p class="etiqueta" id="tonos-t">Colores que usa <span class="sub chico">(tocá para elegir)</span></p>
+          <div class="tonos" id="ficha-tonos" role="group" aria-labelledby="tonos-t"></div>
+          <div class="tono-nuevo"><input id="tono-nuevo" maxlength="24" placeholder="Otro color, ej. Verde agua" aria-label="Otro color"><button type="button" class="btn sec chico" id="tono-agregar">Agregar</button></div>
           <p class="etiqueta">Se ve en la tienda (botón "Ficha técnica")</p>
           <div class="checks"><label class="check"><input type="checkbox" name="pub" value="gramos"> Peso</label><label class="check"><input type="checkbox" name="pub" value="metros"> Filamento</label>
             <label class="check"><input type="checkbox" name="pub" value="minutos"> Tiempo</label><label class="check"><input type="checkbox" name="pub" value="colores"> Colores</label></div>
@@ -868,11 +871,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.90"></script>
-<script src="../productos.js?v=0.90"></script>
-<script src="../catalogo.js?v=0.90"></script>
-<script src="datos.js?v=0.90"></script>
-<script src="excel.js?v=0.90"></script>
-<script src="admin.js?v=0.90"></script>
+<script src="../config.js?v=0.91"></script>
+<script src="../productos.js?v=0.91"></script>
+<script src="../catalogo.js?v=0.91"></script>
+<script src="datos.js?v=0.91"></script>
+<script src="excel.js?v=0.91"></script>
+<script src="admin.js?v=0.91"></script>
 </body>
 </html>

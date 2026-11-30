@@ -17,5 +17,5 @@ window.AUKAN_CONFIG = {
       mapa: "-34.872695,-56.153531", // latitud,longitud del lugar
     },
   ],
-  version: "V0.90", // subir en cada entrega (ver CHANGELOG.md)
+  version: "V0.91", // subir en cada entrega (ver CHANGELOG.md)
 };

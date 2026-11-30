@@ -1579,6 +1579,7 @@ function abrirProducto(p) {
   for (const k of ["gramos", "metros", "colores"]) fp[k].value = ficha[k] || "";
   fp.horas.value = ficha.minutos ? Math.floor(ficha.minutos / 60) : ""; fp.minutos.value = ficha.minutos ? ficha.minutos % 60 : "";
   for (const c of fp.querySelectorAll("[name=pub]")) c.checked = (ficha.publica || []).includes(c.value);
+  tonos = [...(ficha.tonos || [])]; pintarTonos();
   const mats = db.materiales.filter((m) => !m._borrado).sort((a, b) => a.nombre.localeCompare(b.nombre));
   $("#producto-materiales").replaceChildren(...(mats.length ? mats.map((m) => el("label", { className: "check" },
     el("input", { type: "checkbox", name: "mat", value: m.id, checked: (ficha.materiales || []).includes(m.id) }), ` ${m.nombre}`))
@@ -1601,6 +1602,34 @@ for (const k of ["costo", "ganancia"]) fp[k].addEventListener("input", () => {
   gananciaForm();
 });
 fp.precio.addEventListener("input", () => { fp.ganancia.value = gananciaPct({ costo: +fp.costo.value, precio: +fp.precio.value }) ?? ""; gananciaForm(); });
+// Colores que usa la figura: se eligen de una paleta (colores comunes, los de los filamentos cargados y los ya usados) o se escribe otro.
+const COLORES_BASE = { Blanco: "#fff", Negro: "#111", Gris: "#8a8f96", Rojo: "#d62828", Naranja: "#f77f00", Amarillo: "#fcbf49", Verde: "#2a9d4b", Azul: "#1d4ed8", Celeste: "#5ec8f2",
+  Violeta: "#7b3fbf", Rosa: "#f48fb1", "Marrón": "#7a4b2a", Piel: "#f1c7a5", Dorado: "#c9a227", Plateado: "#c0c4c8" };
+let tonos = [];
+const igualTono = (a, b) => normalizar(a.trim()) === normalizar(b.trim());
+function pintarTonos() {
+  const paleta = [];
+  for (const t of [...Object.keys(COLORES_BASE), ...db.materiales.filter((m) => !m._borrado && m.color).map((m) => m.color),
+    ...db.productos.flatMap((p) => p.ficha?.tonos || []), ...tonos]) if (!paleta.some((x) => igualTono(x, t))) paleta.push(t);
+  $("#ficha-tonos").replaceChildren(...paleta.map((t) => {
+    const on = tonos.some((x) => igualTono(x, t)), base = Object.entries(COLORES_BASE).find(([k]) => igualTono(k, t));
+    return el("button", { type: "button", className: "chip tono", ariaPressed: String(on), onclick: () => {
+      tonos = on ? tonos.filter((x) => !igualTono(x, t)) : [...tonos, t];
+      if (tonos.length) fp.colores.value = tonos.length;
+      pintarTonos();
+    } }, base ? el("span", { className: "muestra", style: `background:${base[1]}` }) : "", t);
+  }));
+}
+function agregarTono() {
+  const t = $("#tono-nuevo").value.replace(/[|,]/g, " ").replace(/\s+/g, " ").trim();
+  if (!t) return;
+  if (!tonos.some((x) => igualTono(x, t))) tonos.push(t.charAt(0).toUpperCase() + t.slice(1));
+  fp.colores.value = tonos.length; $("#tono-nuevo").value = "";
+  pintarTonos();
+}
+$("#tono-agregar").addEventListener("click", agregarTono);
+$("#tono-nuevo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarTono(); } });
+
 // Del prototipo de Rodrigo: 600 × 600, fondo blanco, sin recortar, WebP de hasta ~140 KB.
 // Con cuadrada = false (afiches) se mantiene la forma: el lado más largo mide `lado`, sin bordes blancos.
 async function optimizarFoto(file, lado = 600, maxKb = 140, cuadrada = true) {
@@ -1641,8 +1670,9 @@ fp.addEventListener("submit", (e) => {
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
   // Ficha técnica: solo números positivos; vacía no se guarda.
   const n = (k, dec = 0) => { const x = Math.max(+d[k] || 0, 0); return dec ? Math.round(x * 10) / 10 : Math.round(x); };
-  const ficha = { gramos: n("gramos"), metros: n("metros", 1), minutos: n("horas") * 60 + Math.min(n("minutos"), 59), colores: n("colores"),
+  const ficha = { gramos: n("gramos"), metros: n("metros", 1), minutos: n("horas") * 60 + Math.min(n("minutos"), 59), colores: tonos.length || n("colores"), tonos: [...tonos],
     materiales: [...fp.querySelectorAll("[name=mat]:checked")].map((c) => c.value), publica: [...fp.querySelectorAll("[name=pub]:checked")].map((c) => c.value) };
+  if (!tonos.length) delete ficha.tonos;
   if (ficha.gramos || ficha.metros || ficha.minutos || ficha.colores || ficha.materiales.length) p.ficha = ficha; else delete p.ficha;
   if (fotoNueva && API) { p.foto = fotoNueva; p.fotoV = (p.fotoV || 0) + 1; } // el servidor la publica para la tienda
   else if (fotoNueva) {
