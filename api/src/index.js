@@ -128,11 +128,11 @@ async function pasaLimite(env, clave, n, ventana) {
 // ---------- catálogo público ----------
 async function catalogoCsv(env, url) {
   const campo = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-  const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material", "ficha"];
+  const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material", "ficha", "portada"];
   const lista = (await docs(env, "productos")).filter((p) => p.activo && !p._borrado).sort((a, b) => (+a.id || 0) - (+b.id || 0));
   const fotoDe = (p) => fotoPublica(p, url);
   const csv = [cols.join(","), ...lista.map((p) => cols.map((c) =>
-    campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : c === "ficha" ? fichaPublica(p) : p[c])).join(","))].join("\r\n");
+    campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : c === "ficha" ? fichaPublica(p) : c === "portada" ? (p.portada ? "SI" : "") : p[c])).join(","))].join("\r\n");
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "public, max-age=60" } });
 }
 // Las fotos subidas desde el panel (data:) se sirven en /api/fotos/<id>.webp; las demás son archivos de la tienda.

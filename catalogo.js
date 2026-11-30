@@ -43,6 +43,7 @@ function productosDesdeCsv(text) {
       tamano: col(r, "tamano"), // opcional, ej. "12 cm de alto"
       material: col(r, "material"), // opcional, ej. "PLA"
       ficha: col(r, "ficha").split("|").map((x) => x.trim()).filter(Boolean), // datos públicos de la ficha técnica
+      portada: /^si$/i.test(col(r, "portada")), // foto de su categoría en el menú (se elige en el panel, Categorías)
     }))
     .map((p) => ({ ...p, foto: p.fotos[0] || "" })) // sin precio = "Consultar"
     .filter((p) => p.id && p.nombre && p.activo);

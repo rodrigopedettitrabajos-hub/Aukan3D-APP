@@ -694,3 +694,4 @@ legend { padding: 0 6px; font-weight: 600; }
 .btn.btn-verde { background: var(--ok); color: var(--on-brand); } /* Carga rápida */
 /* V1.01 · con muchos grupos abiertos, la barra lateral se desplaza sola (antes el fondo y la línea se cortaban) */
 @media (min-width: 701px) { .side { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3e44 transparent; } }
+.cat-foto { max-width: 230px; min-height: 36px; padding: 4px 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); } /* foto del menú de la tienda */

@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.02 · 2026-11-30
+- Panel, Productos > Categorías: en cada categoría se elige la foto que muestra el menú de la tienda (o "automática": la del primer producto con foto).
+- Servidor: el catálogo (`productos.csv`) suma la columna `portada`.
+
 ## V1.01 · 2026-11-30
 - Panel: con varios grupos del menú abiertos, la barra lateral se desplaza sola. Antes el fondo negro y la línea de color (naranja en modo pruebas) se cortaban a la altura de la pantalla.
 
