@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.95 · 2026-11-30
+- Tienda: el menú de categorías "opción A" queda fijo para todos (`menu: "a"` en `config.js`).
+
 ## V0.94 · 2026-11-30
 - Tienda: menú de categorías "opción A" para mostrar al cliente, con `?menu=a` en la dirección (o `menu: "a"` en `config.js`). Un botón "Categorías" abre un panel grande: categorías con su cantidad, subcategorías de la que se señala, una foto destacada y "Ver todo". Eventos, Galería, Nosotros y Preguntas quedan a la derecha. En el celular baja como acordeón, con las páginas al pie.
 - Tienda: categorías y subcategorías en orden alfabético (también en el menú de siempre).
