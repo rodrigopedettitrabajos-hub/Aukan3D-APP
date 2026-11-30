@@ -110,11 +110,11 @@ function numeroCelda(v) {
 // modo "precios" (Productos y precios) no toca el stock; modo "stock" (planilla de stock) solo toca el stock y no crea productos.
 function filasAProductos(filas, productos, modo = "precios") {
   const nombres = { id: "id", nombre: "nombre", categoria: "categoria", subcategoria: "subcategoria", costo: "costo", "ganancia %": "ganancia", ganancia: "ganancia",
-    precio: "precio", stock: "stock", contado: "contado", tamano: "tamano", material: "material", visible: "activo", activo: "activo" };
+    precio: "precio", stock: "stock", "stock en sistema": "stock", contado: "contado", tamano: "tamano", material: "material", visible: "activo", activo: "activo" };
   const [cab = [], ...resto] = filas, col = {};
   cab.forEach((h, i) => { const k = nombres[normalizar(String(h)).trim()]; if (k && !(k in col)) col[k] = i; });
   if (modo === "precios") { delete col.stock; delete col.contado; }
-  else for (const k of Object.keys(col)) if (!["id", "stock", "contado"].includes(k) || (k === "stock" && "contado" in col)) delete col[k];
+  else for (const k of Object.keys(col)) if (!["id", "stock", "contado"].includes(k)) delete col[k];
   if (modo === "stock" && !("id" in col && ("stock" in col || "contado" in col))) return { cambios: [], nuevos: [], errores: ["La hoja tiene que tener las columnas ID y Contado (o Stock)."], iguales: 0 };
   if (!("id" in col) && !("nombre" in col)) return { cambios: [], nuevos: [], errores: ["La hoja no tiene columna ID ni Nombre."], iguales: 0 };
   const porId = new Map(productos.filter((p) => !p._borrado).map((p) => [String(p.id), p]));
@@ -137,7 +137,9 @@ function filasAProductos(filas, productos, modo = "precios") {
     if ("activo" in col && texto("activo")) d.activo = !/^(no|false|falso|0|oculto)$/i.test(texto("activo"));
     // Precio vacío con costo y ganancia: se calcula. Contado (planilla de inventario) reemplaza al stock.
     if (d.precio == null && d.ganancia != null && (d.costo ?? actual?.costo) > 0) d.precio = precioConGanancia(d.costo ?? actual.costo, d.ganancia);
+    // Contado manda; si está vacío vale lo que se haya cambiado en Stock / Stock en sistema. Vacíos los dos: el stock no se toca.
     if (d.contado != null) d.stock = d.contado;
+    if (d.stock == null) delete d.stock;
     delete d.ganancia; delete d.contado;
     for (const k of ["costo", "precio", "stock"]) if (k in d) d[k] = Math.round(d[k] || 0);
     if (actual) {
