@@ -26,6 +26,7 @@ assert.strictEqual(ps[0].precio, 80);
 assert.strictEqual(ps[0].foto, ""); // solo se aceptan fotos https o archivos locales
 assert.strictEqual(productosDesdeCsv("id,nombre,precio,foto\n1,A,1,fotos/a-1.webp\n")[0].foto, "fotos/a-1.webp");
 assert.strictEqual(productosDesdeCsv("id,nombre,precio,foto\n1,A,1,../x.png\n")[0].foto, "");
+assert.deepStrictEqual(productosDesdeCsv("id,nombre,precio,portada\n1,A,1,SI\n2,B,1,\n").map((p) => p.portada), [true, false]); // foto del menú
 
 const real = productosDesdeCsv(fs.readFileSync(__dirname + "/productos.csv", "utf8"));
 assert.ok(real.length > 150 && real.every((p) => p.precio > 0 || p.categoria === "Ideas personalizadas"));

@@ -32,6 +32,7 @@ const deB64 = (t) => Uint8Array.from(Buffer.from(t.replace(/-/g, "+").replace(/_
 const cat = await pedir("/api/productos.csv");
 assert.strictEqual(cat.r.status, 200);
 assert.match(cat.t, /^id,categoria,subcategoria,nombre,precio,foto,activo/);
+assert.match(cat.t.split("\r\n")[0], /,portada$/); // foto elegida para el menú de categorías
 assert.strictEqual(cat.r.headers.get("access-control-allow-origin"), ORIGEN);
 assert.strictEqual((await pedir("/api/productos.csv", { origen: "https://otro.com" })).r.headers.get("access-control-allow-origin"), null);
 const cors = async (o) => (await pedir("/api/productos.csv", { origen: o })).r.headers.get("access-control-allow-origin");

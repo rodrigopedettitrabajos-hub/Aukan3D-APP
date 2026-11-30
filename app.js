@@ -143,7 +143,7 @@ function llenarMega(panel, cats) {
   };
   const lado = () => {
     const subsAhora = subcategorias(megaActiva);
-    const dest = productos.find((p) => p.categoria === megaActiva && p.foto);
+    const dest = productos.find((p) => p.categoria === megaActiva && p.portada && p.foto) || productos.find((p) => p.categoria === megaActiva && p.foto);
     return el("div", { className: "mega-lado" },
       el("div", { className: "mega-subs" },
         el("p", { className: "mega-titulo", textContent: subsAhora.length ? `${megaActiva} por personaje` : megaActiva }),

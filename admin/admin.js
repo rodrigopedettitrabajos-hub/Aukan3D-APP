@@ -1728,7 +1728,21 @@ function pintarCategorias() {
     ...(sin ? [fila(el("b", { className: "rojo", textContent: "Sin categoría" }), sin, el("span", { className: "sub chico", textContent: "Tocá \"Agregar productos\" en la categoría que les corresponde." }))] : []),
     ...cats().map((c) => fila(el("b", { textContent: c }), conteo(c),
       el("button", { type: "button", className: "btn sec chico", textContent: "Agregar productos", ariaLabel: `Agregar productos a ${c}`, onclick: () => editarCategoria("agregar", c) }),
-      el("button", { type: "button", className: "btn sec chico", textContent: "Renombrar", ariaLabel: `Renombrar ${c}`, onclick: () => editarCategoria("renombrar", c) })))));
+      el("button", { type: "button", className: "btn sec chico", textContent: "Renombrar", ariaLabel: `Renombrar ${c}`, onclick: () => editarCategoria("renombrar", c) }),
+      fotoMenu(c)))));
+}
+// Foto que muestra la tienda al señalar la categoría en el menú. Sin elegir, la del primer producto con foto.
+function fotoMenu(c) {
+  const conFoto = db.productos.filter((p) => !p._borrado && p.categoria === c && p.foto).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  if (!conFoto.length) return "";
+  const s = el("select", { className: "cat-foto", ariaLabel: `Foto del menú para ${c}`, title: "Foto que se ve en el menú de la tienda" },
+    el("option", { value: "", textContent: "Foto del menú: automática" }),
+    ...conFoto.map((p) => el("option", { value: p.id, textContent: `Foto: ${p.nombre}`, selected: !!p.portada })));
+  s.onchange = () => {
+    for (const p of db.productos) if (p.categoria === c && (p.portada || p.id === s.value)) p.portada = p.id === s.value;
+    guardar(); avisar(s.value ? `Listo: el menú muestra ${s.selectedOptions[0].textContent.slice(6)} en ${c}.` : `Listo: ${c} muestra la primera foto.`);
+  };
+  return s;
 }
 function pasoCategorias(editar) {
   $("#cat-paso-lista").hidden = editar; $("#cat-paso-editar").hidden = !editar;
