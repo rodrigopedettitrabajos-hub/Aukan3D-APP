@@ -1763,7 +1763,8 @@ function productosCategoria() {
 const contarCategoria = () => { $("#cat-elegir-t").textContent = elegidosCat.size ? `Elegiste ${plural(elegidosCat.size, "producto", "productos")}` : "Elegí los productos"; };
 fcat.q.addEventListener("input", productosCategoria);
 fcat.soloSin.addEventListener("change", productosCategoria);
-$("#ver-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); });
+// "+ Categoría" abre directo la creación; "Volver" lleva a la lista para renombrar o sumar productos.
+$("#ver-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); editarCategoria("nueva"); });
 $("#cat-nueva").addEventListener("click", () => editarCategoria("nueva"));
 $("#cat-volver").addEventListener("click", () => pasoCategorias(false));
 fcat.addEventListener("submit", (e) => {

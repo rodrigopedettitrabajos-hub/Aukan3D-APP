@@ -18,5 +18,5 @@ window.AUKAN_CONFIG = {
     },
   ],
   menu: "a", // menú de categorías "opción A" (panel grande). Borrar esta línea vuelve al menú en una fila.
-  version: "V0.95", // subir en cada entrega (ver CHANGELOG.md)
+  version: "V0.96", // subir en cada entrega (ver CHANGELOG.md)
 };
