@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.08 · 2026-11-30
+- Tienda: la barra flotante del pedido ("Ver pedido") lleva un borde blanco para que se distinga en el tema oscuro.
+
 ## V1.07 · 2026-11-30
 - Tienda: invita a crear cuenta sin hacerla obligatoria. Franja "Creá tu cuenta gratis" bajo el encabezado (si la cierran, vuelve a la semana), beneficios en la ventana de cuenta y un aviso más claro en el carrito. Al terminar un pedido sin cuenta, un recuadro destacado ofrece guardarlo en una cuenta nueva con sus datos ya cargados.
 - Mercado Pago: una credencial por modo. Modo pruebas usa la suya (solo acepta credenciales de prueba) y el modo normal la de producción. Mientras Modo pruebas no tenga una propia, usa la del modo normal solo si es de prueba.
