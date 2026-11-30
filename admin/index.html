@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.98">
-  <script src="../tema.js?v=0.98"></script>
+  <link rel="stylesheet" href="admin.css?v=0.99">
+  <script src="../tema.js?v=0.99"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -182,9 +182,9 @@
       <section id="v-productos" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Productos y precios</h1><p class="sub">El catálogo de la tienda con costo, precio y ganancia. Marcá productos para cambiarles el precio juntos.</p></div>
           <div class="botones grupos-btn">
-            <div class="grupo-btn" role="group" aria-label="Excel"><button class="btn sec" type="button" id="subir-excel">Importar Excel</button><button class="btn sec" type="button" id="bajar-excel">Exportar Excel</button><input id="excel-input" type="file" accept=".xlsx,.csv" class="sr" tabindex="-1" aria-hidden="true"></div>
+            <div class="grupo-btn" role="group" aria-label="Añadir"><button class="btn" type="button" id="nuevo-producto">+ Producto</button><button class="btn" type="button" id="ver-categorias">+ Categoría</button><button class="btn sec" type="button" id="carga-rapida">Carga rápida</button></div>
             <div class="grupo-btn" role="group" aria-label="Revisar"><button class="btn sec" type="button" id="lista-categorias">Categorías</button><button class="btn sec" type="button" id="lote-productos">Tamaño y material</button></div>
-            <div class="grupo-btn" role="group" aria-label="Agregar"><button class="btn sec" type="button" id="carga-rapida">Carga rápida</button><button class="btn" type="button" id="ver-categorias">+ Categoría</button><button class="btn" type="button" id="nuevo-producto">+ Producto</button></div>
+            <div class="grupo-btn" role="group" aria-label="Excel"><button class="btn sec" type="button" id="subir-excel">Importar Excel</button><button class="btn sec" type="button" id="bajar-excel">Exportar Excel</button><input id="excel-input" type="file" accept=".xlsx,.csv" class="sr" tabindex="-1" aria-hidden="true"></div>
           </div></div>
         <div class="filtros">
           <input id="prod-q" type="search" placeholder="Buscar producto" aria-label="Buscar productos">
@@ -200,7 +200,7 @@
 
       <section id="v-stock" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Stock</h1><p class="sub">Lo que tenés hecho y listo para entregar, valorizado al costo y a precio de venta. Sin stock, el producto se imprime a pedido.</p></div>
-          <div class="botones"><button class="btn sec" type="button" id="inv-excel">Planilla de stock a Excel</button><button class="btn sec" type="button" id="inv-subir">Importar inventario</button><button class="btn" type="button" id="inv-imprimir">Imprimir planilla</button></div></div>
+          <div class="botones"><button class="btn" type="button" id="inv-imprimir">Imprimir planilla</button><button class="btn sec" type="button" id="inv-subir">Importar inventario</button><button class="btn sec" type="button" id="inv-excel">Planilla de stock a Excel</button></div></div>
         <div class="kpis" id="inv-kpis"></div>
         <div id="avisos-stock"></div>
         <div class="filtros">
@@ -220,7 +220,7 @@
 
       <section id="v-distribuidores" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Contactos</p><h1>Distribuidores</h1><p class="sub">Tiendas que revenden nuestros productos: su tarifa, descuentos por cantidad, cuánto nos encargan y cuánto ganamos con cada una.</p></div>
-          <div class="botones-fila"><a class="btn sec" id="abrir-portal" target="_blank" rel="noopener">Ver el portal</a><button class="btn" type="button" id="nuevo-distribuidor">+ Distribuidor</button></div></div>
+          <div class="botones-fila"><button class="btn" type="button" id="nuevo-distribuidor">+ Distribuidor</button><a class="btn sec" id="abrir-portal" target="_blank" rel="noopener">Ver el portal</a></div></div>
         <div class="filtros"><select id="dist-periodo" aria-label="Período"><option value="mes">Este mes</option><option value="anio">Este año</option><option value="">Todo</option></select></div>
         <div id="distribuidores-lista"></div>
         <p class="sub chico">En una venta nueva, al elegir un distribuidor como cliente, los precios salen solos con su tarifa y el descuento por cantidad. La ganancia usa el costo cargado en cada producto.</p>
@@ -923,11 +923,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.98"></script>
-<script src="../productos.js?v=0.98"></script>
-<script src="../catalogo.js?v=0.98"></script>
-<script src="datos.js?v=0.98"></script>
-<script src="excel.js?v=0.98"></script>
-<script src="admin.js?v=0.98"></script>
+<script src="../config.js?v=0.99"></script>
+<script src="../productos.js?v=0.99"></script>
+<script src="../catalogo.js?v=0.99"></script>
+<script src="datos.js?v=0.99"></script>
+<script src="excel.js?v=0.99"></script>
+<script src="admin.js?v=0.99"></script>
 </body>
 </html>
