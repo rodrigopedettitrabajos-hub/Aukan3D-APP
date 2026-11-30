@@ -17,5 +17,6 @@ window.AUKAN_CONFIG = {
       mapa: "-34.872695,-56.153531", // latitud,longitud del lugar
     },
   ],
-  version: "V0.91", // subir en cada entrega (ver CHANGELOG.md)
+  // menu: "a", // menú de categorías "opción A" (panel grande). Para probarlo sin cambiar nada: agregar ?menu=a a la dirección.
+  version: "V0.94", // subir en cada entrega (ver CHANGELOG.md)
 };

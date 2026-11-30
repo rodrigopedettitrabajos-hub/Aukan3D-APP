@@ -530,3 +530,41 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .eventos-pasados .evento img { cursor: zoom-in; }
 .eventos-pasados .sin-foto { background: #000 url(logo.webp) center 38% / 42% no-repeat; }
 .eventos-pasados .evento figcaption { background: linear-gradient(transparent, rgb(0 0 0 / .92) 45%); padding-top: 40px; }
+
+/* V0.94 · opción A del menú (?menu=a): botón "Categorías" con panel grande; en el celular, acordeón. */
+.mega-hueco { flex: 1; }
+.menu .link-info-a { display: none; }
+.mega-ico { width: 16px; height: 2px; background: currentColor; box-shadow: 0 -5px 0 currentColor, 0 5px 0 currentColor; margin-right: 4px; }
+.mega-panel { position: absolute; left: 8px; right: 8px; top: 100%; z-index: 7; display: grid; gap: 4px; padding: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-top: 3px solid var(--brand); border-radius: 0 0 16px 16px; box-shadow: 0 30px 60px -20px rgb(0 0 0 / .55); max-height: 75dvh; overflow-y: auto; }
+.mega-cats { display: flex; flex-direction: column; gap: 2px; }
+.mega-cat { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 500 16px Oswald, sans-serif; letter-spacing: .02em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.mega-cat small { font: 400 12px "Open Sans", sans-serif; color: var(--muted); }
+.mega-cat:hover, .mega-cat.activa { background: var(--soft); }
+.mega-cat.activa, .mega-cat.activa small, .mega-cat[aria-pressed="true"] { color: var(--brand-ink); }
+.mega-sub { display: inline-block; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: 400 14px "Open Sans", sans-serif; cursor: pointer; text-align: left; }
+.mega-sub:hover { border-color: var(--brand-ink); }
+.mega-sub[aria-pressed="true"] { background: var(--brand-ink); border-color: var(--brand-ink); color: var(--on-brand); }
+.mega-subs-cel { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 14px 12px; }
+.mega-subs-cel .mega-sub:first-child { font-weight: 600; }
+.mega-lado, .mega-info .menu-item { display: none; }
+.mega-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 4px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
+.mega-info .menu-item { display: block; text-align: center; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; }
+.mega-info .menu-item[aria-current="page"] { background: var(--brand-ink); color: var(--on-brand); }
+@media (min-width: 720px) {
+  .menu .link-info-a { display: flex; }
+  .mega { position: static; }
+  .menu:has(.mega) { position: relative; }
+  .mega-panel { left: 0; right: 0; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; padding: 18px; }
+  .mega-subs-cel, .mega-info { display: none; }
+  .mega-lado { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 20px; border-left: 1px solid var(--line); padding-left: 20px; align-items: start; }
+  .mega-titulo { margin: 4px 0 10px; color: var(--muted); font: 500 13px Oswald, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .mega-subs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .mega-n { margin: 0; color: var(--muted); }
+  .mega-todo { margin-top: 14px; padding: 6px 0; border: 0; background: none; color: var(--brand-ink); font: 600 14px "Open Sans", sans-serif; cursor: pointer; }
+  .mega-foto { display: block; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #fff; cursor: pointer; text-align: left; }
+  .mega-foto img { display: block; width: 220px; height: 220px; object-fit: cover; }
+  .mega-foto span { display: block; background: #000; color: #fff; padding: 10px 12px; font: 500 15px Oswald, sans-serif; text-transform: uppercase; }
+  .mega-foto small { display: block; font: 400 12px "Open Sans", sans-serif; color: #a3a7ad; text-transform: none; }
+}
+@media (max-width: 899px) and (min-width: 720px) { .mega-lado { grid-template-columns: 1fr; } .mega-foto { display: none; } }
+@media (max-width: 719px) { .menu:has(.mega) { overflow: visible; } .mega > summary { border: 1px solid #3a3d42; } }

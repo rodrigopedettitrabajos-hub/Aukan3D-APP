@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.91">
-  <script src="../tema.js?v=0.91"></script>
+  <link rel="stylesheet" href="admin.css?v=0.94">
+  <script src="../tema.js?v=0.94"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -181,7 +181,7 @@
 
       <section id="v-productos" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Productos y precios</h1><p class="sub">El catálogo de la tienda con costo, precio y ganancia. Marcá productos para cambiarles el precio juntos.</p></div>
-          <div class="botones"><button class="btn sec" type="button" id="bajar-excel">Exportar Excel</button><button class="btn sec" type="button" id="subir-excel">Importar Excel</button><input id="excel-input" type="file" accept=".xlsx,.csv" class="sr" tabindex="-1" aria-hidden="true"><button class="btn sec" type="button" id="lote-productos">Tamaño y material</button><button class="btn sec" type="button" id="carga-rapida">Carga rápida</button><button class="btn" type="button" id="nuevo-producto">+ Producto</button></div></div>
+          <div class="botones"><button class="btn sec" type="button" id="bajar-excel">Exportar Excel</button><button class="btn sec" type="button" id="subir-excel">Importar Excel</button><input id="excel-input" type="file" accept=".xlsx,.csv" class="sr" tabindex="-1" aria-hidden="true"><button class="btn sec" type="button" id="ver-categorias">Categorías</button><button class="btn sec" type="button" id="lote-productos">Tamaño y material</button><button class="btn sec" type="button" id="carga-rapida">Carga rápida</button><button class="btn" type="button" id="nuevo-producto">+ Producto</button></div></div>
         <div class="filtros">
           <input id="prod-q" type="search" placeholder="Buscar producto" aria-label="Buscar productos">
           <select id="prod-cat" aria-label="Categoría"><option value="">Todas las categorías</option></select>
@@ -189,7 +189,7 @@
         </div>
         <div class="barra-sel caja" id="prod-sel" hidden>
           <strong id="prod-sel-n" aria-live="polite"></strong>
-          <span class="acciones"><button class="btn chico" type="button" id="sel-precios">Cambiar precios</button><button class="btn sec chico" type="button" id="sel-limpiar">Quitar selección</button></span>
+          <span class="acciones"><button class="btn chico" type="button" id="sel-precios">Cambiar precios</button><button class="btn chico" type="button" id="sel-categoria">Cambiar categoría</button><button class="btn sec chico" type="button" id="sel-limpiar">Quitar selección</button></span>
         </div>
         <div id="prod-lista"></div>
       </section>
@@ -371,6 +371,7 @@
           <button type="button" role="tab" id="tab-productos" aria-controls="rep-productos" aria-selected="false" tabindex="-1">Productos y márgenes</button>
           <button type="button" role="tab" id="tab-resenas" aria-controls="rep-resenas" aria-selected="false" tabindex="-1">Reseñas</button>
           <button type="button" role="tab" id="tab-gastos" aria-controls="rep-gastos" aria-selected="false" tabindex="-1">Gastos</button>
+          <button type="button" role="tab" id="tab-visitas" aria-controls="rep-visitas" aria-selected="false" tabindex="-1">Visitas</button>
         </div>
         <div role="tabpanel" id="rep-resumen" aria-labelledby="tab-resumen">
           <div class="kpis" id="kpis-reporte"></div>
@@ -398,6 +399,17 @@
         <div role="tabpanel" id="rep-gastos" aria-labelledby="tab-gastos" hidden>
           <div class="kpis" id="kpis-gastos"></div>
           <div class="caja"><h2>Gastos del período</h2><div id="gastos-lista"></div></div>
+        </div>
+        <div role="tabpanel" id="rep-visitas" aria-labelledby="tab-visitas" hidden>
+          <p class="sub" id="visitas-nota" aria-live="polite"></p>
+          <div class="kpis" id="kpis-visitas"></div>
+          <div class="caja"><h2 id="visitas-serie-t">Visitas por día</h2><p class="sub">Personas que entraron a la tienda (una por visita, aunque miren muchas páginas)</p><div id="visitas-serie"></div></div>
+          <div class="grilla">
+            <div class="caja"><h2>De dónde llegan</h2><p class="sub">El sitio desde el que tocaron el link a la tienda</p><div id="visitas-origen"></div></div>
+            <div class="caja"><h2>Desde qué entran</h2><p class="sub">Celular o computadora</p><div id="visitas-disp"></div></div>
+          </div>
+          <div class="caja"><h2>Productos más vistos</h2><p class="sub">Veces que abrieron cada producto · cuántos se vendieron en el período</p><div id="visitas-productos"></div></div>
+          <p class="sub chico">Se cuentan solo números por día: no se guarda quién entró, ni su IP, ni se usan cookies.</p>
         </div>
       </section>
 
@@ -630,6 +642,42 @@
     <p class="sub" id="importar-ayuda"></p>
     <div id="importar-previa"></div>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok" id="importar-ok">Aplicar cambios</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-categorias" class="ventana" aria-labelledby="d-categorias-t">
+  <form method="dialog" id="f-categorias" novalidate>
+    <header><h2 id="d-categorias-t">Categorías</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div id="cat-paso-lista">
+      <p class="sub">Son el menú de la tienda. Una categoría nueva aparece en la tienda apenas tiene un producto visible.</p>
+      <div id="cat-lista"></div>
+    </div>
+    <div id="cat-paso-editar" hidden>
+      <label id="cat-nombre-l">Nombre de la categoría <input name="nombre" maxlength="40" placeholder="Ej. Anime"></label>
+      <div id="cat-elegir">
+        <p class="etiqueta" id="cat-elegir-t"></p>
+        <div class="filtros cat-filtros"><input type="search" name="q" placeholder="Buscar producto" aria-label="Buscar producto"><label class="check"><input type="checkbox" name="soloSin"> Solo los que no tienen categoría</label></div>
+        <div id="cat-productos" class="cat-productos" role="group" aria-labelledby="cat-elegir-t"></div>
+      </div>
+      <p class="error" id="cat-error" aria-live="polite"></p>
+    </div>
+    <footer><button class="btn sec" type="button" id="cat-nueva">+ Nueva categoría</button><button class="btn sec" type="button" id="cat-volver" hidden>Volver</button><button class="btn" value="ok" id="cat-aplicar" hidden>Guardar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-cambiar-cat" class="ventana" aria-labelledby="d-cambiar-cat-t">
+  <form method="dialog" id="f-cambiar-cat" novalidate>
+    <header><h2 id="d-cambiar-cat-t">Cambiar categoría</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <p class="sub" id="cambiar-cat-n"></p>
+    <div class="campos">
+      <label>Pasarlos a <select name="categoria"></select></label>
+      <label hidden>Nombre de la categoría nueva <input name="catNueva" maxlength="40"></label>
+      <label>Subcategoría <input name="subcategoria" maxlength="40" list="cambiar-cat-subs" placeholder="Opcional, ej. Pokémon"></label>
+      <datalist id="cambiar-cat-subs"></datalist>
+      <p class="sub chico">Si la dejás vacía, se les quita la subcategoría que tenían, porque era de la categoría anterior.</p>
+    </div>
+    <p class="error" id="cambiar-cat-error" aria-live="polite"></p>
+    <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Cambiar</button></footer>
   </form>
 </dialog>
 
@@ -871,11 +919,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.91"></script>
-<script src="../productos.js?v=0.91"></script>
-<script src="../catalogo.js?v=0.91"></script>
-<script src="datos.js?v=0.91"></script>
-<script src="excel.js?v=0.91"></script>
-<script src="admin.js?v=0.91"></script>
+<script src="../config.js?v=0.94"></script>
+<script src="../productos.js?v=0.94"></script>
+<script src="../catalogo.js?v=0.94"></script>
+<script src="datos.js?v=0.94"></script>
+<script src="excel.js?v=0.94"></script>
+<script src="admin.js?v=0.94"></script>
 </body>
 </html>

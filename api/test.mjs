@@ -19,7 +19,8 @@ const pedir = async (ruta, { body, token, metodo, origen = ORIGEN, ip } = {}) =>
 const unico = String(Date.now()).slice(-8);
 
 // Ficha técnica pública (sin servidor): solo los datos marcados, en texto para la tienda.
-const { fichaPublica } = await import("./src/index.js");
+const { fichaPublica, origenVisita } = await import("./src/index.js");
+assert.deepStrictEqual(["", "l.instagram.com", "instagram", "m.facebook.com", "www.google.com.uy", "wa.me", "evil.com"].map(origenVisita), ["directo", "instagram", "instagram", "facebook", "google", "whatsapp", "otro"]);
 assert.strictEqual(fichaPublica({ ficha: { gramos: 1250, metros: 40, minutos: 390, colores: 3, publica: ["gramos", "minutos", "colores", "x"] } }), "Peso: 1,25 kg | Tiempo de impresión: 6 h 30 min | Colores: 3");
 assert.strictEqual(fichaPublica({ ficha: { gramos: 120, minutos: 45, publica: ["gramos", "minutos", "metros"] } }), "Peso: 120 g | Tiempo de impresión: 45 min");
 assert.strictEqual(fichaPublica({}), "");
@@ -251,6 +252,20 @@ assert.strictEqual((await pedir("/api/admin/lote", { token: lf.token, body: { se
 await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "negocio", data: { id: "negocio", agencias: "DAC", costo: "Lo pagás al retirar", secreto: "no" } }] } });
 const ti = (await pedir("/api/tienda")).j;
 assert.ok(ti.ok && ti.agencias === "DAC" && ti.costo === "Lo pagás al retirar" && !("secreto" in ti), JSON.stringify(ti));
+// Visitas: la tienda suma contadores por día (sin datos de la persona); el panel los lee con el permiso Estadísticas.
+const hoyV = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+const leerVisitas = async (t) => pedir(`/api/admin/visitas?desde=${hoyV}&hasta=${hoyV}`, { token: t });
+const antesV = Object.fromEntries((await leerVisitas(token)).j.filas.map((x) => [x.clave, x.n]));
+for (const b of [{ tipo: "visita", ref: "l.instagram.com", disp: "cel" }, { tipo: "visita", ref: "", disp: "x" }, { tipo: "producto", id: "p" + unico }])
+  assert.ok((await pedir("/api/visita", { body: b, ip: "10.9.0." + (unico % 250) })).j.ok);
+assert.strictEqual((await pedir("/api/visita", { body: { tipo: "producto", id: "<script>" }, ip: "10.9.0.1" })).j.error, "datos");
+assert.strictEqual((await pedir("/api/visita", { body: { tipo: "otra" }, ip: "10.9.0.1" })).j.error, "datos");
+const despuesV = Object.fromEntries((await leerVisitas(token)).j.filas.map((x) => [x.clave, x.n]));
+const sumo = (k) => (despuesV[k] || 0) - (antesV[k] || 0);
+assert.deepStrictEqual([sumo("visitas"), sumo("origen:instagram"), sumo("origen:directo"), sumo("disp:cel"), sumo("disp:compu"), sumo("prod:p" + unico)], [2, 1, 1, 1, 1, 1]);
+assert.strictEqual((await leerVisitas(lf.token)).r.status, 403); // sin permiso de Estadísticas
+assert.strictEqual((await pedir("/api/admin/visitas?desde=x&hasta=y", { token })).j.error, "fechas");
+
 // Eventos del panel: los escribe quien tiene Mensajes; la tienda los recibe con el afiche servido aparte, y de los ocultos solo el nombre.
 const webp = "data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==";
 const evId = "ev" + unico;

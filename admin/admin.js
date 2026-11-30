@@ -1336,15 +1336,23 @@ fdi.addEventListener("submit", (e) => {
 });
 
 // --- Productos y stock ---
-const cats = () => [...new Set(db.productos.map((p) => p.categoria))].sort();
-$("#prod-cat").append(...cats().map((c) => el("option", { textContent: c })));
+const cats = () => [...new Set(db.productos.filter((p) => !p._borrado && p.categoria).map((p) => p.categoria))].sort((a, b) => a.localeCompare(b));
+const SIN_CAT = "\u0000sin"; // valor del filtro "Sin categoría"
+const sinCategoria = (p) => !p._borrado && !String(p.categoria || "").trim();
+// Las opciones se rehacen al pintar: así aparecen las categorías nuevas, y "Sin categoría" solo si hay alguno.
+function opcionesFiltroCat() {
+  const s = $("#prod-cat"), v = s.value, n = db.productos.filter(sinCategoria).length;
+  s.replaceChildren(el("option", { value: "", textContent: "Todas las categorías" }), ...cats().map((c) => el("option", { value: c, textContent: c })),
+    ...(n ? [el("option", { value: SIN_CAT, textContent: `Sin categoría (${n})` })] : []));
+  s.value = [...s.options].some((o) => o.value === v) ? v : "";
+}
 for (const id of ["#prod-q", "#prod-cat", "#prod-stock"]) $(id).addEventListener("input", () => PINTAR.productos());
 const seleccion = new Set(); // ids marcados en la lista (pueden estar fuera de la página visible)
 let listaProductos = [];
 function filtrarProductos() {
   const q = normalizar($("#prod-q").value.trim()), cat = $("#prod-cat").value, st = $("#prod-stock").value;
   const filtro = { oculto: (p) => !p.activo, faltan: (p) => !(p.tamano && p.material), sincosto: (p) => !p.costo, sinprecio: (p) => !p.precio }[st];
-  return db.productos.filter((p) => !p._borrado && (!cat || p.categoria === cat) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q)) && (!filtro || filtro(p)));
+  return db.productos.filter((p) => !p._borrado && (!cat || (cat === SIN_CAT ? sinCategoria(p) : p.categoria === cat)) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q)) && (!filtro || filtro(p)));
 }
 function pintarSeleccion() {
   for (const id of seleccion) if (!db.productos.some((p) => p.id === id && !p._borrado)) seleccion.delete(id);
@@ -1355,6 +1363,7 @@ function pintarSeleccion() {
 }
 $("#sel-limpiar").addEventListener("click", () => { seleccion.clear(); PINTAR.productos(); });
 PINTAR.productos = () => {
+  opcionesFiltroCat();
   const lista = listaProductos = filtrarProductos();
   const mostrar = lista.slice(0, 60); // shortcut: muestra 60 por vez; paginar si el catálogo pasa de unos cientos
   const todos = el("input", { type: "checkbox", id: "sel-todos", ariaLabel: `Marcar los ${lista.length} productos de este filtro`, title: "Marcar todos los del filtro",
@@ -1363,7 +1372,7 @@ PINTAR.productos = () => {
   $("#prod-lista").replaceChildren(tabla([todos, "", "Producto", "Categoría", "#Costo", "#Precio", "#Ganancia", "Tienda", ""], mostrar.map((p) => el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
     td(el("input", { type: "checkbox", checked: seleccion.has(p.id), ariaLabel: `Marcar ${p.nombre}`, onchange: (e) => { e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); e.target.closest("tr").classList.toggle("marcado", e.target.checked); pintarSeleccion(); } }), "marca"),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
-    td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria),
+    td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
     td(p.costo ? plata(p.costo) : "—", "num"), td(p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"),
     td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.activo ? "Visible" : "Oculto" })),
     td(el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) })))),
@@ -1695,11 +1704,107 @@ function llenarCategorias(f, valor = "") {
   f.catNueva.value = ""; f.catNueva.closest("label").hidden = true;
 }
 const categoriaDe = (f) => (f.categoria.value === "+" ? f.catNueva.value : f.categoria.value).trim();
-for (const f of [fp, fc]) f.categoria.addEventListener("change", () => {
+for (const f of [fp, fc, $("#f-cambiar-cat")]) f.categoria.addEventListener("change", () => {
   const nueva = f.categoria.value === "+";
   f.catNueva.closest("label").hidden = !nueva;
   if (nueva) f.catNueva.focus();
 });
+// --- Categorías: crear, renombrar y sumarles productos (sobre todo los que no tienen), y cambiar la de los marcados. Todo se puede deshacer. ---
+// Una categoría existe mientras tenga productos: no se guarda aparte.
+function moverCategoria(lista, categoria, subcategoria, texto) {
+  const antes = lista.map((p) => [p, p.categoria, p.subcategoria]);
+  for (const p of lista) { p.categoria = categoria; if (subcategoria !== undefined) p.subcategoria = subcategoria; }
+  guardar(); PINTAR.productos();
+  avisar(texto, () => { for (const [p, c, s] of antes) { p.categoria = c; p.subcategoria = s; } });
+}
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const mismaCategoria = (nombre) => cats().find((c) => normalizar(c) === normalizar(nombre)); // "figuras" = Figuras, que ya existe
+const fcat = $("#f-categorias"), elegidosCat = new Set();
+let catModo = null; // { tipo: "nueva" | "agregar" | "renombrar", cat }
+function pintarCategorias() {
+  const conteo = (c) => db.productos.filter((p) => !p._borrado && p.categoria === c).length, sin = db.productos.filter(sinCategoria).length;
+  const fila = (nombre, n, ...acciones) => el("li", { className: "cat-fila" }, el("span", {}, nombre, el("small", { textContent: plural(n, "producto", "productos") })), el("span", { className: "acciones-cat" }, ...acciones));
+  $("#cat-lista").replaceChildren(el("ul", { className: "cat-filas" },
+    ...(sin ? [fila(el("b", { className: "rojo", textContent: "Sin categoría" }), sin, el("span", { className: "sub chico", textContent: "Tocá \"Agregar productos\" en la categoría que les corresponde." }))] : []),
+    ...cats().map((c) => fila(el("b", { textContent: c }), conteo(c),
+      el("button", { type: "button", className: "btn sec chico", textContent: "Agregar productos", ariaLabel: `Agregar productos a ${c}`, onclick: () => editarCategoria("agregar", c) }),
+      el("button", { type: "button", className: "btn sec chico", textContent: "Renombrar", ariaLabel: `Renombrar ${c}`, onclick: () => editarCategoria("renombrar", c) })))));
+}
+function pasoCategorias(editar) {
+  $("#cat-paso-lista").hidden = editar; $("#cat-paso-editar").hidden = !editar;
+  $("#cat-nueva").hidden = editar; $("#cat-volver").hidden = $("#cat-aplicar").hidden = !editar;
+  $("#cat-error").textContent = "";
+  if (!editar) { catModo = null; elegidosCat.clear(); $("#d-categorias-t").textContent = "Categorías"; pintarCategorias(); }
+}
+function editarCategoria(tipo, cat = "") {
+  catModo = { tipo, cat }; elegidosCat.clear();
+  fcat.nombre.value = tipo === "renombrar" ? cat : ""; fcat.q.value = "";
+  fcat.soloSin.checked = db.productos.some(sinCategoria);
+  $("#cat-nombre-l").hidden = tipo === "agregar";
+  $("#cat-elegir").hidden = tipo === "renombrar";
+  $("#d-categorias-t").textContent = { nueva: "Nueva categoría", agregar: `Agregar productos a ${cat}`, renombrar: `Renombrar ${cat}` }[tipo];
+  $("#cat-aplicar").textContent = tipo === "renombrar" ? "Renombrar" : "Guardar";
+  pasoCategorias(true); productosCategoria();
+  (tipo === "agregar" ? fcat.q : fcat.nombre).focus();
+}
+function productosCategoria() {
+  if (!catModo || catModo.tipo === "renombrar") return;
+  const q = normalizar(fcat.q.value.trim());
+  const lista = db.productos.filter((p) => !p._borrado && p.categoria !== catModo.cat && (!fcat.soloSin.checked || sinCategoria(p)) && (!q || normalizar(`${p.nombre} ${p.subcategoria} ${p.id}`).includes(q)))
+    .sort((a, b) => sinCategoria(b) - sinCategoria(a) || a.nombre.localeCompare(b.nombre));
+  const mostrar = lista.slice(0, 120); // shortcut: 120 por vez; la búsqueda encuentra el resto
+  $("#cat-productos").replaceChildren(...mostrar.map((p) => el("label", { className: "check cat-prod" },
+    el("input", { type: "checkbox", checked: elegidosCat.has(p.id), onchange: (e) => { e.target.checked ? elegidosCat.add(p.id) : elegidosCat.delete(p.id); contarCategoria(); } }),
+    el("span", {}, p.nombre, el("small", { textContent: p.categoria ? `Ahora en ${p.categoria}${p.subcategoria ? " · " + p.subcategoria : ""}` : "Sin categoría" })))),
+  ...(lista.length ? [] : [el("p", { className: "sub chico", textContent: fcat.soloSin.checked ? "No hay productos sin categoría. Destildá \"Solo los que no tienen categoría\" para ver todos." : "No hay productos con esa búsqueda." })]),
+  ...(lista.length > mostrar.length ? [el("p", { className: "sub chico", textContent: `Se muestran 120 de ${lista.length}. Buscá para encontrar el resto.` })] : []));
+  contarCategoria();
+}
+const contarCategoria = () => { $("#cat-elegir-t").textContent = elegidosCat.size ? `Elegiste ${plural(elegidosCat.size, "producto", "productos")}` : "Elegí los productos"; };
+fcat.q.addEventListener("input", productosCategoria);
+fcat.soloSin.addEventListener("change", productosCategoria);
+$("#ver-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); });
+$("#cat-nueva").addEventListener("click", () => editarCategoria("nueva"));
+$("#cat-volver").addEventListener("click", () => pasoCategorias(false));
+fcat.addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok" || !catModo) return;
+  e.preventDefault();
+  const error = (t) => { $("#cat-error").textContent = t; };
+  const nombre = capital(fcat.nombre.value.replace(/\s+/g, " ").trim()), { tipo, cat } = catModo, existente = mismaCategoria(nombre);
+  const elegidos = db.productos.filter((p) => elegidosCat.has(p.id) && !p._borrado);
+  if (tipo !== "agregar" && !nombre) return error("Poné el nombre de la categoría.");
+  if (tipo === "nueva" && existente) return error(`Ya existe "${existente}". Volvé y tocá "Agregar productos" en esa.`);
+  if (tipo !== "renombrar" && !elegidos.length) return error(tipo === "nueva" ? "Elegí al menos un producto: la categoría existe mientras tenga productos." : "Elegí al menos un producto.");
+  if (tipo === "renombrar") {
+    if (nombre === cat) return error("Escribí un nombre distinto.");
+    const junta = existente && existente !== cat, destino = junta ? existente : nombre;
+    moverCategoria(db.productos.filter((p) => !p._borrado && p.categoria === cat), destino, undefined, junta ? `Juntamos ${cat} con ${destino}.` : `${cat} ahora se llama ${destino}.`);
+  } else {
+    const destino = tipo === "nueva" ? nombre : cat;
+    moverCategoria(elegidos, destino, "", `Pasamos ${plural(elegidos.length, "producto", "productos")} a ${destino}.`);
+  }
+  $("#d-categorias").close();
+});
+
+// Cambiar la categoría de los productos marcados en la lista.
+const fcc = $("#f-cambiar-cat");
+const subsDe = (cat) => [...new Set(db.productos.filter((p) => !p._borrado && p.categoria === cat && p.subcategoria).map((p) => p.subcategoria))].sort();
+$("#sel-categoria").addEventListener("click", () => {
+  llenarCategorias(fcc); fcc.subcategoria.value = ""; $("#cambiar-cat-subs").replaceChildren();
+  $("#cambiar-cat-n").textContent = `${plural(marcados().length, "producto marcado", "productos marcados")}.`;
+  $("#cambiar-cat-error").textContent = "";
+  $("#d-cambiar-cat").showModal();
+});
+fcc.categoria.addEventListener("change", () => $("#cambiar-cat-subs").replaceChildren(...subsDe(fcc.categoria.value).map((s) => el("option", { value: s }))));
+fcc.addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const escrita = capital(categoriaDe(fcc).replace(/\s+/g, " ")), lista = marcados();
+  if (!escrita) { e.preventDefault(); $("#cambiar-cat-error").textContent = "Elegí la categoría."; return; }
+  const destino = mismaCategoria(escrita) || escrita;
+  moverCategoria(lista, destino, fcc.subcategoria.value.trim(), `Pasamos ${plural(lista.length, "producto", "productos")} a ${destino}.`);
+  seleccion.clear(); PINTAR.productos();
+});
+
 const MAX_CARGA = 60; // por tanda: las fotos viajan dentro del producto (~140 KB cada una)
 let cargaFotos = [], cargaFilas = [], cargaPaso = 1, cargaOcupada = false;
 const numeroLibre = (s) => { const n = +String(s ?? "").replace(/[$\s.]/g, "").replace(",", "."); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
@@ -2376,15 +2481,50 @@ function elegirPestana(id, foco = false) {
 }
 const pestanas = [...document.querySelectorAll("#v-reportes [role=tab]")];
 for (const t of pestanas) {
-  t.addEventListener("click", () => elegirPestana(t.id));
+  t.addEventListener("click", () => { elegirPestana(t.id); if (t.id === "tab-visitas") PINTAR.reportes(); });
   t.addEventListener("keydown", (e) => { // flechas entre pestañas, como pide el patrón de accesibilidad
     const i = pestanas.indexOf(t), n = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (n) { e.preventDefault(); elegirPestana(pestanas[(i + n + pestanas.length) % pestanas.length].id, true); }
   });
 }
 if (pestanas.some((t) => t.id === leerLocal(PESTANA))) elegirPestana(leerLocal(PESTANA));
+// --- Visitas de la tienda: se piden al servidor solo con la pestaña abierta, y se recuerdan un minuto para no pedirlas en cada repintado.
+let visitasCache = { clave: "", hora: 0, filas: [] };
+async function pintarVisitas(desde, hasta, ventas) {
+  if ($("#rep-visitas").hidden) return;
+  const nota = $("#visitas-nota"), clave = desde + "|" + hasta;
+  if (!API) {
+    nota.textContent = "Las visitas se cuentan en la tienda publicada, con el servidor. En esta vista previa no hay datos.";
+    for (const id of ["#kpis-visitas", "#visitas-serie", "#visitas-origen", "#visitas-disp", "#visitas-productos"]) $(id).replaceChildren();
+    return;
+  }
+  if (visitasCache.clave !== clave || Date.now() - visitasCache.hora > 60_000) {
+    nota.textContent = "Cargando las visitas…";
+    try { visitasCache = { clave, hora: Date.now(), filas: (await llamar(`/api/admin/visitas?desde=${desde}&hasta=${hasta}`)).filas }; }
+    catch { nota.textContent = "No pudimos traer las visitas. Probá de nuevo en un rato."; return; }
+    if (rangoReporte().join("|") !== clave) return; // cambiaron el período mientras cargaba
+  }
+  nota.textContent = "";
+  const v = resumenVisitas(visitasCache.filas, db.productos), web = ventas.filter((x) => x.origen === "web").length;
+  $("#kpis-visitas").replaceChildren(kpi("Visitas", String(v.visitas), "En el período"), kpi("Productos vistos", String(v.vistos), v.visitas ? `${String(Math.round((v.vistos / v.visitas) * 10) / 10).replace(".", ",")} por visita` : "Veces que abrieron uno"),
+    kpi("Pedidos web", String(web), "Hechos en la tienda", "verde"), v.visitas >= web && v.visitas ? kpi("Conversión", `${String(Math.round((web / v.visitas) * 1000) / 10).replace(".", ",")} %`, "Visitas que terminaron en pedido")
+      : kpi("Conversión", "—", v.visitas ? "Hay más pedidos que visitas contadas (empezaron a contarse en V0.93)" : "Sin visitas contadas"));
+  const dias = (new Date(hasta) - new Date(desde)) / 864e5 + 1, porMes = dias > 62, serie = {};
+  for (let t = new Date(desde + "T12:00"); diaLocal(t) <= hasta; t.setDate(t.getDate() + 1)) serie[porMes ? diaLocal(t).slice(0, 7) : diaLocal(t)] = 0;
+  for (const [d, n] of Object.entries(v.porDia)) { const k = porMes ? d.slice(0, 7) : d; if (k in serie) serie[k] += n; }
+  $("#visitas-serie-t").textContent = porMes ? "Visitas por mes" : "Visitas por día";
+  const nombre = (k) => (porMes ? nombreMes(k) : new Date(k + "T12:00").toLocaleDateString("es-UY", { weekday: "short", day: "numeric", month: "numeric" }));
+  $("#visitas-serie").replaceChildren(v.visitas ? barras(Object.entries(serie).slice(-62).map(([k, n]) => [nombre(k), n, n ? plural(n, "visita") : "—"])) : el("p", { className: "vacio", textContent: "Todavía no hay visitas en este período." }));
+  const barrasN = (o, palabra) => barras(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n, `${plural(n, palabra)} · ${Math.round((n / (v.visitas || 1)) * 100)} %`]));
+  $("#visitas-origen").replaceChildren(barrasN(v.origen, "visita"));
+  $("#visitas-disp").replaceChildren(barrasN(v.disp, "visita"));
+  const vendidos = (id) => ventas.reduce((t, x) => t + x.items.filter((i) => String(i.id) === id).reduce((s, i) => s + i.cant, 0), 0);
+  $("#visitas-productos").replaceChildren(tabla(["Producto", "#Vistas", "#Vendidos"], v.productos.map((x) => el("tr", {}, td(x.nombre), td(String(x.n), "num"), td(String(vendidos(x.id)), "num"))),
+    "Todavía nadie abrió un producto en este período."));
+}
 PINTAR.reportes = () => {
   const [desde, hasta] = rangoReporte(), r = resumenRango(db, desde, hasta);
+  pintarVisitas(desde, hasta, r.ventas);
   const rango = rep.tipo === "rango";
   $("#rep-nav").classList.toggle("solo-etiqueta", rango);
   $("#rep-rango").hidden = !rango;

@@ -425,6 +425,20 @@ function textoCierre(db, caja, plata, vendedor = "") {
 }
 
 // --- Sincronización con el servidor (api/) ---
+// Visitas de la tienda (filas { dia, clave, n } de /api/admin/visitas): totales, por día, de dónde llegan, dispositivo y productos más vistos.
+const NOMBRE_ORIGEN_VISITA = { directo: "Directo (escribió la dirección o un favorito)", instagram: "Instagram", facebook: "Facebook", whatsapp: "WhatsApp", google: "Google", tiktok: "TikTok", mercadolibre: "Mercado Libre", otro: "Otros sitios" };
+function resumenVisitas(filas, productos = []) {
+  const r = { visitas: 0, vistos: 0, porDia: {}, origen: {}, disp: {}, productos: [] }, prod = {};
+  for (const { dia, clave, n } of filas) {
+    if (clave === "visitas") { r.visitas += n; r.porDia[dia] = (r.porDia[dia] || 0) + n; }
+    else if (clave.startsWith("origen:")) { const k = NOMBRE_ORIGEN_VISITA[clave.slice(7)] || "Otros sitios"; r.origen[k] = (r.origen[k] || 0) + n; }
+    else if (clave.startsWith("disp:")) { const k = clave === "disp:cel" ? "Celular o tablet" : "Computadora"; r.disp[k] = (r.disp[k] || 0) + n; }
+    else if (clave.startsWith("prod:")) { prod[clave.slice(5)] = (prod[clave.slice(5)] || 0) + n; r.vistos += n; }
+  }
+  r.productos = Object.entries(prod).sort((a, b) => b[1] - a[1]).slice(0, 15)
+    .map(([id, n]) => ({ id, n, nombre: productos.find((p) => String(p.id) === id)?.nombre || `Producto ${id}` }));
+  return r;
+}
 const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades", "eventos"];
 const idDoc = (col, d) => String(col === "ventas" ? d.numero : d.id);
 const dbVacia = () => ({ version: 1, ultimo: 0, ...Object.fromEntries(COLECCIONES.map((c) => [c, []])) });
@@ -492,6 +506,6 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };
