@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.82 · 2026-11-30
+- Usuarios y comisiones: cada vendedor puede ligarse a su cuenta del panel ("Cuenta del panel", ej. jhoan). Cuando esa cuenta carga una venta o abre la caja de la feria, el vendedor queda fijo en su nombre y la venta lleva su comisión (10 % por defecto).
+- Botón "Detalle" por vendedor: cada venta del mes con su total, el % y cuánto es la comisión en plata, con "Descargar CSV". Arriba, "Descargar CSV del mes" con las comisiones de todos.
+- El total "A liquidar" redondea venta por venta, igual que el detalle, para que los dos números coincidan.
+
 ## V0.81 · 2026-11-30
 Primera tanda de la lista de mejoras del cliente.
 - Panel, Nueva venta y Modo feria: se pueden cargar más de 99 unidades por producto (hasta 9999) y el total se calcula bien. Antes el campo mostraba, por ejemplo, 150 pero calculaba con 99. La tienda web sigue con 99 por producto.

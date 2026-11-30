@@ -179,7 +179,7 @@ function masVendidos(ventas, n = 10) {
 function comisiones(db, mes) {
   return db.usuarios.map((u) => {
     const ventas = db.ventas.filter((v) => v.vendedor === u.id && mesDe(v.fecha) === mes);
-    const comision = porMoneda(ventas, (v) => totalVenta(v) * (v.comision ?? u.comision) / 100); // el % que regía al vender
+    const comision = porMoneda(ventas, (v) => Math.round(totalVenta(v) * (v.comision ?? u.comision) / 100)); // el % que regía al vender; redondeo por venta, igual que el detalle
     return { ...u, porcentaje: u.comision, cantidad: ventas.length, vendido: porMoneda(ventas, totalVenta),
       comision: { UYU: Math.round(comision.UYU), USD: Math.round(comision.USD) } };
   });
@@ -327,6 +327,18 @@ function ventasAFilas(db, ventas) {
         totalVenta(v), cobrado(v), saldo(v), ESTADOS[v.estado] || "", v.entrega || "", v.nota || ""];
     })];
 }
+// Comisiones venta por venta del mes (de un vendedor o de todos): el % es el que regía al vender.
+function detalleComisiones(db, mes, uid = "") {
+  return db.ventas.filter((v) => v.vendedor && (!uid || v.vendedor === uid) && mesDe(v.fecha) === mes).map((v) => {
+    const u = db.usuarios.find((x) => x.id === v.vendedor), pct = v.comision ?? u?.comision ?? 0, total = totalVenta(v);
+    return { venta: v, vendedor: u?.nombre || "", total, pct, comision: Math.round((total * pct) / 100) };
+  });
+}
+function comisionesAFilas(db, filas) {
+  const cli = (id) => db.clientes.find((c) => c.id === id)?.nombre || "";
+  return [["Número", "Fecha", "Vendedor", "Cliente", "Moneda", "Total de la venta", "Comisión %", "Comisión"],
+    ...filas.map((x) => [x.venta.numero, diaLocal(new Date(x.venta.fecha)), x.vendedor, cli(x.venta.cliente), x.venta.moneda, x.total, x.pct, x.comision])];
+}
 // Cierre de caja para compartir por WhatsApp o imprimir: ventas por medio de pago, lo más vendido y la diferencia de caja.
 function cierreCaja(db, caja) {
   const r = resumenCaja(db, caja);
@@ -423,6 +435,6 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { ESTADOS, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { ESTADOS, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

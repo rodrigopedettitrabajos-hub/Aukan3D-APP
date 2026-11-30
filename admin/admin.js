@@ -49,6 +49,10 @@ function cuentaActual() {
   return { usuario: c?.usuario || u, nombre: dev ? "Dev" : "Administrador", permisos: dev ? TODOS : TODOS.filter((x) => x !== "base"), real: true, pruebas: dev };
 }
 const puede = (x) => !x || cuentaActual().permisos?.includes(x);
+// Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta del panel): sus ventas quedan a su nombre.
+// shortcut: lo fija el panel, no el servidor; quien tenga permiso de Ventas puede editar ventas igual que antes.
+const miVendedor = () => { const u = (cuentaActual().usuario || "").toLowerCase(); return u ? db.usuarios.find((x) => x.cuenta === u) : null; };
+function fijarVendedor(select) { const yo = miVendedor(); if (yo) select.value = yo.id; select.disabled = !!yo; }
 const conSesion = () => (API ? !!leerSesion() : leerSesion() === "1");
 function cerrarSesion(motivo = "") {
   try { for (const k of [SESION, USUARIO, CUENTA]) sessionStorage.removeItem(k); } catch { /* sin almacenamiento */ }
@@ -698,6 +702,7 @@ function abrirVenta() {
   fv.vendedor.replaceChildren(...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
   opcionesMedios(fv.medio);
   if (borrador) for (const k in borrador) if ([...fv[k].options].some((o) => o.value === borrador[k])) fv[k].value = borrador[k];
+  fijarVendedor(fv.vendedor);
   $("#lista-productos").replaceChildren(...db.productos.map((p) => el("option", { value: opcionProducto(p) })));
   $("#venta-error").textContent = $("#venta-item-error").textContent = "";
   pintarItemsVenta();
@@ -946,6 +951,7 @@ PINTAR.feria = () => {
   if (!caja) {
     const f = $("#f-abrir");
     f.vendedor.replaceChildren(...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
+    fijarVendedor(f.vendedor);
     $("#abrir-error").textContent = "";
   } else {
     const cats = [...new Set(db.productos.filter((p) => p.precio > 0).map((p) => p.categoria))].sort();
@@ -1721,15 +1727,32 @@ PINTAR.usuarios = () => {
   $("#usuarios-lista").replaceChildren(tabla(["Usuario", "Rol", "#Comisión", "#Ventas", "#Vendido", "#A liquidar", ""], lista.map((u) => el("tr", {},
     td(el("b", { textContent: u.nombre })), td(u.rol), td(`${u.porcentaje}%`, "num"), td(String(u.cantidad), "num"),
     td(dosMonedas(u.vendido), "num"), td(dosMonedas(u.comision), "num verde"),
-    td(el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirUsuario(db.usuarios.find((x) => x.id === u.id)) })))),
+    td(el("span", { className: "botones-fila" }, el("button", { type: "button", className: "btn sec chico", textContent: "Detalle", onclick: () => abrirComisiones(u, mes) }),
+      el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirUsuario(db.usuarios.find((x) => x.id === u.id)) }))))),
   "Todavía no hay usuarios."),
   el("p", { className: "sub", textContent: `Comisiones de ${nombreMes(mes)}: ${plata(total)}. Se calculan sobre lo vendido; los pedidos de la tienda web no llevan comisión.` }));
 };
+// Detalle venta por venta y CSV (de un vendedor en la ventana, o de todos con el botón de arriba).
+const bajarComisiones = (filas, nombre) => (filas.length
+  ? bajarArchivo(new Blob([aCsv(comisionesAFilas(db, filas))], { type: "text/csv;charset=utf-8" }), nombre)
+  : avisar("No hay ventas con comisión en ese mes."));
+$("#comisiones-csv").addEventListener("click", () => { const mes = $("#usuarios-mes").value || mesActual(); bajarComisiones(detalleComisiones(db, mes), `comisiones-${mes}.csv`); });
+function abrirComisiones(u, mes) {
+  const filas = detalleComisiones(db, mes, u.id);
+  $("#d-comisiones-t").textContent = `Comisiones de ${u.nombre} · ${nombreMes(mes)}`;
+  $("#comisiones-cuerpo").replaceChildren(tabla(["Venta", "Fecha", "Cliente", "#Total", "#%", "#Comisión"], filas.map((x) => el("tr", {},
+    td(`N° ${x.venta.numero}`), td(fecha(x.venta.fecha)), td(cliente(x.venta.cliente).nombre), td(plata(x.total, x.venta.moneda), "num"),
+    td(`${x.pct}%`, "num"), td(plata(x.comision, x.venta.moneda), "num verde"))), "Sin ventas en ese mes."),
+  el("p", { className: "sub", textContent: `Total a liquidar: ${dosMonedas(porMoneda(filas, (x) => x.comision, (x) => x.venta.moneda))}` }));
+  $("#comisiones-csv-uno").onclick = () => bajarComisiones(filas, `comisiones-${slug(u.nombre)}-${mes}.csv`);
+  $("#d-comisiones").showModal();
+}
 let usuarioEdit = null;
 function abrirUsuario(u) {
   usuarioEdit = u;
   const f = $("#f-usuario");
-  f.reset(); f.nombre.value = u?.nombre || ""; f.rol.value = u?.rol || "Vendedor"; f.comision.value = u?.comision ?? 10;
+  f.reset(); f.nombre.value = u?.nombre || ""; f.rol.value = u?.rol || "Vendedor"; f.comision.value = u?.comision ?? 10; f.cuenta.value = u?.cuenta || "";
+  $("#lista-cuentas").replaceChildren(...cuentas.map((c) => el("option", { value: c.usuario, textContent: c.nombre })));
   $("#d-usuario-t").textContent = u ? "Editar usuario" : "Nuevo usuario";
   $("#usuario-error").textContent = "";
   $("#d-usuario").showModal();
@@ -1740,8 +1763,12 @@ $("#f-usuario").addEventListener("submit", (e) => {
   const f = e.target, com = +f.comision.value;
   if (!f.nombre.value.trim()) { e.preventDefault(); $("#usuario-error").textContent = "Poné el nombre."; return; }
   if (!(com >= 0 && com <= 100)) { e.preventDefault(); $("#usuario-error").textContent = "La comisión va de 0 a 100."; return; }
+  const cuenta = f.cuenta.value.trim().toLowerCase();
+  if (!/^[a-z0-9._-]{0,30}$/.test(cuenta)) { e.preventDefault(); $("#usuario-error").textContent = "La cuenta va como se escribe al entrar: letras, números, punto o guion."; return; }
+  const otro = cuenta && db.usuarios.find((x) => x.cuenta === cuenta && x !== usuarioEdit);
+  if (otro) { e.preventDefault(); $("#usuario-error").textContent = `Esa cuenta ya está ligada a ${otro.nombre}.`; return; }
   const u = usuarioEdit || { id: "u" + Date.now().toString(36) };
-  Object.assign(u, { nombre: f.nombre.value.trim(), rol: f.rol.value, comision: com });
+  Object.assign(u, { nombre: f.nombre.value.trim(), rol: f.rol.value, comision: com, cuenta });
   if (!usuarioEdit) db.usuarios.push(u);
   guardar(); PINTAR.usuarios();
   avisar("Usuario guardado.");

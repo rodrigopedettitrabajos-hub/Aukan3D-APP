@@ -180,5 +180,16 @@ assert.strictEqual(csv, "\ufeffa;'=HYPERLINK(1);\"di \"\"x\"\"; y\";-5;150");
 const filasV = d.ventasAFilas({ clientes: [{ id: "c1", nombre: "Ana", whatsapp: "099" }], usuarios: [{ id: "u1", nombre: "Jhoan" }] },
   [{ numero: "7", fecha: "2026-11-30T15:00:00Z", origen: "local", canal: "WhatsApp", cliente: "c1", vendedor: "u1", moneda: "UYU", estado: 0, items: [{ nombre: "Gato", precio: 300, cant: 150 }], pagos: [{ monto: 1000 }] }]);
 assert.deepStrictEqual(filasV[1].slice(3, 12), ["WhatsApp", "Ana", "099", "Jhoan", "150 x Gato", "UYU", 45000, 1000, 44000]);
+// V0.82: comisiones venta por venta (el % que regía al vender) y CSV.
+const dbc = { clientes: [{ id: "c1", nombre: "Ana" }], usuarios: [{ id: "j", nombre: "Jhoan", comision: 10, cuenta: "jhoan" }, { id: "a", nombre: "Admin", comision: 0 }],
+  ventas: [{ numero: "1", fecha: "2026-11-10T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 1235, cant: 1 }], pagos: [] },
+    { numero: "2", fecha: "2026-11-11T15:00:00Z", vendedor: "j", comision: 5, cliente: "c1", moneda: "UYU", items: [{ precio: 1000, cant: 2 }], pagos: [] },
+    { numero: "3", fecha: "2026-12-01T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 999, cant: 1 }], pagos: [] },
+    { numero: "4", fecha: "2026-11-12T15:00:00Z", vendedor: "a", cliente: "c1", moneda: "UYU", items: [{ precio: 500, cant: 1 }], pagos: [] }] };
+const det = d.detalleComisiones(dbc, "2026-11", "j");
+assert.deepStrictEqual(det.map((x) => [x.venta.numero, x.pct, x.comision]), [["1", 10, 124], ["2", 5, 100]]);
+assert.strictEqual(d.comisiones(dbc, "2026-11").find((u) => u.id === "j").comision.UYU, 224); // mismo total que el detalle
+assert.deepStrictEqual(d.comisionesAFilas(dbc, det)[1], ["1", "2026-11-10", "Jhoan", "Ana", "UYU", 1235, 10, 124]);
+assert.strictEqual(d.detalleComisiones(dbc, "2026-11").length, 3);
 console.log("admin: ok");
 })();

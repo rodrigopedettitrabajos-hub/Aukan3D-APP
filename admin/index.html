@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.81">
-  <script src="../tema.js?v=0.81"></script>
+  <link rel="stylesheet" href="admin.css?v=0.82">
+  <script src="../tema.js?v=0.82"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -259,7 +259,7 @@
       <section id="v-usuarios" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Equipo</p><h1>Usuarios y comisiones</h1><p class="sub">Ventas y comisión de cada vendedor en el mes elegido.</p></div>
           <button class="btn" type="button" id="nuevo-usuario">+ Nuevo usuario</button></div>
-        <div class="filtros"><input id="usuarios-mes" type="month" aria-label="Mes"></div>
+        <div class="filtros"><input id="usuarios-mes" type="month" aria-label="Mes"><button class="btn sec" type="button" id="comisiones-csv">Descargar CSV del mes</button></div>
         <div id="usuarios-lista"></div>
       </section>
 
@@ -373,6 +373,14 @@
     <label class="campo-solo">Nota interna <input name="nota" maxlength="200" placeholder="Color, tamaño, fecha de entrega…"></label>
     <p class="error" id="venta-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok" id="guardar-venta">Guardar venta</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-comisiones" class="ventana ancha" aria-labelledby="d-comisiones-t">
+  <form method="dialog">
+    <header><h2 id="d-comisiones-t">Comisiones</h2><button class="x" value="cancel" aria-label="Cerrar">×</button></header>
+    <div id="comisiones-cuerpo"></div>
+    <footer><button class="btn sec" value="cancel">Cerrar</button><button class="btn" type="button" id="comisiones-csv-uno">Descargar CSV</button></footer>
   </form>
 </dialog>
 
@@ -571,6 +579,9 @@
       <label>Nombre <input name="nombre" required maxlength="60"></label>
       <label>Rol <select name="rol"><option>Vendedor</option><option>Administrador</option></select></label>
       <label>Comisión (%) <input name="comision" type="number" min="0" max="100" step="0.5" value="10" inputmode="decimal"></label>
+      <label>Cuenta del panel (opcional) <input name="cuenta" maxlength="30" list="lista-cuentas" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ej. jhoan"></label>
+      <datalist id="lista-cuentas"></datalist>
+      <p class="sub chico">El usuario con que entra al panel. Así, cada venta que cargue queda a su nombre sola, con su comisión.</p>
     </div>
     <p class="error" id="usuario-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
@@ -674,11 +685,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.81"></script>
-<script src="../productos.js?v=0.81"></script>
-<script src="../catalogo.js?v=0.81"></script>
-<script src="datos.js?v=0.81"></script>
-<script src="excel.js?v=0.81"></script>
-<script src="admin.js?v=0.81"></script>
+<script src="../config.js?v=0.82"></script>
+<script src="../productos.js?v=0.82"></script>
+<script src="../catalogo.js?v=0.82"></script>
+<script src="datos.js?v=0.82"></script>
+<script src="excel.js?v=0.82"></script>
+<script src="admin.js?v=0.82"></script>
 </body>
 </html>

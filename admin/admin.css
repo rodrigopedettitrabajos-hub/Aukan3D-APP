@@ -405,6 +405,7 @@ legend { padding: 0 6px; font-weight: 600; }
 
 /* Impresión: A4 (por defecto) o ticket de 80 mm */
 .imp-formatos { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.botones-fila { display: inline-flex; gap: 6px; }
 .pos-ultima { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .pos-ultima:empty { display: none; }
 @page { size: A4; margin: 15mm; }
