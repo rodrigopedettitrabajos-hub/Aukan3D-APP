@@ -691,3 +691,4 @@ legend { padding: 0 6px; font-weight: 600; }
 .grupo-btn { display: flex; flex-wrap: wrap; gap: 8px; }
 .grupo-btn + .grupo-btn { padding-left: 14px; border-left: 1px solid var(--line, #2c2f33); }
 @media (max-width: 719px) { .grupo-btn { width: 100%; } .grupo-btn + .grupo-btn { padding-left: 0; border-left: 0; } }
+.btn.btn-verde { background: var(--ok); color: var(--on-brand); } /* Carga rápida */
