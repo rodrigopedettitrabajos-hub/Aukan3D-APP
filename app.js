@@ -738,7 +738,20 @@ const waHola = waLink("¡Hola, Aukan3D! Quería hacer una consulta.");
 document.querySelectorAll("#wa-flotante, #nosotros-wa, .wa-link").forEach((a) => (a.href = waHola));
 
 const verCarrito = () => $("#carrito").showModal();
-$("#buscar").addEventListener("input", (e) => { filtro.q = e.target.value; pagina = 1; pintar(); });
+$("#buscar").addEventListener("input", (e) => {
+  filtro.q = e.target.value; pagina = 1;
+  if (VISTAS.includes(location.hash)) verCatalogo();
+  pintar();
+  const arriba = $("#catalogo").getBoundingClientRect().top - $(".top").offsetHeight; // con el buscador arriba, que se vean los resultados
+  if (arriba > innerHeight / 3) scrollTo({ top: scrollY + arriba - 8 });
+});
+// Opción A: en la computadora el buscador va en la barra de arriba, entre el logo y la cuenta.
+if (MENU_A) {
+  const ancho = matchMedia("(min-width: 900px)");
+  const ubicar = () => (ancho.matches ? $(".top-row .brand").after($(".tools")) : $("#catalogo").prepend($(".tools")));
+  ubicar();
+  ancho.addEventListener("change", ubicar);
+}
 $("#buscar-borrar").addEventListener("click", () => { filtro.q = $("#buscar").value = ""; pagina = 1; pintar(); $("#buscar").focus(); });
 $("#orden").addEventListener("change", (e) => { filtro.orden = e.target.value; irA(1); });
 $("#solo-fav").addEventListener("click", () => { filtro.fav = !filtro.fav; irA(1); });

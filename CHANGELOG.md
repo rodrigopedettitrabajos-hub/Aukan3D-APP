@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.98 · 2026-11-30
+- Tienda (menú opción A): en la computadora el buscador va en la barra de arriba, entre el logo y "Mi cuenta". Al escribir desde otra pantalla vuelve al catálogo y baja hasta los resultados. En el celular queda donde estaba.
+
 ## V0.97 · 2026-11-30
 - Panel, Productos: los botones van en tres grupos. Excel (Importar, Exportar), Revisar (Categorías, Tamaño y material) y Agregar (Carga rápida, + Categoría, + Producto). Vuelve el botón "Categorías" para ver la lista.
 
