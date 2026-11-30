@@ -2425,14 +2425,14 @@ function pintarMp(r) {
   $("#mp-estado").replaceChildren(el("div", { className: "kpis" }, estado, ...(r.configurado ? [
     kpi("Modo", r.modo === "prueba" ? "Prueba" : "Producción", r.modo === "prueba" ? "Cobros de mentira, para probar" : "Cobros reales", r.modo === "prueba" ? "ambar" : "verde"),
     kpi("Cuenta", r.cuenta ? r.cuenta.nombre || String(r.cuenta.id) : "—", r.cuenta ? `N° ${r.cuenta.id}${r.cuenta.pais ? " · " + r.cuenta.pais : ""}` : "", "largo"),
-    kpi("Credencial", "…" + r.final, r.origen === "panel" ? `Cargada desde el panel${r.actualizado ? " el " + fecha(new Date(r.actualizado).toISOString()) : ""}` : "Cargada en el servidor")] : [])));
+    kpi("Credencial", "…" + r.final, r.origen === "real" ? "La misma del modo normal (es de prueba)" : r.origen === "panel" ? `Cargada desde el panel${r.actualizado ? " el " + fecha(new Date(r.actualizado).toISOString()) : ""}` : "Cargada en el servidor")] : [])));
   pintarPagosMp(r.pagos || []);
 }
 // Cada cobro se cruza con su pedido (referencia AUKAN-N°); "Registrar" lo anota como pago con el id de Mercado Pago, una sola vez.
 function pintarPagosMp(pagos) {
   const medioMp = db.medios.find((m) => /mercado ?pago/i.test(m.nombre))?.id || "m3";
   const filas = pagos.map((x) => {
-    const numero = (x.referencia.match(/^AUKAN-(\w+)$/) || [])[1], v = numero && venta(numero);
+    const numero = (x.referencia.match(PRUEBAS ? /^AUKAN-P-(\w+)$/ : /^AUKAN-(\w+)$/) || [])[1], v = numero && venta(numero);
     const [txt, tono] = ESTADO_MP[x.estado] || [x.estado, "e4"];
     let accion = "—";
     if (v && v.pagos.some((p) => p.mp === x.id)) accion = el("span", { className: "sub chico", textContent: "Registrado" });
@@ -2453,7 +2453,8 @@ PINTAR.mp = async () => {
   catch (e) { if (e.message !== "sesion") $("#mp-estado").replaceChildren(el("p", { className: "error", textContent: "No pudimos consultar Mercado Pago. Revisá la conexión y tocá Actualizar." })); }
 };
 $("#mp-actualizar").addEventListener("click", () => PINTAR.mp());
-const ERROR_MP = { formato: "Eso no parece un Access Token: empieza con TEST- o APP_USR-.", rechazado: "Mercado Pago no aceptó esa credencial. Revisá que sea el Access Token y no la Public Key." };
+const ERROR_MP = { formato: "Eso no parece un Access Token: empieza con TEST- o APP_USR-.", rechazado: "Mercado Pago no aceptó esa credencial. Revisá que sea el Access Token y no la Public Key.",
+  produccion: "En Modo pruebas va la credencial de prueba. La de producción cargala en el modo normal." };
 $("#f-mp").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target, token = f.token.value.trim(), boton = f.querySelector("[type=submit]");

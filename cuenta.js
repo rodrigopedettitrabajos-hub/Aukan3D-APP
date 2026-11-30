@@ -8,6 +8,7 @@ function pintarCuenta() {
   pintarAvisos();
   $("#cuenta-forms").hidden = activo;
   $("#invitado").hidden = activo;
+  $("#invita-cuenta").hidden = activo || invitaCerrada();
   if (activo) {
     const fd = $("#form-datos");
     for (const k of ["nombre", "whatsapp", "email", "departamento", "ciudad", "direccion"]) fd[k].value = p[k] || "";
@@ -18,6 +19,12 @@ function pintarCuenta() {
   const f = $("#checkout");
   for (const k of ["nombre", "whatsapp", "email"]) if (activo && !f[k].value) f[k].value = p[k];
 }
+
+// Franja "Creá tu cuenta": si la cierran, vuelve a aparecer a la semana.
+const INVITA = "aukan_invita_cerrada";
+const invitaCerrada = () => { try { return Date.now() - (+localStorage.getItem(INVITA) || 0) < 7 * 86400_000; } catch { return false; } };
+$("#invita-cerrar").addEventListener("click", () => { try { localStorage.setItem(INVITA, String(Date.now())); } catch { /* sin almacenamiento */ } $("#invita-cuenta").hidden = true; });
+$("#invita-crear").addEventListener("click", () => { elegirTab(true); $("#cuenta").showModal(); });
 
 function elegirTab(registro) {
   $("#tab-registro").ariaSelected = String(registro);

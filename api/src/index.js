@@ -346,8 +346,8 @@ async function nuevoPedido(req, env) {
 // Referencia del pago: las dos bases numeran por separado y comparten la credencial, así que la de pruebas lleva "P-".
 const referencia = (env, numero) => `AUKAN-${env.PRUEBAS ? "P-" : ""}${numero}`;
 const volverATienda = (env) => (String(env.TIENDA || "").startsWith("https://") ? env.TIENDA + "/#mis-pedidos" : "");
-// La credencial se carga desde el panel (o queda el secreto MP_ACCESS_TOKEN de wrangler). Se guarda siempre en la base real,
-// así admin y dev (también en modo pruebas) ven y usan la misma cuenta. Nunca se devuelve al navegador: solo sus últimos 4 caracteres.
+// La credencial se carga desde el panel (o queda el secreto MP_ACCESS_TOKEN de wrangler), una por modo: la real (mp_token) y la de
+// Modo pruebas (mp_token_pruebas), las dos en la base real. Nunca se devuelve al navegador: solo sus últimos 4 caracteres.
 const mpApi = (env) => env.MP_API || "https://api.mercadopago.com"; // MP_API solo para pruebas locales
 const baseAjustes = (env) => env.DB_REAL || env.DB;
 // Tablas que se agregaron después de la primera versión: se crean si faltan, una sola vez por instancia del Worker.
@@ -366,10 +366,15 @@ async function tabla(db, nombre) {
   if (!hechas.has(nombre)) { await db.prepare(TABLAS[nombre]).run(); hechas.add(nombre); }
   return db;
 }
+const claveMp = (env) => (env.PRUEBAS ? "mp_token_pruebas" : "mp_token");
 async function credencialMp(env) {
   const db = await tabla(baseAjustes(env), "ajustes");
-  const r = await db.prepare("SELECT valor, actualizado FROM ajustes WHERE clave = 'mp_token'").first();
+  const r = await db.prepare("SELECT valor, actualizado FROM ajustes WHERE clave = ?").bind(claveMp(env)).first();
   if (r) return { token: r.valor, origen: "panel", actualizado: r.actualizado };
+  if (env.PRUEBAS) { // sin una propia, Modo pruebas usa la real solo si es de prueba (TEST-): nunca cobra de verdad
+    const real = await credencialMp({ ...env, PRUEBAS: false });
+    return real.token.startsWith("TEST-") ? { ...real, deReal: true } : { token: "", origen: "", actualizado: null };
+  }
   return { token: env.MP_ACCESS_TOKEN || "", origen: env.MP_ACCESS_TOKEN ? "secreto" : "", actualizado: null };
 }
 const pedirMp = (env, token, ruta) => fetch(mpApi(env) + ruta, { headers: { Authorization: "Bearer " + token } });
@@ -380,11 +385,11 @@ async function cuentaMp(env, token) {
   return { id: u.id, nombre: u.nickname || "", email: u.email || "", pais: u.site_id || "", prueba: (u.tags || []).includes("test_user") };
 }
 async function estadoMp(env) {
-  const { token, origen, actualizado } = await credencialMp(env);
+  const { token, origen, actualizado, deReal } = await credencialMp(env);
   if (!token) return json({ ok: true, configurado: false });
   const [cuenta, pagos] = await Promise.all([cuentaMp(env, token).catch(() => null),
     pedirMp(env, token, "/v1/payments/search?sort=date_created&criteria=desc&limit=30").then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
-  return json({ ok: true, configurado: true, origen, actualizado, final: token.slice(-4), conectado: !!cuenta, cuenta,
+  return json({ ok: true, configurado: true, origen: deReal ? "real" : origen, actualizado, final: token.slice(-4), conectado: !!cuenta, cuenta,
     modo: token.startsWith("TEST-") || cuenta?.prueba ? "prueba" : "produccion",
     pagos: (pagos?.results || []).map((x) => ({ id: String(x.id), fecha: x.date_created, estado: x.status, detalle: x.status_detail || "",
       monto: x.transaction_amount, moneda: x.currency_id, referencia: String(x.external_reference || ""), medio: x.payment_method_id || "" })) });
@@ -395,11 +400,13 @@ async function guardarMp(req, env) {
   const token = limpio(body.token, 300);
   const db = baseAjustes(env);
   await credencialMp(env); // crea la tabla si falta
-  if (!token) { await db.prepare("DELETE FROM ajustes WHERE clave = 'mp_token'").run(); return estadoMp(env); }
+  if (!token) { await db.prepare("DELETE FROM ajustes WHERE clave = ?").bind(claveMp(env)).run(); return estadoMp(env); }
   if (!/^(TEST|APP_USR)-[\w-]{20,}$/.test(token)) return json({ ok: false, error: "formato" }, 400);
-  if (!(await cuentaMp(env, token).catch(() => null))) return json({ ok: false, error: "rechazado" }, 400); // Mercado Pago no la acepta
-  await db.prepare("INSERT INTO ajustes (clave, valor, actualizado) VALUES ('mp_token', ?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado")
-    .bind(token, Date.now()).run();
+  const cuenta = await cuentaMp(env, token).catch(() => null);
+  if (!cuenta) return json({ ok: false, error: "rechazado" }, 400); // Mercado Pago no la acepta
+  if (env.PRUEBAS && !token.startsWith("TEST-") && !cuenta.prueba) return json({ ok: false, error: "produccion" }, 400); // Modo pruebas no cobra de verdad
+  await db.prepare("INSERT INTO ajustes (clave, valor, actualizado) VALUES (?, ?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, actualizado = excluded.actualizado")
+    .bind(claveMp(env), token, Date.now()).run();
   return estadoMp(env);
 }
 

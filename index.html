@@ -8,13 +8,13 @@
   <title>Pedidos Aukan3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png">
+  <link rel="icon" href="favicon.png?v=1.07">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.07">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.06">
-  <script src="tema.js?v=1.06"></script>
+  <link rel="stylesheet" href="styles.css?v=1.07">
+  <script src="tema.js?v=1.07"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -55,6 +55,13 @@
     </div>
     <nav id="menu" class="wrap menu" aria-label="Categorías"></nav>
   </header>
+  <aside id="invita-cuenta" class="invita-cuenta" aria-label="Crear cuenta" hidden>
+    <div class="wrap invita-row">
+      <p><strong>Creá tu cuenta gratis</strong> y enterate primero de promos y novedades, seguí tus pedidos y pedí más rápido.</p>
+      <button id="invita-crear" class="invita-btn" type="button">Crear cuenta</button>
+      <button id="invita-cerrar" class="invita-x" type="button" aria-label="Ahora no">✕</button>
+    </div>
+  </aside>
 
   <section id="hero" class="hero">
     <div class="wrap hero-row mascotas">
@@ -280,7 +287,8 @@
     <p id="plazo" class="plazo"></p>
 
     <form id="checkout" class="checkout">
-      <p id="invitado" class="invitado">¿Tenés cuenta? <button id="invitado-ingresar" class="enlace" type="button">Ingresá</button> y tus datos se completan solos, o <button id="invitado-registro" class="enlace" type="button">creá una</button>. También podés pedir sin cuenta.</p>
+      <div id="invitado" class="invitado"><p><strong>Con tu cuenta te enterás primero de las promos</strong>, seguís tus pedidos y tus datos se completan solos.</p>
+        <p><button id="invitado-registro" class="enlace" type="button">Crear cuenta gratis</button> · <button id="invitado-ingresar" class="enlace" type="button">Ya tengo cuenta</button> · También podés pedir sin cuenta.</p></div>
       <label>Nombre *<input name="nombre" required maxlength="80" autocomplete="name" data-falta="Escribí tu nombre."></label>
       <label>WhatsApp *<input name="whatsapp" required maxlength="20" inputmode="tel" pattern="\+?[0-9 ]{8,20}" autocomplete="tel" placeholder="099 123 456" data-falta="Escribí tu WhatsApp para coordinar el pedido." data-formato="Escribí tu WhatsApp con 8 o 9 números, por ejemplo 099 123 456."><small class="ayuda-campo">Con o sin +598, por ejemplo 099 123 456.</small></label>
       <label>Correo electrónico<input name="email" type="email" maxlength="120" autocomplete="email" data-formato="Revisá el correo: falta la @ o el dominio (ej. ana@gmail.com)."></label>
@@ -339,6 +347,11 @@
       <h2 id="cuenta-titulo">Tu cuenta Aukan3D</h2>
 
       <div id="cuenta-forms">
+        <ul class="beneficios">
+          <li>Te enterás primero de promociones y novedades</li>
+          <li>Seguís tus pedidos y ves tu historial</li>
+          <li>Tus datos se completan solos al pedir</li>
+        </ul>
         <div class="tabs" role="tablist">
           <button id="tab-registro" role="tab" aria-selected="true" aria-controls="form-registro" type="button">Crear cuenta</button>
           <button id="tab-ingreso" role="tab" aria-selected="false" aria-controls="form-ingreso" type="button">Ingresar</button>
@@ -406,11 +419,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.06"></script>
-  <script src="catalogo.js?v=1.06"></script>
-  <script src="productos.js?v=1.06"></script>
-  <script src="app.js?v=1.06"></script>
-  <script src="cuenta.js?v=1.06"></script>
-  <script src="novedades.js?v=1.06"></script>
+  <script src="config.js?v=1.07"></script>
+  <script src="catalogo.js?v=1.07"></script>
+  <script src="productos.js?v=1.07"></script>
+  <script src="app.js?v=1.07"></script>
+  <script src="cuenta.js?v=1.07"></script>
+  <script src="novedades.js?v=1.07"></script>
 </body>
 </html>

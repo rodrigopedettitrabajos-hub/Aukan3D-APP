@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.07 · 2026-11-30
+- Tienda: invita a crear cuenta sin hacerla obligatoria. Franja "Creá tu cuenta gratis" bajo el encabezado (si la cierran, vuelve a la semana), beneficios en la ventana de cuenta y un aviso más claro en el carrito.
+- Mercado Pago: una credencial por modo. Modo pruebas usa la suya (solo acepta credenciales de prueba) y el modo normal la de producción. Mientras Modo pruebas no tenga una propia, usa la del modo normal solo si es de prueba.
+- Íconos sin fondo negro: favicon, logo e íconos de la app con el círculo recortado (el de iPhone con fondo blanco, porque iOS pinta de negro lo transparente).
+
 ## V1.06 · 2026-11-30
 - Distribuidores: botón **Invitar** en la columna Portal. Arma un mensaje con un link personal para mandar por WhatsApp; la persona completa sus datos (nombre, WhatsApp, correo, zona) y elige usuario y contraseña. El link sirve una sola vez y vence a los 7 días; una invitación nueva anula la anterior. Se sigue pudiendo usar "Dar acceso" con contraseña temporal.
 - Servidor: tabla `invitaciones` (guarda el hash del token, no el token), rutas `/api/admin/distribuidores/invitar` y `/api/dist/invitacion`.

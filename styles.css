@@ -233,6 +233,18 @@ legend { font-size: 14px; color: var(--muted); padding: 0 4px; }
 .pago .primary { width: 100%; text-decoration: none; text-align: center; }
 .invitado { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--soft); font-size: 14px; color: var(--muted); }
 .invitado .enlace { font-size: inherit; }
+.invitado p { margin: 0; }
+.invitado p + p { margin-top: 4px; }
+.invitado strong { color: var(--ink); }
+.invita-cuenta { background: color-mix(in srgb, var(--brand) 12%, var(--bg)); border-bottom: 1px solid color-mix(in srgb, var(--brand) 30%, var(--bg)); }
+.invita-row { display: flex; align-items: center; gap: 12px; padding-block: 10px; }
+.invita-row p { margin: 0; flex: 1; font-size: 14px; color: var(--ink); }
+.invita-btn { flex: none; border: 0; border-radius: 999px; padding: 8px 16px; background: var(--brand-ink); color: var(--on-brand); font: 600 14px/1.2 inherit; cursor: pointer; }
+.invita-x { flex: none; border: 0; background: none; color: var(--muted); font-size: 16px; padding: 6px; cursor: pointer; min-width: 32px; min-height: 32px; }
+@media (max-width: 600px) { .invita-row { flex-wrap: wrap; gap: 8px 10px; } .invita-row p { flex-basis: calc(100% - 44px); font-size: 13px; } .invita-btn { order: 3; } .invita-x { order: 2; } }
+.beneficios { list-style: none; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--soft); display: grid; gap: 6px; font-size: 14px; text-align: left; }
+.beneficios li { display: flex; gap: 8px; }
+.beneficios li::before { content: "✓"; color: var(--brand-ink); font-weight: 700; }
 .primary-sm.azul { background: var(--brand-ink); color: var(--on-brand); font-family: Oswald, sans-serif; }
 .enlace { border: 0; background: none; padding: 0; color: var(--brand-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .ofrecer { width: 100%; border-top: 1px solid var(--line); padding-top: 16px; margin-top: 4px; display: grid; gap: 8px; justify-items: center; }

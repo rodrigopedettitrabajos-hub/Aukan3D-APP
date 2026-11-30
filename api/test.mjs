@@ -124,8 +124,9 @@ assert.ok(uso.ok && uso.limite > 0 && uso.real.colecciones.some((c) => c.col ===
 assert.ok(uso.real.tamano === null || uso.real.tamano > 0);
 
 // Mercado Pago contra un Mercado Pago de mentira (en .dev.vars: MP_API=http://localhost:8799).
-const BUENA = "TEST-1234567890-buena-abcdefghijklmnop-9876";
+const BUENA = "TEST-1234567890-buena-abcdefghijklmnop-9876", REAL_MP = "APP_USR-1234567890-real-abcdefghijklmnop-5555";
 const mock = http.createServer((q, s) => {
+  if (q.url === "/users/me" && q.headers.authorization === "Bearer " + REAL_MP) { s.writeHead(200, { "Content-Type": "application/json" }); return s.end(JSON.stringify({ id: 555, nickname: "AUKAN3D", tags: [] })); }
   const ok = q.headers.authorization === "Bearer " + BUENA, enviar = (st, o) => { s.writeHead(st, { "Content-Type": "application/json" }); s.end(JSON.stringify(o)); };
   if (!ok) return enviar(401, { message: "invalid_token" });
   if (q.url === "/users/me") return enviar(200, { id: 123, nickname: "AUKAN3D", email: "x@y.uy", site_id: "MLU", tags: ["test_user"] });
@@ -150,7 +151,11 @@ assert.ok(conMp.j.configurado && conMp.j.conectado && conMp.j.modo === "prueba" 
 assert.ok(conMp.j.pagos.length === 2 && conMp.j.pagos[0].referencia === "AUKAN-1001" && conMp.j.pagos[0].estado === "approved");
 assert.ok(!conMp.t.includes(BUENA) && !(await pedir("/api/admin/datos", { token })).t.includes(BUENA)); // la credencial nunca vuelve
 const devMp = (await pedir("/api/admin/mp?e=pruebas", { token: dev.token })).j; // dev en pruebas ve la misma cuenta
-assert.ok(devMp.configurado && devMp.final === "9876");
+assert.ok(devMp.configurado && devMp.final === "9876" && devMp.origen === "real"); // sin una propia, usa la real porque es TEST-
+// Cada modo tiene su credencial: Modo pruebas no acepta una de producción.
+assert.strictEqual((await mp({ token: REAL_MP }, dev.token, "?e=pruebas")).j.error, "produccion");
+assert.ok((await mp({ token: BUENA }, dev.token, "?e=pruebas")).j.origen === "panel");
+assert.ok((await mp({ token: "" }, dev.token, "?e=pruebas")).j.origen === "real");
 const conLink = (await pedir("/api/pedidos", { body: { cliente: { nombre: "Mp Test", whatsapp: "+598 97" + unico.slice(-6), modo: "sena" }, items: [{ id: idProd, cant: 1 }] } })).j;
 assert.ok(conLink.ok && conLink.pago.startsWith("https://sandbox.mercadopago.com.uy/"), JSON.stringify(conLink));
 // Con link de pago el pedido espera: el panel no lo ve hasta que Mercado Pago confirma.
