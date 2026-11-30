@@ -273,6 +273,41 @@ assert.strictEqual(JSON.parse(new TextDecoder().decode(deB64(c))).aud, "http://l
 const ult = (await pedir("/api/push/ultimo", { body: { endpoint: ep } })).j.aviso;
 assert.ok(ult && ult.numero === String(ped.j.numero) && /impresión/.test(ult.texto), JSON.stringify(ult));
 assert.strictEqual((await pedir("/api/push/ultimo", { body: { endpoint: ep + "x" } })).j.aviso, null);
+
+// Novedades a clientes: solo con su permiso (acepto), por WhatsApp, correo o avisos al celular.
+const ep2 = "http://localhost:8799/nov/" + unico, ipN = "10.2.0." + (unico % 250);
+const nov = (x) => pedir("/api/novedades", { body: { nombre: "Luz", whatsapp: "099 55" + unico.slice(-4), email: "luz@correo.uy", canales: ["whatsapp", "celular"], endpoint: ep2, acepto: true, ...x }, ip: ipN });
+assert.strictEqual((await nov({ acepto: false })).j.error, "datos");
+assert.strictEqual((await nov({ whatsapp: "abc" })).j.error, "whatsapp");
+assert.strictEqual((await nov({ canales: ["correo"], email: "mal" })).j.error, "email");
+assert.strictEqual((await nov({ endpoint: "https://evil.example.com/x" })).j.error, "endpoint");
+assert.ok((await nov()).j.ok);
+const sus = (await pedir("/api/admin/datos", { token })).j.suscriptores.find((x) => x.whatsapp === "099 55" + unico.slice(-4));
+assert.ok(sus && sus.email === "" && sus.canales.join() === "whatsapp,celular" && !sus.baja, JSON.stringify(sus)); // el correo no se guarda si no lo eligió
+assert.ok((await pedir("/api/admin/novedades", { token })).j.celulares >= 1);
+const antesNov = recibidos.length;
+const env1 = (await pedir("/api/admin/novedades", { token, body: { titulo: "Friki Fest", texto: "Nos vemos el sábado", url: "#eventos", tipo: "Feria" } })).j;
+assert.ok(env1.ok && env1.celulares >= 1 && env1.novedad.url === "#eventos", JSON.stringify(env1));
+for (let i = 0; i < 20 && recibidos.length === antesNov; i++) await new Promise((r) => setTimeout(r, 100));
+assert.ok(recibidos.slice(antesNov).some((x) => x.url === "/nov/" + unico), "push de novedad");
+assert.strictEqual((await pedir("/api/push/ultimo", { body: { endpoint: ep2 } })).j.aviso.titulo, "Friki Fest");
+assert.strictEqual((await pedir("/api/admin/novedades", { token, body: { titulo: "x", texto: "y", url: "https://evil.com" } })).j.novedad.url, ""); // solo links de la tienda
+assert.ok((await pedir("/api/admin/datos", { token })).j.novedades.some((n) => n.id === env1.novedad.id));
+assert.ok((await pedir("/api/novedades/baja", { body: { endpoint: ep2, whatsapp: "099 55" + unico.slice(-4) }, ip: ipN })).j.ok);
+assert.ok((await pedir("/api/admin/datos", { token })).j.suscriptores.find((x) => x.id === sus.id).baja);
+// Panel: tarea nueva -> aviso al celular del resto del equipo, no a quien la cargó.
+const ep3 = "http://localhost:8799/panel/" + unico;
+assert.ok((await pedir("/api/admin/push/alta", { token, body: { endpoint: ep3 } })).j.ok);
+const antesT = recibidos.length, tarea = (id, tok) => pedir("/api/admin/lote", { token: tok, body: { set: [{ col: "tareas", id, data: { id, titulo: "Imprimir llaveros", creadaPor: "Romina" } }] } });
+assert.ok((await tarea("ta" + unico, token)).j.ok); // la cargó admin: a admin no le llega
+assert.ok((await tarea("tb" + unico, dev.token)).j.ok);
+for (let i = 0; i < 20 && recibidos.length === antesT; i++) await new Promise((r) => setTimeout(r, 100));
+await new Promise((r) => setTimeout(r, 300));
+assert.deepStrictEqual(recibidos.slice(antesT).map((x) => x.url), ["/panel/" + unico]);
+assert.match((await pedir("/api/push/ultimo", { body: { endpoint: ep3 } })).j.aviso.texto, /Romina cargó: Imprimir llaveros/);
+assert.ok((await tarea("tb" + unico, dev.token)).j.ok); // editar una que ya existía no avisa de nuevo
+await new Promise((r) => setTimeout(r, 400));
+assert.strictEqual(recibidos.length, antesT + 1);
 servicioPush.close();
 
 // Reseñas: solo de pedidos entregados, con el WhatsApp del pedido; llegan al panel.
@@ -326,5 +361,38 @@ const copia = (await pedir("/api/admin/respaldos/" + hecho.j.respaldos[0].fecha,
 assert.ok(copia.ok && copia.datos.ventas.some((v) => v.numero === String(ped.j.numero)) && !JSON.stringify(copia.datos.productos).includes("data:image"), "respaldo");
 assert.ok(!("cuentas" in copia.datos) && !("ajustes" in copia.datos));
 assert.strictEqual((await pedir("/api/admin/respaldos/2020-01-01", { token })).r.status, 404);
+
+// Portal de distribuidores: un cliente con tarifa entra con su usuario, ve sus precios y hace pedidos (que llegan al panel).
+const { precioDistribuidor } = await import("./src/index.js");
+assert.strictEqual(precioDistribuidor(1000, { desc: 25, escala: [{ desde: 20, desc: 5 }] }, 20), 713); // igual que admin/datos.js
+const idDist = "cd" + unico;
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "clientes", id: idDist, data: { id: idDist, nombre: "Tienda Dist", whatsapp: "099 000 111", dist: { desc: 20, escala: [{ desde: 10, desc: 10 }] } } }] } })).j.ok);
+const usuD = "dist" + unico.slice(-5);
+const acc = (await pedir("/api/admin/distribuidores", { token, body: { cliente: idDist, usuario: usuD } })).j;
+assert.ok(acc.ok && acc.usuario === usuD && acc.clave.length === 12, JSON.stringify(acc));
+assert.strictEqual((await pedir("/api/admin/distribuidores", { token, body: { cliente: "c-no-existe", usuario: "otro" + unico } })).j.error, "cliente");
+assert.ok((await pedir("/api/admin/distribuidores", { token })).j.accesos.some((c) => c.usuario === usuD && c.distribuidor === idDist && !c.hash));
+assert.ok(!(await pedir("/api/admin/cuentas", { token })).j.cuentas.some((c) => c.usuario === usuD)); // no se mezcla con las del panel
+const ipD = "10.3." + (unico % 250) + ".1";
+assert.strictEqual((await pedir("/api/login", { body: { usuario: usuD, clave: acc.clave }, ip: ipD })).r.status, 401); // no entra al panel
+assert.strictEqual((await pedir("/api/dist/login", { body: { usuario: usu, clave: alta.clave }, ip: ipD })).r.status, 401); // ni el panel al portal
+const ld = (await pedir("/api/dist/login", { body: { usuario: usuD, clave: acc.clave }, ip: ipD })).j;
+assert.ok(ld.ok && ld.cambiarClave && ld.nombre === "Tienda Dist", JSON.stringify(ld));
+assert.strictEqual((await pedir("/api/admin/datos", { token: ld.token })).r.status, 401); // su token no sirve para el panel
+assert.strictEqual((await pedir("/api/dist/catalogo", { token: token })).r.status, 401);
+const cd = (await pedir("/api/dist/catalogo", { token: ld.token })).j;
+assert.ok(cd.ok && cd.tarifa.desc === 20 && cd.productos.length > 100 && !JSON.stringify(cd).includes("costo"), JSON.stringify(cd).slice(0, 200));
+const pd = (await pedir("/api/dist/pedido", { token: ld.token, body: { items: [{ id: idProd, cant: 6 }, { id: idProd, cant: 6, precio: 1 }], nota: "Para el viernes" } })).j;
+assert.ok(pd.ok && pd.unidades === 12 && pd.total === precioDistribuidor(precioProd, { desc: 20, escala: [{ desde: 10, desc: 10 }] }, 12) * 12, JSON.stringify(pd));
+assert.strictEqual((await pedir("/api/dist/pedido", { token: ld.token, body: { items: [{ id: "no-existe", cant: 1 }] } })).j.error, "producto");
+const vd = (await pedir("/api/admin/datos", { token })).j.ventas.find((v) => v.numero === String(pd.numero));
+assert.ok(vd && vd.cliente === idDist && vd.canal === "Distribuidor" && vd.origen === "web" && vd.estado === 0 && vd.items.length === 1, JSON.stringify(vd));
+const mis = (await pedir("/api/dist/pedidos", { token: ld.token })).j;
+assert.ok(mis.ok && mis.pedidos.length === 1 && mis.pedidos[0].numero === String(pd.numero) && mis.pedidos[0].total === pd.total, JSON.stringify(mis));
+assert.strictEqual((await pedir("/api/dist/clave", { token: ld.token, body: { actual: acc.clave, nueva: "nueva-clave-dist-1" } })).j.ok, true);
+// Nueva contraseña temporal: misma cuenta; quitar el acceso corta la sesión.
+assert.strictEqual((await pedir("/api/admin/distribuidores", { token, body: { cliente: idDist, usuario: "ignorado" } })).j.usuario, usuD);
+assert.ok((await pedir("/api/admin/distribuidores/quitar", { token, body: { usuario: usuD } })).j.ok);
+assert.strictEqual((await pedir("/api/dist/catalogo", { token: ld.token })).r.status, 401);
 
 console.log("api ok");

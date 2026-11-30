@@ -78,6 +78,7 @@ function mostrarApp() {
   $(".app").hidden = !ok;
   if (ok) mostrarVista(); else $("#f-login").usuario.focus();
   if (ok && c.cambiarClave && !$("#d-mi-clave").open) $("#d-mi-clave").showModal(); // clave temporal: hay que cambiarla antes de seguir
+  if (ok) suscribirPanel();
 }
 $("#f-login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -130,6 +131,9 @@ db.avisos ||= []; // antes de V0.75
 db.cajas ||= []; // datos guardados antes del modo feria
 db.tareas ||= []; // antes de V0.84
 db.materiales ||= []; // antes de V0.85
+db.suscriptores ||= []; db.novedades ||= []; // antes de V0.89
+// Demo: los que se anotaron a novedades en la tienda de este navegador.
+if (!API) for (const s of leerJson("aukan_suscriptores_demo", [])) if (!db.suscriptores.some((x) => x.id === s.id && x.baja === s.baja)) db.suscriptores = [...db.suscriptores.filter((x) => x.id !== s.id), s];
 function avisoPedidos(n) {
   if (n) notificar(n === 1 ? "Llegó 1 pedido nuevo de la tienda." : `Llegaron ${n} pedidos nuevos de la tienda.`);
 }
@@ -243,9 +247,9 @@ function avisar(t, deshacer) {
 }
 
 // --- Navegación ---
-const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes",
+const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
-  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos" };
+  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes" };
 const PINTAR = {};
 // Grupos del menú: plegados de entrada; se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
 const ABIERTOS = "aukan_menu_abierto";
@@ -272,7 +276,7 @@ $("#nav").addEventListener("click", (e) => { if (e.target.closest("a")) menuMovi
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classList.contains("menu-abierto")) { menuMovil(false); $("#menu-movil").focus(); } });
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" ? "mensajes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" || v === "novedades" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -325,7 +329,24 @@ for (const b of document.querySelectorAll("[data-campana]")) b.addEventListener(
 document.addEventListener("click", (e) => { if (!$("#notis").hidden && !e.target.closest("#notis")) mostrarNotis(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#notis").hidden) mostrarNotis(false); });
 $("#notis-todo").addEventListener("click", () => marcarVistos(nuevos().map((v) => v.numero)));
-$("#notis-permiso").addEventListener("click", async () => { try { await Notification.requestPermission(); } catch { /* sin notificaciones */ } pintarCampana(); });
+$("#notis-permiso").addEventListener("click", async () => { try { await Notification.requestPermission(); } catch { /* sin notificaciones */ } pintarCampana(); suscribirPanel(); });
+// Avisos al celular o la compu aunque el panel esté cerrado (tareas nuevas): mismo service worker que la tienda.
+const deB64 = (t) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+let panelSuscripto = false;
+async function suscribirPanel() {
+  try {
+    if (panelSuscripto || !API || !conSesion() || !("PushManager" in window) || Notification.permission !== "granted") return;
+    const reg = await navigator.serviceWorker.register(`../sw.js?api=${encodeURIComponent(API)}${PRUEBAS ? "&e=pruebas" : ""}`, { scope: "../" });
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const { clave } = await (await fetch(API + conEntorno("/api/push/clave"))).json();
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64(clave) });
+    }
+    await llamar("/api/admin/push/alta", { endpoint: sub.endpoint });
+    panelSuscripto = true;
+  } catch (e) { console.warn("push", e); }
+}
 
 // --- Piezas comunes ---
 // "Pagado" en vez de "Seña pagada" si se pagó todo de una o si ya no queda saldo.
@@ -695,15 +716,27 @@ function pintarItemsVenta() {
   $("#venta-items").replaceChildren(...itemsVenta.map((it, n) => el("tr", {}, td(it.nombre),
     td(el("input", { type: "number", min: 1, max: MAX_CANT, step: 1, value: it.cant, className: "mini", ariaLabel: `Cantidad de ${it.nombre}`, oninput: (e) => { it.cant = Math.min(Math.max(Math.round(+e.target.value || 1), 1), MAX_CANT); total(); },
       onchange: (e) => (e.target.value = it.cant) }), "num"),
-    td(el("input", { type: "number", min: 0, value: it.precio, className: "mini", ariaLabel: `Precio de ${it.nombre}`, step: 1, oninput: (e) => { it.precio = Math.max(Math.round(+e.target.value || 0), 0); total(); },
+    td(el("input", { type: "number", min: 0, value: it.precio, className: "mini", ariaLabel: `Precio de ${it.nombre}`, step: 1, oninput: (e) => { it.precio = Math.max(Math.round(+e.target.value || 0), 0); total(false); },
       onchange: (e) => (e.target.value = it.precio) }), "num"),
     td("", "num sub-item"),
     td(el("button", { type: "button", className: "x", ariaLabel: `Quitar ${it.nombre}`, textContent: "×", onclick: () => { itemsVenta.splice(n, 1); pintarItemsVenta(); } })))));
-  function total() {
+  function total(reprecio = true) {
+    if (reprecio && preciosDistribuidor()) [...$("#venta-items").rows].forEach((r, i) => (r.querySelectorAll("input")[1].value = itemsVenta[i].precio));
     [...$("#venta-items").rows].forEach((r, i) => (r.querySelector(".sub-item").textContent = plata(itemsVenta[i].precio * itemsVenta[i].cant, usd ? "USD" : "UYU")));
     $("#venta-total").textContent = plata(itemsVenta.reduce((s, i) => s + i.precio * i.cant, 0), usd ? "USD" : "UYU");
   }
   total();
+}
+// Cliente distribuidor: el precio sale de su tarifa y del descuento por cantidad (total de unidades de la venta). Devuelve si aplicó.
+function preciosDistribuidor() {
+  const dist = db.clientes.find((c) => c.id === fv.cliente.value)?.dist, nota = $("#venta-dist");
+  nota.hidden = !dist || fv.moneda.value === "USD";
+  if (nota.hidden) return false;
+  const u = suma(itemsVenta, (i) => i.cant), extra = descCantidad(dist, u), prox = proximoTramo(dist, u);
+  for (const it of itemsVenta) { const p = db.productos.find((x) => x.id === it.id); if (p?.precio) it.precio = precioDistribuidor(p.precio, dist, u); }
+  nota.textContent = `Precio de distribuidor: ${dist.desc || 0} % menos que en la tienda${extra ? `, y ${extra} % más por llevar ${u} unidades` : ""}.`
+    + (prox ? ` Desde ${prox.desde} unidades: ${prox.desc} % más.` : "");
+  return true;
 }
 function abrirVenta() {
   const borrador = itemsVenta ? { cliente: fv.cliente.value, vendedor: fv.vendedor.value, medio: fv.medio.value, canal: fv.canal.value } : null;
@@ -741,7 +774,14 @@ fv.moneda.addEventListener("change", () => {
   $("#venta-item-error").textContent = usd && itemsVenta.length ? "Poné los precios en dólares." : "";
   pintarItemsVenta();
 });
-fv.cliente.addEventListener("change", () => { if (fv.cliente.value === "nuevo") { fv.cliente.value = ""; abrirCliente(null, (c) => { abrirVentaCliente(c); }); } });
+fv.cliente.addEventListener("change", () => {
+  if (fv.cliente.value === "nuevo") { fv.cliente.value = ""; abrirCliente(null, (c) => { abrirVentaCliente(c); }); return; }
+  const dist = db.clientes.find((c) => c.id === fv.cliente.value)?.dist;
+  if (dist && !fv.canal.value) fv.canal.value = "Distribuidor";
+  // De distribuidor a cliente común: vuelven los precios de la tienda.
+  if (!dist && !$("#venta-dist").hidden) for (const it of itemsVenta) it.precio = db.productos.find((p) => p.id === it.id)?.precio || it.precio;
+  pintarItemsVenta();
+});
 function abrirVentaCliente(c) { fv.cliente.append(el("option", { value: c.id, textContent: c.nombre })); fv.cliente.value = c.id; }
 for (const b of document.querySelectorAll("[data-pago]")) b.addEventListener("click", () => {
   const t = itemsVenta.reduce((s, i) => s + i.precio * i.cant, 0);
@@ -1111,6 +1151,187 @@ $("#f-cliente").addEventListener("submit", (e) => {
   guardar(); repintar();
   alGuardarCliente?.(c);
   avisar("Cliente guardado.");
+});
+
+// --- Novedades a clientes: push a los celulares (servidor), WhatsApp uno por uno y correo con copia oculta ---
+const fnov = $("#f-novedad");
+let celularesNov = null;
+const CANALES_NOV = { whatsapp: "WhatsApp", correo: "Correo", celular: "Celular" };
+function plantillaNovedad() { const [t, x] = PLANTILLAS_NOVEDAD[fnov.tipo.value] || ["", ""]; fnov.titulo.value = t; fnov.texto.value = x; }
+fnov.tipo.addEventListener("change", plantillaNovedad);
+function registrarNovedad(canal, cuantos) {
+  db.novedades.push({ id: "n" + Date.now().toString(36), titulo: fnov.titulo.value.trim(), texto: fnov.texto.value.trim(), url: fnov.url.value, tipo: fnov.tipo.value,
+    fecha: new Date().toISOString(), por: cuentaActual().nombre, canal, cuantos });
+  guardar();
+}
+function novedadLista() {
+  const error = (t) => { $("#novedad-error").textContent = t; return false; };
+  if (!fnov.titulo.value.trim() || !fnov.texto.value.trim()) return error("Poné el título y el mensaje.");
+  if (/\[[^\]]*\]/.test(fnov.titulo.value + fnov.texto.value)) return error("Quedó algo entre corchetes [ ]: cambialo por el dato real.");
+  return !error("");
+}
+PINTAR.novedades = () => {
+  if (!fnov.titulo.value && !fnov.texto.value) plantillaNovedad();
+  if (API && celularesNov == null) llamar("/api/admin/novedades").then((r) => { celularesNov = r.celulares; PINTAR.novedades(); }).catch(() => {});
+  const wa = activosPor(db.suscriptores, "whatsapp"), mail = activosPor(db.suscriptores, "correo");
+  const activos = db.suscriptores.filter((s) => !s._borrado && !s.baja);
+  $("#novedades-kpis").replaceChildren(kpi("Anotados", String(activos.length), "sin contar las bajas"), kpi("Por WhatsApp", String(wa.length), ""), kpi("Por correo", String(mail.length), ""),
+    kpi("Celulares", API ? (celularesNov == null ? "…" : String(celularesNov)) : "—", API ? "con avisos activados" : "solo con el servidor"));
+  $("#novedad-botones").replaceChildren(
+    API ? el("button", { type: "button", className: "btn", textContent: `Avisar a los celulares${celularesNov ? ` (${celularesNov})` : ""}`, disabled: !celularesNov, onclick: enviarCelulares }) : "",
+    el("button", { type: "button", className: "btn sec", textContent: `Mandar por WhatsApp (${wa.length})`, disabled: !wa.length, onclick: () => abrirNovWa(wa) }),
+    el("button", { type: "button", className: "btn sec", textContent: `Mandar por correo (${mail.length})`, disabled: !mail.length, onclick: () => {
+      if (!novedadLista()) return;
+      const cuerpo = conNombre(fnov.texto.value.trim(), "") + "\n\nPara no recibir más novedades, respondé este correo con la palabra BAJA.";
+      location.href = `mailto:?bcc=${mail.map((s) => encodeURIComponent(s.email)).join(",")}&subject=${encodeURIComponent(fnov.titulo.value.trim())}&body=${encodeURIComponent(cuerpo)}`;
+      registrarNovedad("correo", mail.length); PINTAR.novedades();
+    } }));
+  const lista = [...db.suscriptores].filter((s) => !s._borrado).sort((a, b) => !!a.baja - !!b.baja || String(b.fecha).localeCompare(String(a.fecha)));
+  $("#suscriptores-lista").replaceChildren(tabla(["Nombre", "Recibe por", "Contacto", "Desde", ""], lista.map((s) => el("tr", { className: s.baja ? "apagado" : "" },
+    td(el("b", { textContent: s.nombre })), td((s.canales || []).map((c) => CANALES_NOV[c] || c).join(", ")), td([s.whatsapp, s.email].filter(Boolean).join(" · ") || "—"),
+    td(s.fecha ? fecha(s.fecha) : "—"),
+    td(s.baja ? el("small", { textContent: "Se dio de baja" }) : el("button", { type: "button", className: "btn sec chico", textContent: "Dar de baja", ariaLabel: `Dar de baja a ${s.nombre}`,
+      onclick: () => { s.baja = new Date().toISOString(); guardar(); PINTAR.novedades(); avisar(`${s.nombre} ya no recibe novedades.`, () => { s.baja = ""; }); } }), "num"))),
+  "Todavía no se anotó nadie. En la tienda está el botón \"Quiero recibir novedades\".", "t-nov"));
+  const hist = [...db.novedades].filter((n) => !n._borrado).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 30);
+  $("#novedades-hist").replaceChildren(tabla(["Fecha", "Novedad", "Por", "#A cuántos"], hist.map((n) => el("tr", {},
+    td(fecha(n.fecha)), td(el("span", {}, el("b", { textContent: n.titulo }), el("small", { textContent: conNombre(n.texto, "") }))), td(CANALES_NOV[n.canal || "celular"]),
+    td(String(n.cuantos ?? n.celulares ?? 0), "num"))), "Todavía no mandaste novedades.", "t-nov"));
+};
+async function enviarCelulares(e) {
+  if (!novedadLista()) return;
+  e.target.disabled = true;
+  try {
+    const r = await llamar("/api/admin/novedades", { titulo: fnov.titulo.value.trim(), texto: conNombre(fnov.texto.value.trim(), ""), url: fnov.url.value, tipo: fnov.tipo.value });
+    await traerServidor();
+    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}.`);
+  } catch (err) { if (err.message !== "sesion") avisar(err.message === "limite" ? "Mandaste muchas seguidas. Probá en un rato." : "No se pudo mandar. Probá de nuevo."); }
+  PINTAR.novedades();
+}
+function abrirNovWa(lista) {
+  if (!novedadLista()) return;
+  const t = fnov.texto.value.trim();
+  $("#nov-wa-lista").replaceChildren(...lista.map((s) => el("li", {}, el("span", {}, el("b", { textContent: s.nombre }), el("small", { textContent: s.whatsapp })),
+    el("a", { className: "btn sec chico", target: "_blank", rel: "noopener", textContent: "Enviar", href: `https://wa.me/${waDe(s.whatsapp)}?text=${encodeURIComponent(conNombre(t, s.nombre))}`,
+      onclick: (e) => { e.currentTarget.textContent = "Enviado ✓"; } }))));
+  registrarNovedad("whatsapp", lista.length);
+  $("#d-nov-wa").showModal();
+  PINTAR.novedades();
+}
+
+// --- Distribuidores: clientes con tarifa (c.dist), lo que encargan y lo que ganamos con cada uno ---
+const tarifaTexto = (d) => [`${d.desc || 0} % de descuento`, ...(d.escala || []).map((e) => `desde ${e.desde} u.: ${e.desc} % más`)].join(" · ");
+$("#dist-periodo").addEventListener("input", () => PINTAR.distribuidores());
+PINTAR.distribuidores = () => {
+  const p = $("#dist-periodo").value, h = hoy();
+  const filas = resumenDistribuidores(db, p === "mes" ? h.slice(0, 8) + "01" : p === "anio" ? h.slice(0, 5) + "01-01" : "", "");
+  const conPortal = API && puede("accesos");
+  if (conPortal && !accesosDist) llamar("/api/admin/distribuidores").then((r) => { accesosDist = r.accesos; PINTAR.distribuidores(); }).catch(() => {});
+  $("#abrir-portal").href = linkPortal();
+  $("#distribuidores-lista").replaceChildren(tabla(["Distribuidor", "#Pedidos", "#Unidades", "#Vendido", "#Ganancia", ...(conPortal ? ["Portal"] : []), ""], filas.map((x) => el("tr", {},
+    td(el("span", {}, el("b", { textContent: x.cliente.nombre }), el("small", { textContent: tarifaTexto(x.cliente.dist) }))),
+    td(String(x.pedidos), "num"), td(String(x.unidades), "num"), td(plata(x.vendido), "num"),
+    td(x.ganancia == null ? "—" : el("span", {}, plata(x.ganancia), x.sinCosto ? el("small", { textContent: "Hay productos sin costo" }) : ""), "num"),
+    conPortal ? td(celdaPortal(x.cliente)) : "",
+    td(el("span", { className: "acciones" },
+      el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar ${x.cliente.nombre}`, onclick: () => abrirDistribuidor(x.cliente) }),
+      x.pedidos ? el("button", { type: "button", className: "btn sec chico", textContent: "Pedidos", onclick: () => { $("#ventas-q").value = x.cliente.nombre; location.hash = "#ventas"; } }) : ""), "num"))),
+  "Todavía no hay distribuidores. Cargá el primero con \"+ Distribuidor\".", "t-dist"));
+};
+// Portal de distribuidores (distribuidores/): una cuenta por distribuidor, la crea quien tiene permiso de Accesos.
+let accesosDist = null;
+const linkPortal = () => new URL("../distribuidores/", location.href).href + (PRUEBAS ? "?e=pruebas" : "");
+function celdaPortal(c) {
+  if (!accesosDist) return "…";
+  const a = accesosDist.find((x) => x.distribuidor === c.id);
+  return a ? el("span", {}, el("b", { textContent: a.usuario }),
+    el("small", {}, el("button", { type: "button", className: "link", textContent: "Nueva contraseña", onclick: () => abrirAcceso(c, a) }), " · ",
+      el("button", { type: "button", className: "link", textContent: "Quitar", onclick: () => quitarAcceso(c, a) })))
+    : el("button", { type: "button", className: "btn sec chico", textContent: "Dar acceso", onclick: () => abrirAcceso(c, null) });
+}
+let accesoDe = null;
+function abrirAcceso(c, a) {
+  accesoDe = c;
+  const f = $("#f-acceso");
+  f.reset();
+  f.usuario.value = a?.usuario || normalizar(c.nombre).replace(/[^a-z0-9]/g, "").slice(0, 20);
+  $("#acceso-pedir").hidden = !!a; $("#acceso-listo").hidden = true;
+  $("#acceso-error").textContent = "";
+  $("#d-acceso-t").textContent = `Acceso de ${c.nombre}`;
+  $("#acceso-pie").replaceChildren(el("button", { className: "btn sec", value: "cancel", formNoValidate: true, textContent: "Cancelar" }),
+    el("button", { className: "btn", value: "ok", textContent: a ? "Dar contraseña nueva" : "Crear acceso" }));
+  $("#d-acceso").showModal();
+}
+$("#f-acceso").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "ok") return;
+  e.preventDefault();
+  const f = e.target, c = accesoDe, boton = e.submitter;
+  boton.disabled = true;
+  try {
+    const r = await llamar("/api/admin/distribuidores", { cliente: c.id, usuario: f.usuario.value.trim().toLowerCase() });
+    accesosDist = null; PINTAR.distribuidores();
+    const texto = `¡Hola ${c.nombre}! Ya podés hacer tus pedidos a Aukan3D desde acá:\n${linkPortal()}\nUsuario: ${r.usuario}\nContraseña temporal: ${r.clave}\nAl entrar te pide elegir una contraseña nueva.`;
+    $("#acceso-texto").textContent = texto;
+    $("#acceso-pedir").hidden = true; $("#acceso-listo").hidden = false;
+    $("#acceso-pie").replaceChildren(
+      el("button", { type: "button", className: "btn sec", textContent: "Copiar", onclick: () => navigator.clipboard?.writeText(texto).then(() => avisar("Copiado.")).catch(() => {}) }),
+      c.whatsapp ? el("a", { className: "btn", href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(texto)}`, target: "_blank", rel: "noopener", textContent: "Mandar por WhatsApp" }) : "",
+      el("button", { className: "btn sec", value: "cancel", formNoValidate: true, textContent: "Listo" }));
+  } catch (err) {
+    const m = { usuario: "El usuario va con letras, números, punto o guion (3 a 30).", existe: "Ese usuario ya existe. Probá con otro.", cliente: "Guardá primero el distribuidor." }[err.message];
+    if (err.message !== "sesion") $("#acceso-error").textContent = m || "No se pudo crear el acceso. Probá de nuevo.";
+  } finally { boton.disabled = false; }
+});
+async function quitarAcceso(c, a) {
+  try { await llamar("/api/admin/distribuidores/quitar", { usuario: a.usuario }); accesosDist = null; PINTAR.distribuidores(); avisar(`${c.nombre} ya no puede entrar al portal.`); }
+  catch (err) { if (err.message !== "sesion") avisar("No se pudo quitar el acceso. Probá de nuevo."); }
+}
+const fdi = $("#f-distribuidor");
+let distEdit = null;
+function pintarEscala(escala) {
+  $("#dist-escala").replaceChildren(...[0, 1, 2].flatMap((i) => [
+    el("label", {}, `Desde (unidades)`, el("input", { name: "e-desde", type: "number", min: 1, step: 1, inputMode: "numeric", placeholder: ["Ej. 20", "Ej. 50", "Ej. 100"][i], value: escala[i]?.desde || "" })),
+    el("label", {}, `Descuento extra (%)`, el("input", { name: "e-desc", type: "number", min: 0, max: 50, step: 1, inputMode: "numeric", placeholder: ["Ej. 5", "Ej. 10", "Ej. 15"][i], value: escala[i]?.desc || "" }))]));
+}
+function abrirDistribuidor(c) {
+  distEdit = c;
+  fdi.reset();
+  for (const k of ["nombre", "whatsapp", "email", "zona"]) fdi[k].value = c?.[k] || "";
+  fdi.desc.value = c?.dist?.desc || "";
+  pintarEscala(c?.dist?.escala || []);
+  fdi.existente.replaceChildren(el("option", { value: "", textContent: "No, es nuevo" }),
+    ...db.clientes.filter((x) => !x.dist && !x._borrado).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((x) => el("option", { value: x.id, textContent: x.nombre })));
+  $("#dist-existente-l").hidden = !!c;
+  $("#quitar-distribuidor").hidden = !c;
+  $("#d-distribuidor-t").textContent = c ? "Editar distribuidor" : "Nuevo distribuidor";
+  $("#distribuidor-error").textContent = "";
+  $("#d-distribuidor").showModal();
+}
+$("#nuevo-distribuidor").addEventListener("click", () => abrirDistribuidor(null));
+fdi.existente.addEventListener("change", () => { const c = db.clientes.find((x) => x.id === fdi.existente.value); for (const k of ["nombre", "whatsapp", "email", "zona"]) fdi[k].value = c?.[k] || ""; });
+$("#quitar-distribuidor").addEventListener("click", () => {
+  const c = distEdit, antes = c.dist;
+  delete c.dist;
+  guardar(); $("#d-distribuidor").close(); PINTAR.distribuidores();
+  avisar(`${c.nombre} quedó como cliente común.`, () => { c.dist = antes; });
+});
+fdi.addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const error = (t) => { e.preventDefault(); $("#distribuidor-error").textContent = t; };
+  const d = Object.fromEntries(["nombre", "whatsapp", "email", "zona"].map((k) => [k, fdi[k].value.trim()]));
+  if (!d.nombre) return error("Poné el nombre.");
+  if (d.whatsapp && !/^\+?[0-9 ]{8,20}$/.test(d.whatsapp)) return error("El WhatsApp tiene que tener solo números (ej. 099 123 456).");
+  if (d.email && !fdi.email.checkValidity()) return error("Revisá el correo.");
+  const desc = Math.round(+fdi.desc.value || 0);
+  if (desc < 0 || desc > 90) return error("La tarifa va de 0 a 90 %.");
+  const desdes = [...fdi.querySelectorAll("[name=e-desde]")], descs = [...fdi.querySelectorAll("[name=e-desc]")];
+  const escala = desdes.map((x, i) => ({ desde: Math.round(+x.value || 0), desc: Math.min(Math.max(Math.round(+descs[i].value || 0), 0), 50) }))
+    .filter((x) => x.desde > 0 && x.desc > 0).sort((a, b) => a.desde - b.desde);
+  const c = distEdit || db.clientes.find((x) => x.id === fdi.existente.value) || { id: "c" + Date.now().toString(36) };
+  Object.assign(c, d, { dist: { ...c.dist, desc, escala } });
+  if (!db.clientes.includes(c)) db.clientes.push(c);
+  guardar(); PINTAR.distribuidores();
+  avisar(`${c.nombre} guardado.`);
 });
 
 // --- Productos y stock ---

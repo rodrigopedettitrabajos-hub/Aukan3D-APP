@@ -51,6 +51,25 @@ assert.throws(() => d.registrarPago(v, 0, "m1"));
 
 const db = d.datosEjemplo(cat, Date.parse("2026-11-27T15:00:00Z"));
 assert.deepStrictEqual(db, d.datosEjemplo(cat, Date.parse("2026-11-27T15:00:00Z"))); // siempre los mismos ejemplos
+// Novedades: solo los anotados por ese canal y sin baja; {nombre} con el nombre de pila.
+const subs = [{ id: "a", whatsapp: "099", email: "", canales: ["whatsapp"], baja: "" }, { id: "b", whatsapp: "098", canales: ["whatsapp", "correo"], email: "b@x.uy", baja: "2026-01-01" },
+  { id: "c", whatsapp: "", email: "c@x.uy", canales: ["correo", "celular"], baja: "" }];
+assert.deepStrictEqual(d.activosPor(subs, "whatsapp").map((x) => x.id), ["a"]);
+assert.deepStrictEqual(d.activosPor(subs, "correo").map((x) => x.id), ["c"]);
+assert.strictEqual(d.conNombre("Hola {nombre}! Hay ofertas.", "Ana Pérez"), "Hola Ana! Hay ofertas.");
+assert.strictEqual(d.conNombre("Hola {nombre}! Hay ofertas.", ""), "Hola! Hay ofertas.");
+// Distribuidores: tarifa sobre el precio de lista y descuento por cantidad (el tramo más alto alcanzado).
+const tar = { desc: 25, escala: [{ desde: 20, desc: 5 }, { desde: 50, desc: 10 }] };
+assert.strictEqual(d.precioDistribuidor(1000, tar, 10), 750);
+assert.strictEqual(d.precioDistribuidor(1000, tar, 20), 713); // 1000 * 0,75 * 0,95 = 712,5
+assert.strictEqual(d.precioDistribuidor(1000, tar, 80), 675);
+assert.strictEqual(d.precioDistribuidor(1000, null, 80), 1000);
+assert.deepStrictEqual(d.proximoTramo(tar, 30), { desde: 50, desc: 10 });
+assert.strictEqual(d.proximoTramo(tar, 60), null);
+const rd = d.resumenDistribuidores(db);
+assert.strictEqual(rd.length, 1);
+assert.strictEqual(rd[0].pedidos, 2);
+assert.strictEqual(rd[0].unidades, 72);
 assert.ok(db.ventas.length > 20 && db.ventas.every((x) => d.cobrado(x) <= d.totalVenta(x)));
 const r = d.resumenMes(db, "2026-11");
 assert.ok(r.vendido.UYU > 0 && r.cobrado.UYU > 0 && r.gastado.UYU > 0);

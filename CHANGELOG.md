@@ -2,6 +2,24 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.89 · 2026-11-30
+- Tienda: banda "Enterate antes que nadie" con el botón "Quiero recibir novedades". El cliente elige por dónde (WhatsApp, correo o avisos en su celular o compu) y marca que acepta recibirlas. Se puede dar de baja desde el mismo botón.
+- Panel, Administración > Novedades a clientes: quiénes se anotaron y por qué canal, una novedad con textos de ejemplo (feria, promoción, producto nuevo) y tres formas de mandarla. A los celulares llega sola como notificación. Por WhatsApp se abre el mensaje listo para cada cliente, con su nombre. Por correo se abre el programa de correo con todos en copia oculta. Queda el historial de lo enviado, y se puede dar de baja a alguien.
+- Panel: el aviso de tarea nueva llega al celular o la compu del resto del equipo aunque el panel esté cerrado, si dieron permiso desde la campana ("Avisarme aunque el panel esté cerrado").
+- Servidor: colecciones `suscriptores` y `novedades`, rutas /api/novedades y /api/novedades/baja (tienda) y /api/admin/novedades y /api/admin/push/alta (panel). Los datos de los anotados solo los ve quien ve clientes.
+- WhatsApp y correo no salen automáticos: para eso hace falta la API de WhatsApp de Meta y un dominio propio con un servicio de correo.
+
+## V0.88 · 2026-11-30
+- Portal de distribuidores en /distribuidores/: el distribuidor entra con su usuario, ve todos los productos con su precio (y el de la tienda tachado), elige cantidades y manda el pedido. Ve cuánto le falta para el próximo descuento por cantidad y el estado de sus pedidos.
+- Panel, Distribuidores: columna "Portal" (para quien tiene permiso de Accesos) con "Dar acceso", "Nueva contraseña" y "Quitar". Al crear el acceso arma el mensaje con el enlace, el usuario y una contraseña temporal para mandar por WhatsApp. Al entrar, el distribuidor elige su propia contraseña.
+- Los pedidos del portal llegan a Ventas como pedidos nuevos (campana), con origen "Distribuidor". El servidor recalcula los precios con la tarifa: nunca usa los que manda el navegador.
+- Las cuentas del portal no entran al panel y las del panel no entran al portal.
+
+## V0.87 · 2026-11-30
+- Panel, Ventas > Distribuidores: tiendas que revenden los productos, con su tarifa (descuento sobre el precio de la tienda) y hasta tres tramos de descuento por cantidad. Muestra pedidos, unidades, lo vendido y la ganancia de cada uno, por mes, año o todo.
+- Nueva venta: al elegir un distribuidor como cliente, los precios salen solos con su tarifa y el descuento por cantidad, y el origen queda en "Distribuidor".
+- Demo: un distribuidor de ejemplo y costos de ejemplo en los productos (40 % del precio) para ver ganancias.
+
 ## V0.86 · 2026-11-30
 - Panel, Producto: bloque "Ficha técnica" con peso (gramos), filamento (metros), tiempo de impresión (horas y minutos) y cantidad de colores. El tipo de material es el campo Material de siempre, ahora con sugerencias (PLA, PETG…).
 - Producto: "Materiales que usa", para elegir los cargados en Catálogo > Materiales. La descripción del producto no cambia.

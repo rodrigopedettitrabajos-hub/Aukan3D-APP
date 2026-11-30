@@ -115,6 +115,19 @@ button.nav-grupo:hover { color: #8fd8f5; }
 .ficha-form { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
 .ficha-form legend { font-weight: 600; padding: 0 4px; }
 .ficha-form .etiqueta { margin: 4px 0 0; }
+.acceso-datos { white-space: pre-wrap; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font: 14px/1.5 inherit; margin: 0; user-select: all; }
+.novedad-form { display: grid; gap: 12px; margin-bottom: 24px; }
+.novedad-form .botones-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.novedad-form .campos > * { min-width: 0; }
+.novedad-form h2, .titulo-seccion { margin: 0; font-size: 20px; font-weight: 600; }
+.titulo-seccion { margin: 24px 0 10px; }
+.novedad-form textarea { width: 100%; min-height: 80px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 10px 12px; color: var(--ink); font: inherit; resize: vertical; }
+.t-nov small { display: block; color: var(--muted); font-size: 12px; white-space: normal; }
+.tabla tr.apagado td { color: var(--muted); }
+.nov-wa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 50vh; overflow-y: auto; }
+.nov-wa-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.nov-wa-lista small { display: block; color: var(--muted); }
+.t-dist small { display: block; color: var(--muted); font-size: 12px; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 
 .grilla { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
@@ -362,6 +375,8 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-ventas th:nth-child(2), .t-ventas td:nth-child(2), .t-ventas th:nth-child(5), .t-ventas td:nth-child(5) { display: none; }
   .t-tareas th:nth-child(2), .t-tareas td:nth-child(2), .t-tareas th:nth-child(4), .t-tareas td:nth-child(4) { display: none; }
   .t-tareas td, .t-tareas th { padding-inline: 8px; }
+  .t-dist th:nth-child(2), .t-dist td:nth-child(2), .t-dist th:nth-child(4), .t-dist td:nth-child(4) { display: none; }
+  .t-dist td, .t-dist th { padding-inline: 8px; }
   .t-materiales th:nth-child(2), .t-materiales td:nth-child(2), .t-materiales th:nth-child(3), .t-materiales td:nth-child(3) { display: none; }
   .saldo-mini { display: block; }
   .t-ventas td, .t-ventas th { padding-inline: 8px; }

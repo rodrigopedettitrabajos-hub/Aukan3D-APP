@@ -65,6 +65,22 @@ function margenes(ventas, productos) {
   return { filas: filas.sort((a, b) => (b.ganancia ?? -Infinity) - (a.ganancia ?? -Infinity)), total };
 }
 
+// Distribuidores: clientes con tarifa. c.dist = { desc: % sobre el precio de lista, escala: [{ desde: unidades del pedido, desc: % extra }] }.
+// La misma cuenta está en api/src/index.js (pedidos del portal de distribuidores): si cambia acá, cambia allá.
+const descCantidad = (dist, unidades) => Math.max(0, ...((dist && dist.escala) || []).filter((e) => e.desde > 0 && unidades >= e.desde).map((e) => +e.desc || 0));
+const precioDistribuidor = (precio, dist, unidades) => Math.round(precio * (1 - ((dist && dist.desc) || 0) / 100) * (1 - descCantidad(dist, unidades) / 100));
+// Próximo tramo de descuento por cantidad (para avisar "desde 50 unidades: 10 % más"), o null.
+const proximoTramo = (dist, unidades) => ((dist && dist.escala) || []).filter((e) => e.desde > unidades && +e.desc > descCantidad(dist, unidades)).sort((a, b) => a.desde - b.desde)[0] || null;
+const unidadesDe = (items) => suma(items.filter((i) => i.id !== DESCUENTO), (i) => i.cant);
+function resumenDistribuidores(db, desde = "", hasta = "") {
+  return db.clientes.filter((c) => c.dist && !c._borrado).map((c) => {
+    const ventas = db.ventas.filter((v) => v.cliente === c.id && !v._borrado && enRango(v.fecha, desde, hasta));
+    const m = margenes(ventas, db.productos).total;
+    return { cliente: c, pedidos: ventas.length, unidades: suma(ventas, (v) => unidadesDe(v.items)), vendido: suma(ventas.filter((v) => v.moneda === "UYU"), totalVenta),
+      ganancia: m.vendido ? m.ganancia : null, sinCosto: m.sinCosto > 0 };
+  }).sort((a, b) => b.vendido - a.vendido || a.cliente.nombre.localeCompare(b.cliente.nombre));
+}
+
 // Reseñas de los clientes: promedio, cantidad por estrella (5 a 1) y la lista, más nuevas primero.
 function resumenResenas(resenas) {
   const lista = resenas.filter((r) => !r._borrado && r.estrellas).sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -220,7 +236,7 @@ function datosEjemplo(catalogo, ahora = Date.now()) {
   const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
   const elegir = (l) => l[Math.floor(azar() * l.length)];
   const dias = (d) => new Date(ahora - d * 864e5 - Math.floor(azar() * 8) * 36e5).toISOString();
-  const productos = catalogo.map((p) => ({ ...p, stock: azar() < 0.2 ? 1 + Math.floor(azar() * 4) : 0 }));
+  const productos = catalogo.map((p) => ({ ...p, stock: azar() < 0.2 ? 1 + Math.floor(azar() * 4) : 0, costo: p.costo || Math.round((p.precio || 0) * 0.4) })); // costo de ejemplo: 40 % del precio
   const conPrecio = productos.filter((p) => p.precio > 0);
   const clientes = [
     ["Camila Rodríguez", "099 412 335", "Pocitos, Montevideo"], ["Martín Silva", "098 220 914", "Cordón, Montevideo"],
@@ -259,6 +275,16 @@ function datosEjemplo(catalogo, ahora = Date.now()) {
     if (estado === 4 && saldo(v) && azar() < 0.8) registrarPago(v, saldo(v), elegir(["m1", "m2"]), dias(Math.max(d - 3, 0)));
     v.estado = estado;
     v.comision = usuarios.find((u) => u.id === v.vendedor)?.comision ?? 0;
+    db.ventas.push(v);
+  }
+  // Un distribuidor de ejemplo con dos pedidos al precio de su tarifa.
+  const dist = { id: "c11", nombre: "Juguetería El Trompo", whatsapp: "099 300 200", email: "", zona: "Centro, Montevideo", dist: { desc: 25, escala: [{ desde: 20, desc: 5 }, { desde: 50, desc: 10 }] } };
+  clientes.push(dist);
+  for (const [d, cant, estado] of [[4, 24, 2], [18, 12, 4]]) {
+    const items = conPrecio.slice(0, 2).map((p) => ({ id: p.id, nombre: p.nombre, precio: precioDistribuidor(p.precio, dist.dist, cant * 2), cant }));
+    const v = { numero: 0, fecha: new Date(ahora - d * 864e5).toISOString(), origen: "local", canal: "Distribuidor", cliente: dist.id, vendedor: "u1", moneda: "UYU",
+      items, pagos: [], estado, sena: false, entrega: "Retiro coordinado", nota: "", comision: 0 };
+    if (estado === 4) registrarPago(v, totalVenta(v), "m2", v.fecha);
     db.ventas.push(v);
   }
   const gastos = [["Filamento PLA", 2400], ["Hilo para crochet", 1350], ["Luz", 1900], ["Envíos", 620], ["Stand en feria", 1500], ["Filamento PETG", 1800]];
@@ -344,6 +370,16 @@ function comisionesAFilas(db, filas) {
   return [["Número", "Fecha", "Vendedor", "Cliente", "Moneda", "Total de la venta", "Comisión %", "Comisión"],
     ...filas.map((x) => [x.venta.numero, diaLocal(new Date(x.venta.fecha)), x.vendedor, cli(x.venta.cliente), x.venta.moneda, x.total, x.pct, x.comision])];
 }
+// Novedades a clientes: quiénes las reciben por cada canal (sin los que se dieron de baja).
+const activosPor = (suscriptores, canal) => suscriptores.filter((s) => !s._borrado && !s.baja && (s.canales || []).includes(canal) && (canal !== "whatsapp" || s.whatsapp) && (canal !== "correo" || s.email));
+// Textos de ejemplo por tipo de novedad: {nombre} se reemplaza por el nombre de cada cliente al mandar por WhatsApp.
+const PLANTILLAS_NOVEDAD = {
+  "Feria o evento": ["¡Nos vemos en la feria!", "Hola {nombre}! Este fin de semana vamos a estar en [lugar] con figuras nuevas. ¡Te esperamos!"],
+  "Descuento o promoción": ["Descuento para vos", "Hola {nombre}! Esta semana tenés [10 %] de descuento con el código [CODIGO] en la tienda."],
+  "Producto nuevo": ["Llegó algo nuevo", "Hola {nombre}! Sumamos [producto] al catálogo. Miralo en la tienda."],
+  Otro: ["", ""],
+};
+const conNombre = (texto, nombre) => texto.replace(/\{nombre\}/g, String(nombre || "").split(" ")[0]).replace(/Hola !/g, "Hola!");
 // Resultados por evento: junta las cajas abiertas con el mismo nombre (una feria de dos días = dos cajas), del más nuevo al más viejo.
 function resultadosEventos(db) {
   const m = new Map();
@@ -388,7 +424,7 @@ function textoCierre(db, caja, plata, vendedor = "") {
 }
 
 // --- Sincronización con el servidor (api/) ---
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades"];
 const idDoc = (col, d) => String(col === "ventas" ? d.numero : d.id);
 const dbVacia = () => ({ version: 1, ultimo: 0, ...Object.fromEntries(COLECCIONES.map((c) => [c, []])) });
 // Lo cambiado desde el último envío. enviado: Map "col id" -> JSON tal como lo tiene el servidor.
@@ -455,6 +491,6 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { ESTADOS, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

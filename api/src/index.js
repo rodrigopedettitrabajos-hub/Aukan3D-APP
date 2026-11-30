@@ -3,7 +3,7 @@
 // - Panel de gestión: ingreso con usuario y contraseña, y lectura/escritura de sus datos.
 // Cada registro del panel se guarda como JSON en la tabla docs (col, id); ver schema.sql.
 
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades"];
 const MAX_ITEMS = 50, MAX_CANT = 99;
 
 export default {
@@ -49,6 +49,9 @@ async function rutear(req, env, url) {
   if (m === "GET" && p === "/api/push/clave") return json({ ok: true, clave: (await clavesPush(env)).publica });
   if (m === "POST" && p === "/api/push/alta") return altaPush(req, env);
   if (m === "POST" && p === "/api/push/ultimo") return ultimoPush(req, env);
+  if (m === "POST" && p === "/api/novedades") return altaNovedades(req, env);
+  if (m === "POST" && p === "/api/novedades/baja") return bajaNovedades(req, env);
+  if (p.startsWith("/api/dist/")) return portal(req, env, url, p, m);
   if (p.startsWith("/api/admin/")) {
     const quien = await sesionDe(req, env);
     if (!quien) return json({ ok: false, error: "sesion" }, 401);
@@ -58,6 +61,13 @@ async function rutear(req, env, url) {
     if (m === "GET" && p === "/api/admin/datos") return datos(env, Number(url.searchParams.get("desde")) || 0, quien);
     if (m === "POST" && p === "/api/admin/lote") return lote(req, env, quien);
     if (m === "POST" && p === "/api/admin/numero") return json({ ok: true, numero: await contador(env) });
+    if (m === "POST" && p === "/api/admin/push/alta") return altaPushPanel(req, env, quien);
+    if (m === "POST" && p === "/api/admin/novedades") return quien.permisos.includes("mensajes") ? enviarNovedad(req, env, quien) : no();
+    if (m === "GET" && p === "/api/admin/novedades") {
+      if (!quien.permisos.includes("mensajes")) return no();
+      await tablaPush(env);
+      return json({ ok: true, celulares: (await env.DB.prepare("SELECT COUNT(DISTINCT endpoint) AS n FROM push WHERE numero = 'novedades'").first()).n });
+    }
     if (p.startsWith("/api/admin/respaldos")) {
       if (!quien.permisos.includes("accesos")) return no();
       if (env.PRUEBAS) return json({ ok: false, error: "entorno" }, 400); // solo la base real
@@ -71,6 +81,10 @@ async function rutear(req, env, url) {
     if (m === "GET" && p === "/api/admin/mp") return estadoMp(env);
     if (m === "POST" && p === "/api/admin/mp") return guardarMp(req, env);
     if (m === "POST" && p === "/api/admin/mp/cobro") return cobroMp(req, env);
+    if (p.startsWith("/api/admin/distribuidores") && !quien.permisos.includes("accesos")) return no();
+    if (m === "GET" && p === "/api/admin/distribuidores") return json({ ok: true, accesos: (await cuentasDist(env)).map(sinClave) });
+    if (m === "POST" && p === "/api/admin/distribuidores") return accesoDist(req, env);
+    if (m === "POST" && p === "/api/admin/distribuidores/quitar") return quitarAccesoDist(req, env);
     if (p.startsWith("/api/admin/cuentas") && !quien.permisos.includes("accesos")) return no();
     if (m === "GET" && p === "/api/admin/cuentas") return listarCuentas(env);
     if (m === "POST" && p === "/api/admin/cuentas") return guardarCuenta(req, env, quien);
@@ -114,12 +128,13 @@ async function catalogoCsv(env, url) {
   const campo = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material", "ficha"];
   const lista = (await docs(env, "productos")).filter((p) => p.activo && !p._borrado).sort((a, b) => (+a.id || 0) - (+b.id || 0));
-  // Las fotos subidas desde el panel (data:) se sirven en /api/fotos/<id>.webp; las demás son archivos de la tienda.
-  const fotoDe = (p) => (String(p.foto || "").startsWith("data:") ? `${url.origin}/api/fotos/${encodeURIComponent(p.id)}.webp?v=${p.fotoV || 1}` : p.foto || "");
+  const fotoDe = (p) => fotoPublica(p, url);
   const csv = [cols.join(","), ...lista.map((p) => cols.map((c) =>
     campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : c === "ficha" ? fichaPublica(p) : p[c])).join(","))].join("\r\n");
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "public, max-age=60" } });
 }
+// Las fotos subidas desde el panel (data:) se sirven en /api/fotos/<id>.webp; las demás son archivos de la tienda.
+const fotoPublica = (p, url) => (String(p.foto || "").startsWith("data:") ? `${url.origin}/api/fotos/${encodeURIComponent(p.id)}.webp?v=${p.fotoV || 1}` : p.foto || "");
 // Ficha técnica para la tienda: solo los datos que el panel marcó como públicos, en texto ("Peso: 120 g | Colores: 3").
 const decimal = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 const FICHA = { gramos: ["Peso", (n) => (n >= 1000 ? `${String(Math.round(n / 10) / 100).replace(".", ",")} kg` : `${Math.round(n)} g`)], metros: ["Filamento usado", (n) => `${decimal(n)} m`],
@@ -467,7 +482,7 @@ export const PERMISOS = ["ventas", "feria", "pendientes", "clientes", "productos
 // Qué permiso hace falta para escribir cada colección (alcanza con uno de la lista).
 const ESCRIBE = { ventas: ["ventas", "feria", "pendientes"], clientes: ["clientes", "ventas", "feria"], productos: ["productos", "ventas", "feria"],
   gastos: ["reportes"], medios: ["medios"], usuarios: ["usuarios"], cajas: ["feria"], mensajes: ["mensajes"], resenas: ["reportes"], cupones: ["productos"], avisos: ["productos", "ventas"],
-  tareas: ["ventas", "feria", "pendientes", "productos"], materiales: ["productos"] };
+  tareas: ["ventas", "feria", "pendientes", "productos"], materiales: ["productos"], suscriptores: ["mensajes"], novedades: ["mensajes"] };
 const puedeEscribir = (q, col) => (ESCRIBE[col] || []).some((x) => q.permisos.includes(x));
 // Lectura: sin estos permisos, los clientes llegan solo con id y nombre (sin WhatsApp ni correo) y los gastos no llegan.
 const VE_CLIENTES = ["ventas", "pendientes", "clientes", "reportes"];
@@ -487,41 +502,43 @@ async function cuentaGuardada(env, usuario) {
   return r ? { usuario, ...JSON.parse(r.data) } : null;
 }
 const entornos = (c) => ({ real: c.entorno !== "pruebas", pruebas: c.entorno !== "real" });
-async function buscarCuenta(env, usuario) {
-  const fija = FIJAS(env).find((c) => mismo(usuario, c.usuario));
+// dist: cuenta del portal de distribuidores (lleva `distribuidor` = id del cliente). Las dos clases no se mezclan: una no entra donde va la otra.
+async function buscarCuenta(env, usuario, dist = false) {
+  const fija = !dist && FIJAS(env).find((c) => mismo(usuario, c.usuario));
   if (fija) return { ...fija, fija: true };
   const c = await cuentaGuardada(env, usuario);
-  return c && c.activo ? { ...c, ...entornos(c) } : null;
+  return c && c.activo && !!c.distribuidor === dist ? { ...c, ...entornos(c) } : null;
 }
-async function login(req, env) {
+async function login(req, env, dist = false) {
   const ip = req.headers.get("CF-Connecting-IP") || "local";
   if (!(await pasaLimite(env, "login:" + ip, 10, 900_000))) return json({ ok: false, error: "limite" }, 429);
   let b;
   try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const usuario = limpio(b.usuario, 60).toLowerCase();
-  const cuenta = usuario ? await buscarCuenta(env, usuario) : null;
+  const cuenta = usuario ? await buscarCuenta(env, usuario, dist) : null;
   // Sin cuenta igual se calcula un hash, para que la respuesta tarde lo mismo.
   const claveOk = await claveCorrecta(String(b.clave || ""), cuenta ? cuenta.hash : env.ADMIN_CLAVE_HASH);
-  if (!cuenta || !claveOk) return json({ ok: false, error: "credenciales" }, 401);
-  const datos = b64url(texto(JSON.stringify({ u: cuenta.usuario, exp: Date.now() + 12 * 3600_000 })));
+  if (!cuenta || !claveOk || (dist && !(env.PRUEBAS ? cuenta.pruebas : cuenta.real))) return json({ ok: false, error: "credenciales" }, 401);
+  const datos = b64url(texto(JSON.stringify({ u: cuenta.usuario, exp: Date.now() + 12 * 3600_000, ...(dist ? { d: 1 } : {}) })));
+  if (dist) return json({ ok: true, nombre: cuenta.nombre, cambiarClave: !!cuenta.cambiarClave, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
   return json({ ok: true, usuario: cuenta.usuario, nombre: cuenta.nombre, permisos: cuenta.permisos, real: cuenta.real, pruebas: cuenta.pruebas,
     cambiarClave: !!cuenta.cambiarClave, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
 }
-// Devuelve el usuario del token, o "" si no es válido o venció.
+// Devuelve { u: usuario, d: es del portal de distribuidores } o null si no es válido o venció.
 async function tokenValido(req, env) {
   const [datos, firma] = (req.headers.get("Authorization") || "").replace(/^Bearer /, "").split(".");
-  if (!datos || !firma || !env.FIRMA || !mismo(await hmac(env.FIRMA, datos), firma)) return "";
-  try { const t = JSON.parse(new TextDecoder().decode(deB64(datos))); return t.exp > Date.now() ? String(t.u) : ""; } catch { return ""; }
+  if (!datos || !firma || !env.FIRMA || !mismo(await hmac(env.FIRMA, datos), firma)) return null;
+  try { const t = JSON.parse(new TextDecoder().decode(deB64(datos))); return t.exp > Date.now() ? { u: String(t.u), d: !!t.d } : null; } catch { return null; }
 }
 // La cuenta se relee en cada pedido: si la desactivan o le cambian permisos, vale al instante.
 async function sesionDe(req, env) {
-  const u = await tokenValido(req, env);
-  return u ? buscarCuenta(env, u) : null;
+  const t = await tokenValido(req, env);
+  return t && !t.d ? buscarCuenta(env, t.u) : null;
 }
 const sinClave = ({ hash, ...c }) => c;
 async function listarCuentas(env) {
   const { results } = await (await tablaCuentas(env)).prepare("SELECT usuario, data FROM cuentas ORDER BY usuario").all();
-  return json({ ok: true, permisos: PERMISOS, cuentas: results.map((r) => sinClave({ usuario: r.usuario, ...JSON.parse(r.data) })) });
+  return json({ ok: true, permisos: PERMISOS, cuentas: results.map((r) => sinClave({ usuario: r.usuario, ...JSON.parse(r.data) })).filter((c) => !c.distribuidor) });
 }
 // Contraseña temporal: se muestra una sola vez y al entrar pide cambiarla.
 function claveTemporal() {
@@ -552,6 +569,7 @@ async function guardarCuenta(req, env, quien) {
   // Nadie da permisos que no tiene (una cuenta con Accesos no puede crear otra con Base de datos si ella no lo tiene).
   const permisos = PERMISOS.filter((x) => Array.isArray(b.permisos) && b.permisos.includes(x) && quien.permisos.includes(x));
   const antes = await cuentaGuardada(env, usuario);
+  if (antes?.distribuidor) return json({ ok: false, error: b.nueva ? "existe" : "reservado" }, 409); // es del portal de distribuidores
   if (!abarca(quien, { permisos, entorno }) || (antes && !abarca(quien, antes))) return json({ ok: false, error: "permiso" }, 403);
   if (b.nueva && antes) return json({ ok: false, error: "existe" }, 409);
   if (!b.nueva && !antes) return json({ ok: false, error: "no existe" }, 404);
@@ -565,7 +583,7 @@ async function reiniciarClave(req, env, quien) {
   let b;
   try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const c = await cuentaGuardada(env, limpio(b.usuario, 30).toLowerCase());
-  if (!c) return json({ ok: false, error: "no existe" }, 404);
+  if (!c || c.distribuidor) return json({ ok: false, error: "no existe" }, 404);
   if (!abarca(quien, c)) return json({ ok: false, error: "permiso" }, 403);
   const clave = claveTemporal();
   await escribirCuenta(env, { ...c, hash: await hashClave(clave), cambiarClave: true });
@@ -576,7 +594,7 @@ async function borrarCuenta(req, env, quien) {
   let b;
   try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const c = await cuentaGuardada(env, limpio(b.usuario, 30).toLowerCase());
-  if (!c) return json({ ok: false, error: "no existe" }, 404);
+  if (!c || c.distribuidor) return json({ ok: false, error: "no existe" }, 404);
   if (!abarca(quien, c)) return json({ ok: false, error: "permiso" }, 403);
   if (c.activo) return json({ ok: false, error: "activa" }, 400);
   await (await tablaCuentas(env)).prepare("DELETE FROM cuentas WHERE usuario = ?").bind(c.usuario).run();
@@ -591,6 +609,100 @@ async function cambiarMiClave(req, env, quien) {
   if (!(await claveCorrecta(String(b.actual || ""), quien.hash))) return json({ ok: false, error: "actual" }, 400);
   const c = await cuentaGuardada(env, quien.usuario);
   await escribirCuenta(env, { ...c, hash: await hashClave(nueva), cambiarClave: false });
+  return json({ ok: true });
+}
+
+// ---------- portal de distribuidores ----------
+// El distribuidor (un cliente con tarifa: cliente.dist) entra con su usuario, ve los productos con su precio y hace pedidos.
+// Su cuenta es una fila de `cuentas` con distribuidor = id del cliente y entorno = la base donde se creó (real o pruebas).
+// Precio: igual que precioDistribuidor() de admin/datos.js (tarifa % y descuento por cantidad según el total de unidades).
+const descCantidad = (dist, u) => Math.max(0, ...(Array.isArray(dist?.escala) ? dist.escala : []).filter((e) => e.desde > 0 && u >= e.desde).map((e) => Math.min(Math.max(+e.desc || 0, 0), 50)));
+export const precioDistribuidor = (precio, dist, u) => Math.round(precio * (1 - Math.min(Math.max(+dist?.desc || 0, 0), 90) / 100) * (1 - descCantidad(dist, u) / 100));
+const MAX_CANT_DIST = 9999, MAX_ITEMS_DIST = 200;
+async function sesionDist(req, env) {
+  const t = await tokenValido(req, env);
+  const c = t && t.d ? await buscarCuenta(env, t.u, true) : null;
+  if (!c || !(env.PRUEBAS ? c.pruebas : c.real)) return null;
+  const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'clientes' AND id = ?").bind(String(c.distribuidor)).first();
+  const cli = r && JSON.parse(r.data);
+  return cli && !cli._borrado && cli.dist ? { cuenta: c, cliente: cli } : null; // si deja de ser distribuidor, no entra más
+}
+async function portal(req, env, url, p, m) {
+  if (m === "POST" && p === "/api/dist/login") return login(req, env, true);
+  const s = await sesionDist(req, env);
+  if (!s) return json({ ok: false, error: "sesion" }, 401);
+  if (m === "GET" && p === "/api/dist/catalogo") return catalogoDist(env, s, url);
+  if (m === "POST" && p === "/api/dist/pedido") return pedidoDist(req, env, s);
+  if (m === "GET" && p === "/api/dist/pedidos") return pedidosDist(env, s);
+  if (m === "POST" && p === "/api/dist/clave") return cambiarMiClave(req, env, s.cuenta);
+  return json({ ok: false, error: "no existe" }, 404);
+}
+const tarifaDe = (cli) => ({ desc: Math.min(Math.max(+cli.dist.desc || 0, 0), 90),
+  escala: (Array.isArray(cli.dist.escala) ? cli.dist.escala : []).map((e) => ({ desde: Math.round(+e.desde || 0), desc: Math.min(Math.max(Math.round(+e.desc || 0), 0), 50) })).filter((e) => e.desde > 0 && e.desc > 0) });
+async function catalogoDist(env, s, url) {
+  const productos = (await docs(env, "productos")).filter((p) => p.activo && !p._borrado && p.precio > 0).sort((a, b) => (+a.id || 0) - (+b.id || 0))
+    .map((p) => ({ id: String(p.id), nombre: limpio(p.nombre, 120), categoria: limpio(p.categoria, 60), subcategoria: limpio(p.subcategoria, 60), precio: p.precio, foto: fotoPublica(p, url), listo: (p.stock || 0) > 0 }));
+  return json({ ok: true, nombre: s.cliente.nombre, cambiarClave: !!s.cuenta.cambiarClave, tarifa: tarifaDe(s.cliente), productos });
+}
+async function pedidoDist(req, env, s) {
+  let b;
+  try { b = await leerJson(req, 50_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  if (!(await pasaLimite(env, "dped:" + s.cuenta.usuario, 20, 600_000))) return json({ ok: false, error: "limite" }, 429);
+  if (!Array.isArray(b.items) || !b.items.length || b.items.length > MAX_ITEMS_DIST) return json({ ok: false, error: "items" }, 400);
+  const catalogo = new Map((await docs(env, "productos")).filter((p) => !p._borrado).map((p) => [String(p.id), p]));
+  const cant = new Map();
+  for (const i of b.items) {
+    const p = catalogo.get(String(i && i.id));
+    if (!p || !p.activo || !(p.precio > 0)) return json({ ok: false, error: "producto" }, 400);
+    cant.set(String(p.id), Math.min((cant.get(String(p.id)) || 0) + Math.max(parseInt(i.cant, 10) || 0, 0), MAX_CANT_DIST));
+  }
+  const tarifa = tarifaDe(s.cliente), unidades = [...cant.values()].reduce((t, n) => t + n, 0);
+  const items = [...cant].filter(([, n]) => n > 0).map(([id, n]) => { const p = catalogo.get(id); return { id, nombre: String(p.nombre).slice(0, 120), precio: precioDistribuidor(p.precio, tarifa, unidades), cant: n }; });
+  if (!items.length) return json({ ok: false, error: "items" }, 400);
+  const numero = await contador(env), ahora = Date.now();
+  const venta = { numero: String(numero), fecha: new Date(ahora).toISOString(), origen: "web", canal: "Distribuidor", cliente: s.cliente.id, vendedor: "", moneda: "UYU",
+    items, pagos: [], estado: 0, sena: false, entrega: limpio(b.entrega, 160), nota: limpio(b.nota, 500), distribuidor: s.cuenta.usuario };
+  await guardarDoc(env, "ventas", numero, venta, ahora).run();
+  return json({ ok: true, numero, total: totalDe(venta), unidades });
+}
+async function pedidosDist(env, s) {
+  const { results } = await env.DB.prepare("SELECT data FROM docs WHERE col = 'ventas' AND json_extract(data, '$.cliente') = ?").bind(String(s.cliente.id)).all();
+  const lista = results.map((r) => JSON.parse(r.data)).filter((v) => !v._borrado && !v.espera).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 50);
+  return json({ ok: true, pedidos: lista.map((v) => ({ numero: String(v.numero), fecha: v.fecha, estado: v.estado, total: totalDe(v), saldo: saldoDe(v),
+    items: v.items.map((i) => ({ nombre: limpio(i.nombre, 120), cant: i.cant, precio: i.precio })) })) });
+}
+// Accesos al portal (desde Distribuidores en el panel, con permiso Accesos). Una cuenta por distribuidor y por base.
+const entornoAqui = (env) => (env.PRUEBAS ? "pruebas" : "real");
+async function cuentasDist(env) {
+  const { results } = await (await tablaCuentas(env)).prepare("SELECT usuario, data FROM cuentas").all();
+  return results.map((r) => ({ usuario: r.usuario, ...JSON.parse(r.data) })).filter((c) => c.distribuidor && c.entorno === entornoAqui(env));
+}
+// Crea el acceso o, si ya existe, le da una contraseña temporal nueva. Devuelve usuario y contraseña (se muestra una sola vez).
+async function accesoDist(req, env) {
+  let b;
+  try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const id = limpio(b.cliente, 60);
+  const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'clientes' AND id = ?").bind(id).first();
+  const cli = r && JSON.parse(r.data);
+  if (!cli || cli._borrado || !cli.dist) return json({ ok: false, error: "cliente" }, 400);
+  let c = (await cuentasDist(env)).find((x) => x.distribuidor === id);
+  if (!c) {
+    const usuario = limpio(b.usuario, 30).toLowerCase();
+    if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return json({ ok: false, error: "usuario" }, 400);
+    if (FIJAS(env).some((x) => x.usuario === usuario) || usuario === "dev" || usuario === "admin" || (await cuentaGuardada(env, usuario))) return json({ ok: false, error: "existe" }, 409);
+    c = { usuario, creado: Date.now(), permisos: [], email: "", distribuidor: id, entorno: entornoAqui(env) };
+  }
+  const clave = claveTemporal();
+  Object.assign(c, { nombre: limpio(cli.nombre, 60), activo: true, hash: await hashClave(clave), cambiarClave: true });
+  await escribirCuenta(env, c);
+  return json({ ok: true, usuario: c.usuario, clave });
+}
+async function quitarAccesoDist(req, env) {
+  let b;
+  try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const c = (await cuentasDist(env)).find((x) => x.usuario === limpio(b.usuario, 30).toLowerCase());
+  if (!c) return json({ ok: false, error: "no existe" }, 404);
+  await (await tablaCuentas(env)).prepare("DELETE FROM cuentas WHERE usuario = ?").bind(c.usuario).run();
   return json({ ok: true });
 }
 
@@ -636,7 +748,7 @@ async function datos(env, desde, quien) {
   let hasta = desde;
   for (const x of results) {
     let d = JSON.parse(x.data);
-    if ((x.col === "gastos" && !veGastos) || (x.col === "avisos" && !veClientes && !d?._borrado)) d = null;
+    if ((x.col === "gastos" && !veGastos) || ((x.col === "avisos" || x.col === "suscriptores") && !veClientes && !d?._borrado)) d = null;
     if ((x.col === "productos" || x.col === "materiales") && !veCosto && d) delete d.costo;
     if (x.col === "clientes" && !veClientes && d) d = { id: d.id, nombre: d.nombre, ...(d._borrado ? { _borrado: true } : {}) };
     if (d && r[x.col] && !d.espera) r[x.col].push(d); // pedidos de la tienda sin pagar: el panel no los ve hasta que se pagan
@@ -664,12 +776,18 @@ async function lote(req, env, quien) {
   const ahora = Date.now();
   const ventasSet = set.filter((x) => x.col === "ventas" && Number.isInteger(x.data.estado));
   const antes = ventasSet.length ? await estadosDe(env, ventasSet.map((x) => String(x.id))) : new Map();
+  const tareasSet = set.filter((x) => x.col === "tareas" && !x.data.hecha && !x.data._borrado);
+  const yaHabia = tareasSet.length ? new Set((await docsPorId(env, "tareas", tareasSet.map((x) => String(x.id)))).map((r) => r.id)) : new Set();
   const sentencias = [...set.map((x) => guardarDoc(env, x.col, x.id, x.data, ahora)),
     ...del.map((x) => guardarDoc(env, x.col, x.id, { _borrado: true, id: String(x.id), numero: x.col === "ventas" ? x.id : undefined }, ahora))];
   if (sentencias.length) await env.DB.batch(sentencias); // todo o nada
   // Avisos push al cliente por cada pedido que avanzó de estado (sin demorar la respuesta).
   const avanzaron = ventasSet.filter((x) => antes.has(String(x.id)) && x.data.estado > antes.get(String(x.id)));
   if (avanzaron.length) enSegundoPlano(env, Promise.all(avanzaron.map((x) => avisarPush(env, x.data))));
+  // Tarea nueva: aviso al celular del resto del equipo (quien la cargó ya la vio).
+  const nuevas = tareasSet.filter((x) => !yaHabia.has(String(x.id)));
+  if (nuevas.length) enSegundoPlano(env, Promise.all(nuevas.map((x) => enviarPush(env, "numero LIKE 'panel:%' AND numero <> ?", ["panel:" + quien.usuario],
+    { titulo: "Aukan3D · Tarea nueva", texto: `${limpio(x.data.creadaPor, 40) || "Alguien"} cargó: ${limpio(x.data.titulo, 100)}`, url: "admin/#tareas", tag: "tarea-" + x.id }))));
   return json({ ok: true, hasta: ahora });
 }
 
@@ -749,18 +867,87 @@ function textoAviso(v) {
 }
 async function avisarPush(env, v) {
   const texto = textoAviso(v);
-  if (!texto) return;
+  if (texto) await enviarPush(env, "numero = ?", [String(v.numero)], { numero: String(v.numero), estado: v.estado, titulo: `Aukan3D · Pedido N° ${v.numero}`, texto });
+}
+// Manda el aviso a los navegadores de las filas de `push` que cumplen el filtro (numero = pedido, "novedades" o "panel:<usuario>").
+// El texto queda en `ultimo` para que el service worker lo pida. Devuelve a cuántos navegadores se mandó.
+async function enviarPush(env, filtro, valores, aviso) {
   await tablaPush(env);
-  const aviso = JSON.stringify({ numero: String(v.numero), estado: v.estado, titulo: `Aukan3D · Pedido N° ${v.numero}`, texto });
-  const ahora = Date.now();
-  await env.DB.prepare("UPDATE push SET ultimo = ?, actualizado = ? WHERE numero = ?").bind(aviso, ahora, String(v.numero)).run();
-  const { results } = await env.DB.prepare("SELECT endpoint FROM push WHERE numero = ?").bind(String(v.numero)).all();
+  await env.DB.prepare(`UPDATE push SET ultimo = ?, actualizado = ? WHERE ${filtro}`).bind(JSON.stringify(aviso), Date.now(), ...valores).run();
+  const { results } = await env.DB.prepare(`SELECT DISTINCT endpoint FROM push WHERE ${filtro}`).bind(...valores).all();
+  if (!results.length) return 0;
   const claves = await clavesPush(env);
   await Promise.all(results.map(async ({ endpoint }) => {
     const res = await fetch(endpoint, { method: "POST", headers: { TTL: "86400", Urgency: "normal", "Content-Length": "0",
       Authorization: `vapid t=${await jwtVapid(claves, new URL(endpoint).origin)}, k=${claves.publica}` } }).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) await env.DB.prepare("DELETE FROM push WHERE endpoint = ?").bind(endpoint).run(); // ya no existe
   }));
+  return results.length;
+}
+// Panel: el celular o la compu del equipo recibe avisos (tareas nuevas) aunque el panel esté cerrado.
+async function altaPushPanel(req, env, quien) {
+  let b;
+  try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  if (!endpointValido(env, b.endpoint)) return json({ ok: false, error: "endpoint" }, 400);
+  await tablaPush(env);
+  await env.DB.prepare("INSERT INTO push (endpoint, numero, actualizado) VALUES (?, ?, ?) ON CONFLICT (endpoint, numero) DO UPDATE SET actualizado = excluded.actualizado")
+    .bind(String(b.endpoint), "panel:" + quien.usuario, Date.now()).run();
+  return json({ ok: true });
+}
+
+// ---------- novedades a clientes (ferias, promociones, productos nuevos), solo con su permiso ----------
+// El cliente se anota desde la tienda y elige por dónde: WhatsApp, correo o avisos en el celular (push).
+// Queda en la colección `suscriptores` (la ve el panel); el push se manda desde el panel. WhatsApp y correo los manda el negocio
+// desde el panel con un toque por contacto (no hay envío automático: haría falta la API de WhatsApp de Meta o un servicio de correo).
+const CANALES = ["whatsapp", "correo", "celular"];
+const idSuscriptor = (tel, email) => ("s-" + (tel || email.replace(/[^a-z0-9]/g, "-"))).slice(0, 60);
+async function altaNovedades(req, env) {
+  let b;
+  try { b = await leerJson(req, 5_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  if (!(await pasaLimite(env, "nov:" + (req.headers.get("CF-Connecting-IP") || ""), 10, 600_000))) return json({ ok: false, error: "limite" }, 429);
+  const canales = CANALES.filter((c) => Array.isArray(b.canales) && b.canales.includes(c));
+  const nombre = limpio(b.nombre, 60), whatsapp = limpio(b.whatsapp, 20), email = limpio(b.email, 120).toLowerCase(), endpoint = String(b.endpoint || "");
+  if (b.web || b.acepto !== true || !nombre || !canales.length) return json({ ok: false, error: "datos" }, 400); // web: campo trampa
+  if (canales.includes("whatsapp") && !/^\+?[0-9 ]{8,20}$/.test(whatsapp)) return json({ ok: false, error: "whatsapp" }, 400);
+  if (canales.includes("correo") && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ ok: false, error: "email" }, 400);
+  if (canales.includes("celular") && !endpointValido(env, endpoint)) return json({ ok: false, error: "endpoint" }, 400);
+  const ahora = Date.now();
+  if (canales.includes("celular")) {
+    await tablaPush(env);
+    await env.DB.prepare("INSERT INTO push (endpoint, numero, actualizado) VALUES (?, 'novedades', ?) ON CONFLICT (endpoint, numero) DO UPDATE SET actualizado = excluded.actualizado").bind(endpoint, ahora).run();
+  }
+  const tel = digitos(whatsapp), mail = canales.includes("correo") ? email : "";
+  if (tel || mail) { // solo celular (sin WhatsApp ni correo): no queda ningún dato personal, solo la suscripción del navegador
+    const doc = { id: idSuscriptor(canales.includes("whatsapp") ? tel : "", mail), nombre, whatsapp: canales.includes("whatsapp") ? whatsapp : "", email: mail,
+      canales, fecha: new Date(ahora).toISOString(), baja: "" };
+    await guardarDoc(env, "suscriptores", doc.id, doc, ahora).run();
+  }
+  return json({ ok: true, canales });
+}
+// Baja: por el navegador (avisos al celular) o por WhatsApp / correo. Responde igual exista o no, para no revelar quién está anotado.
+async function bajaNovedades(req, env) {
+  let b;
+  try { b = await leerJson(req, 2_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  if (!(await pasaLimite(env, "nov:" + (req.headers.get("CF-Connecting-IP") || ""), 10, 600_000))) return json({ ok: false, error: "limite" }, 429);
+  if (b.endpoint) { await tablaPush(env); await env.DB.prepare("DELETE FROM push WHERE endpoint = ? AND numero = 'novedades'").bind(String(b.endpoint)).run(); }
+  const tel = digitos(b.whatsapp), mail = limpio(b.email, 120).toLowerCase();
+  for (const id of [tel.length >= 8 && idSuscriptor(tel, ""), mail.includes("@") && idSuscriptor("", mail)].filter(Boolean)) {
+    const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'suscriptores' AND id = ?").bind(id).first();
+    if (r) await guardarDoc(env, "suscriptores", id, { ...JSON.parse(r.data), baja: new Date().toISOString() }).run();
+  }
+  return json({ ok: true });
+}
+// Desde el panel (permiso Mensajes): aviso a todos los celulares anotados. Queda en la colección `novedades` como historial.
+async function enviarNovedad(req, env, quien) {
+  let b;
+  try { b = await leerJson(req, 5_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const titulo = limpio(b.titulo, 80), texto = limpio(b.texto, 300), url = /^#[\w-]{0,40}$|^\?p=[\w.-]{1,40}$/.test(String(b.url || "")) ? String(b.url) : "";
+  if (!titulo || !texto) return json({ ok: false, error: "datos" }, 400);
+  if (!(await pasaLimite(env, "novenv:" + quien.usuario, 10, 3600_000))) return json({ ok: false, error: "limite" }, 429);
+  const celulares = await enviarPush(env, "numero = 'novedades'", [], { titulo, texto, url: "./" + url, tag: "novedad" });
+  const ahora = Date.now(), doc = { id: "n" + ahora.toString(36), titulo, texto, url, tipo: limpio(b.tipo, 30), fecha: new Date(ahora).toISOString(), por: quien.nombre, celulares };
+  await guardarDoc(env, "novedades", doc.id, doc, ahora).run();
+  return json({ ok: true, celulares, novedad: doc });
 }
 async function jwtVapid(claves, aud) {
   const cab = b64url(texto(JSON.stringify({ typ: "JWT", alg: "ES256" })));
