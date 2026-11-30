@@ -82,11 +82,13 @@ const sesion = () => { const p = leerPerfil(); return p?.activo ? p : null; };
 const leerPedidos = (email = sesion()?.email) => (email ? leerJson(clavePedidos(email), []) : []);
 const guardarPedidos = (lista, email = sesion()?.email) => email && escribir(clavePedidos(email), lista.slice(0, 50));
 // Devuelve el pedido completo (para el comprobante) y lo guarda solo si hay sesión.
+const CLAVE_ULTIMO = "aukan_ultimo_pedido";
 function guardarPedido(pedido) {
   const p = { fecha: new Date().toISOString(), estado: 0, ...pedido, numero: pedido.numero || `W${Date.now().toString(36).toUpperCase().slice(-6)}` };
   if (sesion()) { guardarPedidos([p, ...leerPedidos()]); p.guardado = true; }
   // shortcut: copia para el panel de gestión de la demo (mismo navegador); se va cuando haya base de datos.
   escribir(CLAVE_DEMO_PANEL, [p, ...leerJson(CLAVE_DEMO_PANEL, [])].slice(0, 50));
+  escribir(CLAVE_ULTIMO, p); // para mostrarlo al volver de Mercado Pago, aunque haya pedido sin cuenta
   return p;
 }
 // "Cerrar sesión" con "olvidar mis datos": borra el perfil y sus pedidos de este dispositivo.

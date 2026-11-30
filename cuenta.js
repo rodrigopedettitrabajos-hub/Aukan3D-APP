@@ -304,6 +304,7 @@ $("#form-registro").addEventListener("submit", (e) => {
   if (d.clave !== d.clave2) { $("#registro-error").textContent = "Las contraseñas no coinciden."; return; }
   $("#registro-error").textContent = "";
   guardarPerfil({ nombre: d.nombre.trim(), whatsapp: d.whatsapp.trim(), email: d.email.trim().toLowerCase(), activo: true });
+  if (d.promos === "si") anotarNovedadesDeCuenta(leerPerfil()); // con su permiso: la misma lista que "Novedades"
   // Si recién pidió como invitado, ese pedido pasa a su cuenta.
   if (ultimoPedido && !ultimoPedido.guardado) { guardarPedidos([ultimoPedido, ...leerPedidos()]); ultimoPedido.guardado = true; }
   e.target.reset();

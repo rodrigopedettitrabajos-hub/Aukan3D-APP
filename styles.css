@@ -244,6 +244,13 @@ legend { font-size: 14px; color: var(--muted); padding: 0 4px; }
 @media (max-width: 600px) { .invita-row { flex-wrap: wrap; gap: 8px 10px; } .invita-row p { flex-basis: calc(100% - 44px); font-size: 13px; } .invita-btn { order: 3; } .invita-x { order: 2; } }
 .beneficios { list-style: none; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--soft); display: grid; gap: 6px; font-size: 14px; text-align: left; }
 .beneficios li { display: flex; gap: 8px; }
+#volvio-mp .volvio-logo { width: 64px; height: 64px; border-radius: 50%; image-rendering: auto; background: none; }
+#volvio-mp .pago { padding-top: 28px; }
+#volvio-mp .pago h2 { margin: 0; }
+#volvio-mp .pago > p { margin: 0; }
+#volvio-mp .pago .primary, #volvio-mp .pago .secundario { width: 100%; margin: 0; text-decoration: none; text-align: center; }
+.checkout label.check-promos { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); text-align: left; }
+.checkout label.check-promos input { width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: var(--brand-ink); }
 .beneficios li::before { content: "✓"; color: var(--brand-ink); font-weight: 700; }
 .primary-sm.azul { background: var(--brand-ink); color: var(--on-brand); font-family: Oswald, sans-serif; }
 .enlace { border: 0; background: none; padding: 0; color: var(--brand-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
