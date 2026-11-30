@@ -1227,7 +1227,7 @@ PINTAR.distribuidores = () => {
   const p = $("#dist-periodo").value, h = hoy();
   const filas = resumenDistribuidores(db, p === "mes" ? h.slice(0, 8) + "01" : p === "anio" ? h.slice(0, 5) + "01-01" : "", "");
   const conPortal = API && puede("accesos");
-  if (conPortal && !accesosDist) llamar("/api/admin/distribuidores").then((r) => { accesosDist = r.accesos; PINTAR.distribuidores(); }).catch(() => {});
+  if (conPortal && !accesosDist) llamar("/api/admin/distribuidores").then((r) => { accesosDist = r.accesos; invitacionesDist = r.invitaciones || []; PINTAR.distribuidores(); }).catch(() => {});
   $("#abrir-portal").href = linkPortal();
   $("#distribuidores-lista").replaceChildren(tabla(["Distribuidor", "#Pedidos", "#Unidades", "#Vendido", "#Ganancia", ...(conPortal ? ["Portal"] : []), ""], filas.map((x) => el("tr", {},
     td(el("span", {}, el("b", { textContent: x.cliente.nombre }), el("small", { textContent: tarifaTexto(x.cliente.dist) }))),
@@ -1240,7 +1240,7 @@ PINTAR.distribuidores = () => {
   "Todavía no hay distribuidores. Cargá el primero con \"+ Distribuidor\".", "t-dist"));
 };
 // Portal de distribuidores (distribuidores/): una cuenta por distribuidor, la crea quien tiene permiso de Accesos.
-let accesosDist = null;
+let accesosDist = null, invitacionesDist = [];
 const linkPortal = () => new URL("../distribuidores/", location.href).href + (PRUEBAS ? "?e=pruebas" : "");
 function celdaPortal(c) {
   if (!accesosDist) return "…";
@@ -1248,7 +1248,33 @@ function celdaPortal(c) {
   return a ? el("span", {}, el("b", { textContent: a.usuario }),
     el("small", {}, el("button", { type: "button", className: "link", textContent: "Nueva contraseña", onclick: () => abrirAcceso(c, a) }), " · ",
       el("button", { type: "button", className: "link", textContent: "Quitar", onclick: () => quitarAcceso(c, a) })))
-    : el("button", { type: "button", className: "btn sec chico", textContent: "Dar acceso", onclick: () => abrirAcceso(c, null) });
+    : el("span", {}, el("span", { className: "acciones" },
+      el("button", { type: "button", className: "btn chico", textContent: invitacionesDist.some((i) => i.cliente === c.id) ? "Invitar de nuevo" : "Invitar", title: "Le mandás un link para que complete sus datos y elija su contraseña", onclick: () => invitar(c) }),
+      el("button", { type: "button", className: "btn sec chico", textContent: "Dar acceso", onclick: () => abrirAcceso(c, null) })),
+      ...invitacionesDist.filter((i) => i.cliente === c.id).map((i) => el("small", { textContent: `Invitado, vence el ${new Date(i.vence).toLocaleDateString("es-UY")}` })));
+}
+// Invitación personal: link de un solo uso que vence a los 7 días. Una nueva anula la anterior.
+async function invitar(c) {
+  let r;
+  try { r = await llamar("/api/admin/distribuidores/invitar", { cliente: c.id }); }
+  catch (err) { if (err.message !== "sesion") avisar(err.message === "existe" ? `${c.nombre} ya tiene acceso.` : "No se pudo crear la invitación. Probá de nuevo."); return; }
+  accesosDist = null; PINTAR.distribuidores();
+  const link = new URL("../distribuidores/", location.href).href + `?${PRUEBAS ? "e=pruebas&" : ""}i=${r.token}`;
+  const texto = `¡Hola ${c.nombre}! Te invitamos al portal de distribuidores de Aukan3D, donde ves tus precios y hacés tus pedidos.\nEntrá a este link, completá tus datos y elegí tu contraseña:\n${link}\nEl link es personal, sirve una sola vez y vence el ${new Date(r.vence).toLocaleDateString("es-UY")}.`;
+  accesoDe = c;
+  $("#f-acceso").reset();
+  $("#d-acceso-t").textContent = `Invitación de ${c.nombre}`;
+  $("#acceso-pedir").hidden = true; $("#acceso-listo").hidden = false; $("#acceso-error").textContent = "";
+  $("#acceso-nota").textContent = "Mandale este mensaje. Si creás otra invitación, esta deja de servir.";
+  mostrarMensajeAcceso(c, texto);
+  $("#d-acceso").showModal();
+}
+function mostrarMensajeAcceso(c, texto) {
+  $("#acceso-texto").textContent = texto;
+  $("#acceso-pie").replaceChildren(
+    el("button", { type: "button", className: "btn sec", textContent: "Copiar", onclick: () => navigator.clipboard?.writeText(texto).then(() => avisar("Copiado.")).catch(() => {}) }),
+    c.whatsapp ? el("a", { className: "btn", href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(texto)}`, target: "_blank", rel: "noopener", textContent: "Mandar por WhatsApp" }) : "",
+    el("button", { className: "btn sec", value: "cancel", formNoValidate: true, textContent: "Listo" }));
 }
 let accesoDe = null;
 function abrirAcceso(c, a) {
@@ -1272,12 +1298,9 @@ $("#f-acceso").addEventListener("submit", async (e) => {
     const r = await llamar("/api/admin/distribuidores", { cliente: c.id, usuario: f.usuario.value.trim().toLowerCase() });
     accesosDist = null; PINTAR.distribuidores();
     const texto = `¡Hola ${c.nombre}! Ya podés hacer tus pedidos a Aukan3D desde acá:\n${linkPortal()}\nUsuario: ${r.usuario}\nContraseña temporal: ${r.clave}\nAl entrar te pide elegir una contraseña nueva.`;
-    $("#acceso-texto").textContent = texto;
     $("#acceso-pedir").hidden = true; $("#acceso-listo").hidden = false;
-    $("#acceso-pie").replaceChildren(
-      el("button", { type: "button", className: "btn sec", textContent: "Copiar", onclick: () => navigator.clipboard?.writeText(texto).then(() => avisar("Copiado.")).catch(() => {}) }),
-      c.whatsapp ? el("a", { className: "btn", href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(texto)}`, target: "_blank", rel: "noopener", textContent: "Mandar por WhatsApp" }) : "",
-      el("button", { className: "btn sec", value: "cancel", formNoValidate: true, textContent: "Listo" }));
+    $("#acceso-nota").textContent = "Mandale estos datos. La contraseña es temporal: se muestra una sola vez y al entrar le pide elegir otra.";
+    mostrarMensajeAcceso(c, texto);
   } catch (err) {
     const m = { usuario: "El usuario va con letras, números, punto o guion (3 a 30).", existe: "Ese usuario ya existe. Probá con otro.", cliente: "Guardá primero el distribuidor." }[err.message];
     if (err.message !== "sesion") $("#acceso-error").textContent = m || "No se pudo crear el acceso. Probá de nuevo.";

@@ -84,7 +84,8 @@ async function rutear(req, env, url) {
     if (m === "POST" && p === "/api/admin/mp") return guardarMp(req, env);
     if (m === "POST" && p === "/api/admin/mp/cobro") return cobroMp(req, env);
     if (p.startsWith("/api/admin/distribuidores") && !quien.permisos.includes("accesos")) return no();
-    if (m === "GET" && p === "/api/admin/distribuidores") return json({ ok: true, accesos: (await cuentasDist(env)).map(sinClave) });
+    if (m === "GET" && p === "/api/admin/distribuidores") return json({ ok: true, accesos: (await cuentasDist(env)).map(sinClave), invitaciones: await invitacionesDist(env) });
+    if (m === "POST" && p === "/api/admin/distribuidores/invitar") return invitarDist(req, env);
     if (m === "POST" && p === "/api/admin/distribuidores") return accesoDist(req, env);
     if (m === "POST" && p === "/api/admin/distribuidores/quitar") return quitarAccesoDist(req, env);
     if (p.startsWith("/api/admin/cuentas") && !quien.permisos.includes("accesos")) return no();
@@ -355,6 +356,7 @@ const TABLAS = {
   cuentas: "CREATE TABLE IF NOT EXISTS cuentas (usuario TEXT PRIMARY KEY, data TEXT NOT NULL, actualizado INTEGER NOT NULL)",
   respaldos: "CREATE TABLE IF NOT EXISTS respaldos (fecha TEXT NOT NULL, col TEXT NOT NULL, parte INTEGER NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (fecha, col, parte))",
   visitas: "CREATE TABLE IF NOT EXISTS visitas (dia TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (dia, clave))",
+  invitaciones: "CREATE TABLE IF NOT EXISTS invitaciones (token TEXT PRIMARY KEY, data TEXT NOT NULL, vence INTEGER NOT NULL)",
   push: "CREATE TABLE IF NOT EXISTS push (endpoint TEXT NOT NULL, numero TEXT NOT NULL, ultimo TEXT, actualizado INTEGER NOT NULL, PRIMARY KEY (endpoint, numero))",
 };
 const creadas = new WeakMap(); // base -> Set de tablas ya creadas
@@ -652,6 +654,8 @@ async function sesionDist(req, env) {
 }
 async function portal(req, env, url, p, m) {
   if (m === "POST" && p === "/api/dist/login") return login(req, env, true);
+  if (m === "GET" && p === "/api/dist/invitacion") return verInvitacion(req, env, url);
+  if (m === "POST" && p === "/api/dist/invitacion") return aceptarInvitacion(req, env);
   const s = await sesionDist(req, env);
   if (!s) return json({ ok: false, error: "sesion" }, 401);
   if (m === "GET" && p === "/api/dist/catalogo") return catalogoDist(env, s, url);
@@ -719,6 +723,69 @@ async function accesoDist(req, env) {
   Object.assign(c, { nombre: limpio(cli.nombre, 60), activo: true, hash: await hashClave(clave), cambiarClave: true });
   await escribirCuenta(env, c);
   return json({ ok: true, usuario: c.usuario, clave });
+}
+// Invitación personal: link de un solo uso que vence a los 7 días. Se guarda el hash del token, no el token.
+const DIAS_INVITACION = 7;
+const tablaInvitaciones = (env) => tabla(baseAjustes(env), "invitaciones");
+const hashToken = async (t) => b64url(await crypto.subtle.digest("SHA-256", texto(String(t))));
+async function invitacionesDist(env) {
+  const { results } = await (await tablaInvitaciones(env)).prepare("SELECT data, vence FROM invitaciones WHERE vence > ?").bind(Date.now()).all();
+  return results.map((r) => ({ ...JSON.parse(r.data), vence: r.vence })).filter((i) => i.entorno === entornoAqui(env)).map((i) => ({ cliente: i.cliente, vence: i.vence }));
+}
+async function clienteDist(env, id) {
+  const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'clientes' AND id = ?").bind(String(id)).first();
+  const cli = r && JSON.parse(r.data);
+  return cli && !cli._borrado && cli.dist ? cli : null;
+}
+async function invitarDist(req, env) {
+  let b;
+  try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const id = limpio(b.cliente, 60);
+  if (!(await clienteDist(env, id))) return json({ ok: false, error: "cliente" }, 400);
+  if ((await cuentasDist(env)).some((x) => x.distribuidor === id)) return json({ ok: false, error: "existe" }, 409);
+  const db = await tablaInvitaciones(env), ahora = Date.now(), entorno = entornoAqui(env);
+  // Una invitación viva por distribuidor: la nueva reemplaza a la anterior. De paso se limpian las vencidas.
+  await db.prepare("DELETE FROM invitaciones WHERE vence < ? OR (json_extract(data, '$.cliente') = ? AND json_extract(data, '$.entorno') = ?)").bind(ahora, id, entorno).run();
+  const token = b64url(crypto.getRandomValues(new Uint8Array(24))), vence = ahora + DIAS_INVITACION * 86400_000;
+  await db.prepare("INSERT INTO invitaciones (token, data, vence) VALUES (?, ?, ?)").bind(await hashToken(token), JSON.stringify({ cliente: id, entorno }), vence).run();
+  return json({ ok: true, token, vence });
+}
+async function invitacionDe(env, token) {
+  if (!/^[\w-]{20,64}$/.test(String(token || ""))) return null;
+  const r = await (await tablaInvitaciones(env)).prepare("SELECT data FROM invitaciones WHERE token = ? AND vence > ?").bind(await hashToken(token), Date.now()).first();
+  const i = r && JSON.parse(r.data);
+  return i && i.entorno === entornoAqui(env) ? i : null;
+}
+async function verInvitacion(req, env, url) {
+  if (!(await pasaLimite(env, "invita:" + (req.headers.get("CF-Connecting-IP") || "local"), 30, 900_000))) return json({ ok: false, error: "limite" }, 429);
+  const i = await invitacionDe(env, url.searchParams.get("t"));
+  const cli = i && (await clienteDist(env, i.cliente));
+  if (!cli) return json({ ok: false, error: "invitacion" }, 404);
+  return json({ ok: true, nombre: limpio(cli.nombre, 60), whatsapp: limpio(cli.whatsapp, 30), email: limpio(cli.email, 120), zona: limpio(cli.zona, 80),
+    usuario: String(cli.nombre).normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) });
+}
+// El distribuidor completa sus datos y elige usuario y contraseña. Queda con sesión abierta.
+async function aceptarInvitacion(req, env) {
+  if (!(await pasaLimite(env, "invita:" + (req.headers.get("CF-Connecting-IP") || "local"), 30, 900_000))) return json({ ok: false, error: "limite" }, 429);
+  let b;
+  try { b = await leerJson(req, 5000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const i = await invitacionDe(env, b.t);
+  const cli = i && (await clienteDist(env, i.cliente));
+  if (!cli) return json({ ok: false, error: "invitacion" }, 404);
+  const usuario = limpio(b.usuario, 30).toLowerCase(), clave = String(b.clave || ""), nombre = limpio(b.nombre, 60);
+  if (!nombre) return json({ ok: false, error: "nombre" }, 400);
+  if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) return json({ ok: false, error: "usuario" }, 400);
+  if (clave.length < 10 || clave.length > 200) return json({ ok: false, error: "corta" }, 400);
+  if (FIJAS(env).some((x) => x.usuario === usuario) || usuario === "dev" || usuario === "admin" || (await cuentaGuardada(env, usuario))) return json({ ok: false, error: "existe" }, 409);
+  if ((await cuentasDist(env)).some((x) => x.distribuidor === i.cliente)) return json({ ok: false, error: "invitacion" }, 404);
+  // Se borra antes de crear la cuenta: si dos pedidos llegan juntos, solo uno se lleva la invitación.
+  const usada = await (await tablaInvitaciones(env)).prepare("DELETE FROM invitaciones WHERE token = ? RETURNING token").bind(await hashToken(b.t)).first();
+  if (!usada) return json({ ok: false, error: "invitacion" }, 404);
+  const ahora = Date.now();
+  await guardarDoc(env, "clientes", cli.id, { ...cli, nombre, whatsapp: limpio(b.whatsapp, 30).replace(/[^\d+ ]/g, ""), email: limpio(b.email, 120), zona: limpio(b.zona, 80) }, ahora).run();
+  await escribirCuenta(env, { usuario, creado: ahora, permisos: [], email: "", distribuidor: i.cliente, entorno: entornoAqui(env), nombre, activo: true, hash: await hashClave(clave), cambiarClave: false });
+  const datos = b64url(texto(JSON.stringify({ u: usuario, exp: ahora + 12 * 3600_000, d: 1 })));
+  return json({ ok: true, nombre, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
 }
 async function quitarAccesoDist(req, env) {
   let b;
