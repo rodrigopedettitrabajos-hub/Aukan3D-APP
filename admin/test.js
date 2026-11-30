@@ -186,6 +186,7 @@ const x = require("./excel.js");
       ventas: [{ numero: "1", items: [{ cant: 2, nombre: "Pika", precio: 400 }], pagos: [{ medio: "ef", monto: 800, fecha: "2026-11-28T10:00" }], sena: true }] });
     assert.deepStrictEqual(h.map((x) => x.hoja), ["Ventas", "Medios de pago"]);
     assert.deepStrictEqual(h[0].filas, [["numero", "items", "pagos", "sena"], ["1", "2 x Pika ($400)", "Efectivo $800 2026-11-28", "SI"]]);
+    assert.deepStrictEqual(d.respaldoAHojas({ eventos: [{ nombre: "Feria", foto: "data:image/webp;base64," + "A".repeat(40000) }] })[0], { hoja: "Eventos", filas: [["nombre", "foto"], ["Feria", "(foto subida al panel)"]] });
   }
   // Stock bajo: solo con mínimo cargado y menos stock que el mínimo.
   assert.deepStrictEqual([{ minimo: 3, stock: 1 }, { minimo: 3, stock: 3 }, { minimo: 0, stock: 0 }, { minimo: 2 }, { minimo: 2, _borrado: true }].map(d.bajoMinimo), [true, false, false, true, false]);

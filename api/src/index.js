@@ -3,7 +3,7 @@
 // - Panel de gestión: ingreso con usuario y contraseña, y lectura/escritura de sus datos.
 // Cada registro del panel se guarda como JSON en la tabla docs (col, id); ver schema.sql.
 
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades", "eventos"];
 const MAX_ITEMS = 50, MAX_CANT = 99;
 
 export default {
@@ -45,7 +45,7 @@ async function rutear(req, env, url) {
   if (m === "POST" && p === "/api/avisos") return nuevoAviso(req, env);
   if (m === "POST" && p === "/api/login") return login(req, env);
   if (m === "POST" && p === "/api/mp/aviso") return avisoMp(req, env, url);
-  if (m === "GET" && p === "/api/tienda") return datosTienda(env);
+  if (m === "GET" && p === "/api/tienda") return datosTienda(env, url);
   if (m === "GET" && p === "/api/push/clave") return json({ ok: true, clave: (await clavesPush(env)).publica });
   if (m === "POST" && p === "/api/push/alta") return altaPush(req, env);
   if (m === "POST" && p === "/api/push/ultimo") return ultimoPush(req, env);
@@ -144,7 +144,8 @@ export function fichaPublica(p) {
   return (Array.isArray(f.publica) ? f.publica : []).filter((k) => FICHA[k] && +f[k] > 0).map((k) => `${FICHA[k][0]}: ${FICHA[k][1](+f[k])}`).join(" | ");
 }
 async function foto(env, id) {
-  const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'productos' AND id = ?").bind(decodeURIComponent(id)).first();
+  const [col, clave] = id.startsWith("evento/") ? ["eventos", id.slice(7)] : ["productos", id];
+  const r = await env.DB.prepare("SELECT data FROM docs WHERE col = ? AND id = ?").bind(col, decodeURIComponent(clave)).first();
   const f = r && JSON.parse(r.data).foto;
   if (!f || !f.startsWith("data:image/webp;base64,")) return new Response("No existe", { status: 404 });
   const bytes = Uint8Array.from(atob(f.slice(23)), (c) => c.charCodeAt(0));
@@ -166,11 +167,19 @@ async function estadoBases(env) {
 
 // ---------- datos públicos para la tienda (envíos y negocio, se editan en el panel) ----------
 const PUBLICOS = ["negocio", "direccion", "horario", "redes", "agencias", "costo", "plazo", "retiro"];
-async function datosTienda(env) {
+async function datosTienda(env, url) {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'mensajes' AND id = 'negocio'").first();
   const d = r ? JSON.parse(r.data) : {};
-  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env) },
+  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env), eventos: await eventosPublicos(env, url) },
     200, { "Cache-Control": "public, max-age=60" });
+}
+// Eventos que se cargan en el panel. Los ocultos van solo con el nombre, para tapar uno de igual nombre en config.js.
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+async function eventosPublicos(env, url) {
+  return (await docs(env, "eventos")).filter((e) => !e._borrado && e.nombre).slice(0, 100).map((e) => e.oculto ? { nombre: limpio(e.nombre, 80), oculto: true } : {
+    nombre: limpio(e.nombre, 80), lugar: limpio(e.lugar, 120), horario: limpio(e.horario, 80), detalle: limpio(e.detalle, 120), mapa: limpio(e.mapa, 160),
+    desde: FECHA_ISO.test(e.desde) ? e.desde : "", hasta: FECHA_ISO.test(e.hasta) ? e.hasta : "", pasado: !!e.pasado,
+    foto: String(e.foto || "").startsWith("data:") ? `${url.origin}/api/fotos/evento/${encodeURIComponent(e.id)}.webp?v=${e.fotoV || 1}` : /^(https:\/\/|fotos\/)/.test(e.foto || "") ? limpio(e.foto, 300) : "" });
 }
 // Productos con stock hecho (entrega inmediata): solo los ids, sin cantidades.
 async function productosListos(env) {
@@ -482,7 +491,7 @@ export const PERMISOS = ["ventas", "feria", "pendientes", "clientes", "productos
 // Qué permiso hace falta para escribir cada colección (alcanza con uno de la lista).
 const ESCRIBE = { ventas: ["ventas", "feria", "pendientes"], clientes: ["clientes", "ventas", "feria"], productos: ["productos", "ventas", "feria"],
   gastos: ["reportes"], medios: ["medios"], usuarios: ["usuarios"], cajas: ["feria"], mensajes: ["mensajes"], resenas: ["reportes"], cupones: ["productos"], avisos: ["productos", "ventas"],
-  tareas: ["ventas", "feria", "pendientes", "productos"], materiales: ["productos"], suscriptores: ["mensajes"], novedades: ["mensajes"] };
+  tareas: ["ventas", "feria", "pendientes", "productos"], materiales: ["productos"], suscriptores: ["mensajes"], novedades: ["mensajes"], eventos: ["mensajes"] };
 const puedeEscribir = (q, col) => (ESCRIBE[col] || []).some((x) => q.permisos.includes(x));
 // Lectura: sin estos permisos, los clientes llegan solo con id y nombre (sin WhatsApp ni correo) y los gastos no llegan.
 const VE_CLIENTES = ["ventas", "pendientes", "clientes", "reportes"];

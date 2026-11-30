@@ -2,6 +2,13 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.90 · 2026-11-30
+- Panel, Administración > Eventos: se cargan los eventos con nombre, primer y último día, horario, lugar, ubicación para el mapa, dato destacado y afiche (se achica solo, sin recortar). Se puede marcar "Ya pasó" o "No mostrarlo en la tienda". Debajo de las fechas se ve cómo las lee el cliente ("12 y 13 de diciembre").
+- Tienda, Eventos: los próximos siguen arriba (y el primero en el inicio). Nueva sección "Eventos pasados" con el afiche, las fechas con el año y el lugar. Un evento pasa ahí solo al terminar su último día, o antes si se marca en el panel.
+- El evento de `config.js` (Friki Fest) aparece como pasado. Si se edita en el panel, la versión del panel lo reemplaza.
+- Servidor: colección `eventos` (la escribe quien tiene Mensajes), `/api/tienda` suma los eventos y los afiches se sirven en `/api/fotos/evento/<id>.webp`.
+- Respaldo a Excel: las fotos subidas al panel salen como "(foto subida al panel)", porque Excel corta las celdas largas.
+
 ## V0.89 · 2026-11-30
 - Tienda: banda "Enterate antes que nadie" con el botón "Quiero recibir novedades". El cliente elige por dónde (WhatsApp, correo o avisos en su celular o compu) y marca que acepta recibirlas. Se puede dar de baja desde el mismo botón.
 - Panel, Administración > Novedades a clientes: quiénes se anotaron y por qué canal, una novedad con textos de ejemplo (feria, promoción, producto nuevo) y tres formas de mandarla. A los celulares llega sola como notificación. Por WhatsApp se abre el mensaje listo para cada cliente, con su nombre. Por correo se abre el programa de correo con todos en copia oculta. Queda el historial de lo enviado, y se puede dar de baja a alguien.

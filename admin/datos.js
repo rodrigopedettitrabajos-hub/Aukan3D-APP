@@ -316,7 +316,7 @@ function resumenCaja(db, caja) {
 const cajaAbierta = (db) => db.cajas.find((c) => !c.cerrada) || null;
 // Respaldo de la base -> hojas de Excel (una por colección). Las listas (productos de la venta, pagos, movimientos) quedan en texto.
 const HOJAS_RESPALDO = { ventas: "Ventas", clientes: "Clientes", productos: "Productos", gastos: "Gastos", cajas: "Cajas", medios: "Medios de pago",
-  usuarios: "Usuarios", cupones: "Códigos de descuento", avisos: "Avisos de stock", resenas: "Reseñas", mensajes: "Mensajes", tareas: "Tareas", materiales: "Materiales" };
+  usuarios: "Usuarios", cupones: "Códigos de descuento", avisos: "Avisos de stock", resenas: "Reseñas", mensajes: "Mensajes", tareas: "Tareas", materiales: "Materiales", eventos: "Eventos" };
 function respaldoAHojas(datos) {
   const medio = (id) => (datos.medios || []).find((m) => m.id === id)?.nombre || id;
   const cliente = (id) => { const c = (datos.clientes || []).find((x) => x.id === id); return c ? `${c.nombre}${c.whatsapp ? " · " + c.whatsapp : ""}` : id; };
@@ -326,6 +326,7 @@ function respaldoAHojas(datos) {
     if (k === "cliente" && typeof v === "string") return cliente(v);
     if (k === "vendedor" && typeof v === "string") return vendedor(v);
     if (typeof v === "number") return v;
+    if (typeof v === "string" && v.startsWith("data:")) return "(foto subida al panel)"; // Excel corta las celdas en 32.767 letras
     if (typeof v === "boolean") return v ? "SI" : "NO";
     if (!Array.isArray(v)) return typeof v === "object" ? JSON.stringify(v) : String(v);
     if (k === "items") return v.map((i) => `${i.cant} x ${i.nombre} ($${i.precio})`).join("; ");
@@ -424,7 +425,7 @@ function textoCierre(db, caja, plata, vendedor = "") {
 }
 
 // --- Sincronización con el servidor (api/) ---
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades", "eventos"];
 const idDoc = (col, d) => String(col === "ventas" ? d.numero : d.id);
 const dbVacia = () => ({ version: 1, ultimo: 0, ...Object.fromEntries(COLECCIONES.map((c) => [c, []])) });
 // Lo cambiado desde el último envío. enviado: Map "col id" -> JSON tal como lo tiene el servidor.

@@ -525,3 +525,8 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .resena-hecha .estrellas { color: #e0a100; font-size: 18px; letter-spacing: .08em; }
 .resena-hecha p { margin: 0; font-size: 14px; }
 .resena-hecha small { color: var(--muted); font-size: 12px; }
+/* Eventos pasados: las mismas tarjetas de la galería, debajo de los próximos. */
+.eventos-pasados { margin-top: 40px; }
+.eventos-pasados .evento img { cursor: zoom-in; }
+.eventos-pasados .sin-foto { background: #000 url(logo.webp) center 38% / 42% no-repeat; }
+.eventos-pasados .evento figcaption { background: linear-gradient(transparent, rgb(0 0 0 / .92) 45%); padding-top: 40px; }

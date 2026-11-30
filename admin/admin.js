@@ -132,6 +132,7 @@ db.cajas ||= []; // datos guardados antes del modo feria
 db.tareas ||= []; // antes de V0.84
 db.materiales ||= []; // antes de V0.85
 db.suscriptores ||= []; db.novedades ||= []; // antes de V0.89
+db.eventos ||= []; // antes de V0.90
 // Demo: los que se anotaron a novedades en la tienda de este navegador.
 if (!API) for (const s of leerJson("aukan_suscriptores_demo", [])) if (!db.suscriptores.some((x) => x.id === s.id && x.baja === s.baja)) db.suscriptores = [...db.suscriptores.filter((x) => x.id !== s.id), s];
 function avisoPedidos(n) {
@@ -247,7 +248,7 @@ function avisar(t, deshacer) {
 }
 
 // --- Navegación ---
-const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores",
+const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes" };
 const PINTAR = {};
@@ -276,7 +277,7 @@ $("#nav").addEventListener("click", (e) => { if (e.target.closest("a")) menuMovi
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classList.contains("menu-abierto")) { menuMovil(false); $("#menu-movil").focus(); } });
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" || v === "novedades" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -1030,7 +1031,7 @@ PINTAR.feria = () => {
     const f = $("#f-abrir");
     f.vendedor.replaceChildren(...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
     fijarVendedor(f.vendedor);
-    $("#lista-eventos").replaceChildren(...new Set([...(window.AUKAN_CONFIG?.eventos || []).map((x) => x.nombre), ...db.cajas.map((c) => c.evento).filter(Boolean)].map((n) => el("option", { value: n }))));
+    $("#lista-eventos").replaceChildren(...new Set([...todosEventos().map((x) => x.nombre), ...db.cajas.map((c) => c.evento).filter(Boolean)].map((n) => el("option", { value: n }))));
     $("#abrir-error").textContent = "";
   } else {
     const cats = [...new Set(db.productos.filter((p) => p.precio > 0).map((p) => p.categoria))].sort();
@@ -1601,12 +1602,14 @@ for (const k of ["costo", "ganancia"]) fp[k].addEventListener("input", () => {
 });
 fp.precio.addEventListener("input", () => { fp.ganancia.value = gananciaPct({ costo: +fp.costo.value, precio: +fp.precio.value }) ?? ""; gananciaForm(); });
 // Del prototipo de Rodrigo: 600 × 600, fondo blanco, sin recortar, WebP de hasta ~140 KB.
-async function optimizarFoto(file, lado = 600, maxKb = 140) {
+// Con cuadrada = false (afiches) se mantiene la forma: el lado más largo mide `lado`, sin bordes blancos.
+async function optimizarFoto(file, lado = 600, maxKb = 140, cuadrada = true) {
   const bmp = await createImageBitmap(file);
-  const c = Object.assign(document.createElement("canvas"), { width: lado, height: lado }), ctx = c.getContext("2d");
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, lado, lado);
-  const k = Math.min((lado - 40) / bmp.width, (lado - 40) / bmp.height), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
-  ctx.drawImage(bmp, (lado - w) / 2, (lado - h) / 2, w, h);
+  const k = cuadrada ? Math.min((lado - 40) / bmp.width, (lado - 40) / bmp.height) : Math.min(1, lado / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k), cw = cuadrada ? lado : w, ch = cuadrada ? lado : h;
+  const c = Object.assign(document.createElement("canvas"), { width: cw, height: ch }), ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(bmp, (cw - w) / 2, (ch - h) / 2, w, h);
   bmp.close?.();
   let q = 0.82, url = c.toDataURL("image/webp", q);
   while (url.length * 0.75 > maxKb * 1024 && q > 0.48) url = c.toDataURL("image/webp", (q -= 0.08));
@@ -1828,6 +1831,84 @@ $("#f-material").addEventListener("submit", (e) => {
   if (!materialEdit) db.materiales.push(m);
   guardar(); PINTAR.materiales();
   avisar(`${m.nombre} guardado.`);
+});
+
+// --- Eventos: se ven en la tienda (inicio y "Eventos"). Al pasar el último día, o marcados como pasados, van a "Eventos pasados". ---
+// Los de config.js se muestran también; al editarlos se guardan en el panel y reemplazan al de config.js (mismo nombre).
+const todosEventos = () => unirEventos((window.AUKAN_CONFIG?.eventos || []).map((x) => ({ ...x, deConfig: true })), db.eventos.filter((x) => !x._borrado).map((x) => ({ ...x, oculto: false })))
+  .map((x) => (x.deConfig ? x : db.eventos.find((d) => d.id === x.id)));
+const fechaHoy = () => new Date().toLocaleDateString("sv");
+$("#eventos-filtro").addEventListener("input", () => PINTAR.eventos());
+PINTAR.eventos = () => {
+  const { proximos, pasados } = separarEventos(todosEventos(), fechaHoy()), f = $("#eventos-filtro").value;
+  const filas = [...(f === "pasados" ? [] : proximos.map((ev) => [ev, false])), ...(f === "proximos" ? [] : pasados.map((ev) => [ev, true]))];
+  $("#eventos-panel").replaceChildren(tabla(["Evento", "Fechas", "En la tienda", ""], filas.map(([ev, pasado]) => el("tr", {},
+    td(el("span", {}, el("b", { textContent: ev.nombre }), el("small", { textContent: [ev.lugar, ev.horario].filter(Boolean).join(" · ") }), el("small", { className: "fechas-cel", textContent: textoFechas(ev, true) }))),
+    td(textoFechas(ev, true) || "Sin fecha"),
+    td(el("span", { className: "etiqueta-ev" + (ev.oculto ? "" : pasado ? " pasado" : " proximo"), textContent: ev.oculto ? "Oculto" : pasado ? "Evento pasado" : "Próximo" })),
+    td(el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar ${ev.nombre}`, onclick: () => abrirEvento(ev) }), "num"))),
+  f === "pasados" ? "Todavía no hay eventos pasados." : f === "proximos" ? "No hay eventos próximos. Cargá uno con \"+ Evento\"." : "Todavía no hay eventos. Cargá el primero con \"+ Evento\".", "t-eventos"));
+};
+let eventoEdit = null, afiche = null;
+function abrirEvento(ev) {
+  eventoEdit = ev?.deConfig ? null : ev; afiche = null;
+  const f = $("#f-evento");
+  f.reset();
+  for (const k of ["nombre", "desde", "hasta", "horario", "lugar", "mapa", "detalle"]) f[k].value = ev?.[k] || "";
+  if (ev && !ev.desde && ev.hasta) f.desde.value = ev.hasta;
+  f.pasado.checked = !!ev?.pasado; f.oculto.checked = !!ev?.oculto;
+  const foto = ev?.foto ? (ev.foto.startsWith("data:") ? ev.foto : "../" + ev.foto) : "";
+  $("#afiche-prev").src = foto; $("#afiche-prev").hidden = !foto; $("#afiche-vacio").hidden = !!foto;
+  $("#afiche-estado").textContent = "Se achica a 1000 px de lado y WebP liviano, sin recortar.";
+  $("#d-evento-t").textContent = ev ? "Editar evento" : "Nuevo evento";
+  $("#borrar-evento").hidden = !eventoEdit;
+  $("#evento-error").textContent = "";
+  fechasEvento();
+  $("#d-evento").showModal();
+}
+// Debajo de las fechas: cómo las va a leer el cliente.
+function fechasEvento() {
+  const f = $("#f-evento"), ev = { desde: f.desde.value, hasta: f.hasta.value };
+  $("#evento-fechas").textContent = ev.desde ? `En la tienda: ${textoFechas(ev)}${f.horario.value.trim() ? " · " + f.horario.value.trim() : ""}.` : "";
+}
+for (const k of ["desde", "hasta", "horario"]) $("#f-evento")[k].addEventListener("input", fechasEvento);
+$("#nuevo-evento").addEventListener("click", () => abrirEvento(null));
+$("#afiche-input").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $("#afiche-estado").textContent = "Optimizando…";
+  try {
+    afiche = await optimizarFoto(file, 1000, 220, false);
+    $("#afiche-prev").src = afiche; $("#afiche-prev").hidden = false; $("#afiche-vacio").hidden = true;
+    $("#afiche-estado").textContent = `Listo: ${Math.round((afiche.length * 0.75) / 1024)} KB (original ${Math.round(file.size / 1024)} KB).`;
+  } catch {
+    afiche = null;
+    $("#afiche-estado").textContent = "No pudimos leer esa imagen. Probá con un JPG o PNG.";
+  }
+});
+$("#borrar-evento").addEventListener("click", () => {
+  const ev = eventoEdit;
+  db.eventos = db.eventos.filter((x) => x !== ev);
+  guardar(); $("#d-evento").close(); PINTAR.eventos();
+  avisar(`Borramos ${ev.nombre}.`, () => { db.eventos.push(ev); guardar(); PINTAR.eventos(); });
+});
+$("#f-evento").addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const f = e.target, error = (t) => { e.preventDefault(); $("#evento-error").textContent = t; };
+  const nombre = f.nombre.value.trim(), desde = f.desde.value, hasta = f.hasta.value;
+  if (!nombre) return error("Poné el nombre del evento.");
+  if (!desde) return error("Poné el primer día del evento.");
+  if (hasta && hasta < desde) return error("El último día no puede ser antes del primero.");
+  const otro = db.eventos.find((x) => x !== eventoEdit && !x._borrado && normalizar(x.nombre.trim()) === normalizar(nombre));
+  if (otro) return error("Ya hay un evento con ese nombre. Cambiale el nombre o editá el otro.");
+  const anterior = eventoEdit ? null : (window.AUKAN_CONFIG?.eventos || []).find((x) => normalizar(x.nombre.trim()) === normalizar(nombre));
+  const ev = eventoEdit || { id: "ev" + Date.now().toString(36), ...(anterior?.foto ? { foto: anterior.foto } : {}) };
+  Object.assign(ev, { nombre, desde, hasta: hasta && hasta > desde ? hasta : "", horario: f.horario.value.trim(), lugar: f.lugar.value.trim(),
+    mapa: f.mapa.value.trim(), detalle: f.detalle.value.trim(), pasado: f.pasado.checked, oculto: f.oculto.checked });
+  if (afiche) { ev.foto = afiche; ev.fotoV = (ev.fotoV || 0) + 1; }
+  if (!eventoEdit) db.eventos.push(ev);
+  guardar(); PINTAR.eventos();
+  avisar(`${ev.nombre} guardado.`);
 });
 
 // --- Códigos de descuento (la tienda los valida en el servidor: /api/cupon y al hacer el pedido) ---
@@ -2138,7 +2219,7 @@ $("#f-usuario").addEventListener("submit", (e) => {
 
 // --- Base de datos (solo dev) ---
 const MB = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)).toLocaleString("es-UY") + " KB" : (b / 1048576).toLocaleString("es-UY", { maximumFractionDigits: 1 }) + " MB");
-const NOMBRE_COL = { tareas: "Tareas", materiales: "Materiales", productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
+const NOMBRE_COL = { eventos: "Eventos", tareas: "Tareas", materiales: "Materiales", productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
 PINTAR.base = async () => {
   const caja = $("#base-estado");
   try {

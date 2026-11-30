@@ -4,18 +4,18 @@ window.AUKAN_CONFIG = {
   // Vacío: demo con productos.csv y pedidos solo por WhatsApp.
   apiUrl: "https://aukan3d-api.aukan3d.workers.dev",
   whatsapp: "59896849148",
-  // Eventos que se muestran en el inicio y en "Eventos". Para agregar uno, copiar un bloque.
+  // Eventos de base. Lo más fácil es cargarlos en el panel (pantalla Eventos); uno del panel con el mismo nombre reemplaza al de acá.
   eventos: [
     {
       nombre: "Friki Fest",
       lugar: "Espacio Modelo",
-      fecha: "14 y 15 de noviembre",
+      desde: "2026-11-14", // primer y último día (AAAA-MM-DD). Después del último pasa a "Eventos pasados".
+      hasta: "2026-11-15",
       horario: "de 14 a 20 h",
-      hasta: "2026-11-15", // último día (AAAA-MM-DD): después deja de mostrarse
       detalle: "Entrada gratuita",
       foto: "fotos/galeria/evento-frikifest.webp",
       mapa: "-34.872695,-56.153531", // latitud,longitud del lugar
     },
   ],
-  version: "V0.89", // subir en cada entrega (ver CHANGELOG.md)
+  version: "V0.90", // subir en cada entrega (ver CHANGELOG.md)
 };

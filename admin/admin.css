@@ -127,6 +127,7 @@ button.nav-grupo:hover { color: #8fd8f5; }
 .nov-wa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 50vh; overflow-y: auto; }
 .nov-wa-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .nov-wa-lista small { display: block; color: var(--muted); }
+#v-distribuidores > .sub.chico { margin-top: 12px; }
 .t-dist small { display: block; color: var(--muted); font-size: 12px; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 
@@ -377,6 +378,9 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-tareas td, .t-tareas th { padding-inline: 8px; }
   .t-dist th:nth-child(2), .t-dist td:nth-child(2), .t-dist th:nth-child(4), .t-dist td:nth-child(4) { display: none; }
   .t-dist td, .t-dist th { padding-inline: 8px; }
+  .t-eventos th:nth-child(2), .t-eventos td:nth-child(2) { display: none; }
+  .t-eventos td, .t-eventos th { padding-inline: 8px; }
+  .t-eventos .fechas-cel { display: block; color: var(--ink); }
   .t-materiales th:nth-child(2), .t-materiales td:nth-child(2), .t-materiales th:nth-child(3), .t-materiales td:nth-child(3) { display: none; }
   .saldo-mini { display: block; }
   .t-ventas td, .t-ventas th { padding-inline: 8px; }
@@ -647,3 +651,15 @@ legend { padding: 0 6px; font-weight: 600; }
 .cierre-texto { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--soft); white-space: pre-wrap; font: 14px/1.55 "Open Sans", system-ui, sans-serif; max-height: 55dvh; overflow: auto; }
 #imprimir .cierre-imp { white-space: pre-wrap; font: 14px/1.6 system-ui, sans-serif; margin: 12px 0 0; }
 .avisos-stock .sub, .alerta span { text-wrap: pretty; }
+/* Eventos */
+.afiche-sube .foto-caja { aspect-ratio: auto; min-height: 140px; max-height: 320px; }
+.afiche-sube .foto-caja img { max-height: 320px; }
+.etiqueta-ev { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--soft); color: var(--muted); white-space: nowrap; }
+.etiqueta-ev.proximo { background: var(--brand-soft); color: var(--brand-ink); }
+.t-eventos small { display: block; color: var(--muted); font-size: 12px; }
+.t-eventos .fechas-cel { display: none; }
+@media (max-width: 700px) {
+  .t-eventos th:nth-child(2), .t-eventos td:nth-child(2) { display: none; }
+  .t-eventos td, .t-eventos th { padding-inline: 8px; }
+  .t-eventos .fechas-cel { display: block; color: var(--ink); }
+}

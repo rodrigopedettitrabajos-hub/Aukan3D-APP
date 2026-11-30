@@ -249,6 +249,21 @@ assert.strictEqual((await pedir("/api/admin/lote", { token: lf.token, body: { se
 await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "negocio", data: { id: "negocio", agencias: "DAC", costo: "Lo pagás al retirar", secreto: "no" } }] } });
 const ti = (await pedir("/api/tienda")).j;
 assert.ok(ti.ok && ti.agencias === "DAC" && ti.costo === "Lo pagás al retirar" && !("secreto" in ti), JSON.stringify(ti));
+// Eventos del panel: los escribe quien tiene Mensajes; la tienda los recibe con el afiche servido aparte, y de los ocultos solo el nombre.
+const webp = "data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==";
+const evId = "ev" + unico;
+assert.strictEqual((await pedir("/api/admin/lote", { token: lf.token, body: { set: [{ col: "eventos", id: evId, data: { id: evId, nombre: "x" } }] } })).j.error, "permiso");
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [
+  { col: "eventos", id: evId, data: { id: evId, nombre: "Feria " + unico, desde: "2026-12-05", hasta: "mañana", lugar: "Plaza", foto: webp, fotoV: 2, pasado: false } },
+  { col: "eventos", id: evId + "o", data: { id: evId + "o", nombre: "Oculto " + unico, lugar: "secreto", oculto: true } },
+  { col: "eventos", id: evId + "j", data: { id: evId + "j", nombre: "Raro " + unico, foto: "javascript:alert(1)" } }] } })).j.ok);
+const evT = (await pedir("/api/tienda")).j.eventos;
+const evF = evT.find((e) => e.nombre === "Feria " + unico);
+assert.ok(evF && evF.desde === "2026-12-05" && evF.hasta === "" && evF.foto.endsWith(`/api/fotos/evento/${evId}.webp?v=2`), JSON.stringify(evF));
+assert.deepStrictEqual(evT.find((e) => e.nombre === "Oculto " + unico), { nombre: "Oculto " + unico, oculto: true });
+assert.strictEqual(evT.find((e) => e.nombre === "Raro " + unico).foto, "");
+const evFoto = await fetch(evF.foto);
+assert.ok(evFoto.ok && evFoto.headers.get("content-type") === "image/webp");
 
 // Avisos push: alta con el WhatsApp del pedido, y al avanzar el estado el servidor llama al servicio de push con VAPID.
 const recibidos = [];

@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.89">
-  <script src="../tema.js?v=0.89"></script>
+  <link rel="stylesheet" href="admin.css?v=0.90">
+  <script src="../tema.js?v=0.90"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -51,6 +51,7 @@
       <a href="#medios" data-permiso="medios">Medios de pago</a>
       <a href="#mensajes" data-permiso="mensajes">Mensajes de WhatsApp</a>
       <a href="#novedades" data-permiso="mensajes">Novedades a clientes</a>
+      <a href="#eventos" data-permiso="mensajes">Eventos</a>
       <a href="#envios" data-permiso="mensajes">Entregas y envíos</a>
       <a href="#accesos" data-permiso="accesos" data-solo-servidor hidden>Accesos al panel</a>
       <a href="#respaldos" data-permiso="accesos" data-solo-servidor hidden>Respaldos</a>
@@ -232,6 +233,13 @@
         <div class="cabeza"><div><p class="eyebrow">Configuración</p><h1>Medios de pago</h1><p class="sub">Efectivo, transferencias, Mercado Pago y los que quieras, con su QR.</p></div>
           <button class="btn" type="button" id="nuevo-medio">+ Agregar medio</button></div>
         <div id="medios-lista" class="tarjetas"></div>
+      </section>
+
+      <section id="v-eventos" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Tienda</p><h1>Eventos</h1><p class="sub">Ferias y eventos donde va el stand. Los próximos se ven en el inicio de la tienda y en "Eventos". Cuando termina el último día, o si lo marcás como pasado, se muestra en "Eventos pasados".</p></div>
+          <button class="btn" type="button" id="nuevo-evento">+ Evento</button></div>
+        <div class="filtros"><select id="eventos-filtro" aria-label="Mostrar"><option value="">Todos</option><option value="proximos">Próximos</option><option value="pasados">Pasados</option></select></div>
+        <div id="eventos-panel"></div>
       </section>
 
       <section id="v-novedades" class="vista" hidden>
@@ -474,6 +482,32 @@
     <p class="sub">Tocá "Enviar" en cada uno: se abre WhatsApp con el mensaje listo. WhatsApp no permite mandarlo a todos de una vez sin su servicio pago para empresas.</p>
     <ul id="nov-wa-lista" class="nov-wa-lista"></ul>
     <footer><button class="btn" value="cancel">Listo</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-evento" class="ventana" aria-labelledby="d-evento-t">
+  <form method="dialog" id="f-evento" novalidate>
+    <header><h2 id="d-evento-t">Evento</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos dos evento-form">
+      <label class="todo">Nombre <input name="nombre" required maxlength="80" placeholder="Ej. Friki Fest"></label>
+      <label>Primer día <input name="desde" type="date" required></label>
+      <label>Último día <input name="hasta" type="date" aria-describedby="evento-fechas"></label>
+      <p class="sub chico todo" id="evento-fechas" aria-live="polite"></p>
+      <label>Horario <input name="horario" maxlength="80" placeholder="Ej. de 14 a 20 h"></label>
+      <label>Lugar <input name="lugar" maxlength="120" placeholder="Ej. Espacio Modelo"></label>
+      <label class="todo">Ubicación para el mapa <input name="mapa" maxlength="160" placeholder="Dirección, ej. Av. Rivera 3275, Montevideo"></label>
+      <label class="todo">Dato destacado <input name="detalle" maxlength="120" placeholder="Ej. Entrada gratuita"></label>
+      <div class="foto-sube afiche-sube todo">
+        <p class="etiqueta">Afiche o foto</p>
+        <label class="foto-caja" for="afiche-input"><img id="afiche-prev" alt="" hidden><span id="afiche-vacio">+ Elegir afiche</span></label>
+        <input id="afiche-input" type="file" accept="image/jpeg,image/png,image/webp" class="sr">
+        <p class="sub chico" id="afiche-estado"></p>
+      </div>
+      <label class="check todo"><input type="checkbox" name="pasado"> Ya pasó: mostrarlo en "Eventos pasados" (sin esto pasa solo después del último día)</label>
+      <label class="check todo"><input type="checkbox" name="oculto"> No mostrarlo en la tienda</label>
+    </div>
+    <p class="error" id="evento-error" aria-live="polite"></p>
+    <footer><button class="btn sec peligro" type="button" id="borrar-evento" hidden>Borrar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
   </form>
 </dialog>
 
@@ -834,11 +868,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.89"></script>
-<script src="../productos.js?v=0.89"></script>
-<script src="../catalogo.js?v=0.89"></script>
-<script src="datos.js?v=0.89"></script>
-<script src="excel.js?v=0.89"></script>
-<script src="admin.js?v=0.89"></script>
+<script src="../config.js?v=0.90"></script>
+<script src="../productos.js?v=0.90"></script>
+<script src="../catalogo.js?v=0.90"></script>
+<script src="datos.js?v=0.90"></script>
+<script src="excel.js?v=0.90"></script>
+<script src="admin.js?v=0.90"></script>
 </body>
 </html>
