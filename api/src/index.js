@@ -176,7 +176,7 @@ const PUBLICOS = ["negocio", "direccion", "horario", "redes", "agencias", "costo
 async function datosTienda(env, url) {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'mensajes' AND id = 'negocio'").first();
   const d = r ? JSON.parse(r.data) : {};
-  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env), eventos: await eventosPublicos(env, url) },
+  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env), populares: await productosPopulares(env), eventos: await eventosPublicos(env, url) },
     200, { "Cache-Control": "public, max-age=60" });
 }
 // Eventos que se cargan en el panel. Los ocultos van solo con el nombre, para tapar uno de igual nombre en config.js.
@@ -192,6 +192,13 @@ async function productosListos(env) {
   const { results } = await env.DB.prepare(`SELECT id FROM docs WHERE col = 'productos' AND json_extract(data, '$.stock') > 0
     AND json_extract(data, '$.activo') = 1 AND json_extract(data, '$._borrado') IS NULL`).all();
   return results.map((x) => x.id);
+}
+// Orden "Popular" de la tienda: ids de los productos más vendidos (unidades), sin cantidades.
+async function productosPopulares(env) {
+  const { results } = await env.DB.prepare(`SELECT json_extract(i.value, '$.id') AS pid, SUM(json_extract(i.value, '$.cant')) AS n
+    FROM docs d, json_each(d.data, '$.items') i WHERE d.col = 'ventas' AND json_extract(d.data, '$._borrado') IS NULL
+    AND json_extract(i.value, '$.id') IS NOT NULL AND json_extract(i.value, '$.id') != ? GROUP BY pid ORDER BY n DESC LIMIT 300`).bind(DESCUENTO).all();
+  return results.map((x) => String(x.pid));
 }
 // "Avisame cuando esté listo": el cliente deja su WhatsApp en un producto sin stock; el panel le avisa cuando se carga stock.
 async function nuevoAviso(req, env) {
