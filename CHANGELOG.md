@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.03 · 2026-11-30
+- Tienda, Ordenar: De la A a la Z, De la Z a la A, Menor precio, Mayor precio y Popular (lo más vendido; es el orden de entrada).
+- Servidor: `/api/tienda` suma `populares` (ids de los productos más vendidos, sin cantidades).
+
 ## V1.02 · 2026-11-30
 - Panel, Productos > Categorías: en cada categoría se elige la foto que muestra el menú de la tienda (o "automática": la del primer producto con foto).
 - Servidor: el catálogo (`productos.csv`) suma la columna `portada`.

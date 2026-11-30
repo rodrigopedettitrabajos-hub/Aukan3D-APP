@@ -253,6 +253,7 @@ assert.strictEqual((await pedir("/api/admin/lote", { token: lf.token, body: { se
 await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "negocio", data: { id: "negocio", agencias: "DAC", costo: "Lo pagás al retirar", secreto: "no" } }] } });
 const ti = (await pedir("/api/tienda")).j;
 assert.ok(ti.ok && ti.agencias === "DAC" && ti.costo === "Lo pagás al retirar" && !("secreto" in ti), JSON.stringify(ti));
+assert.ok(Array.isArray(ti.populares) && ti.populares.every((id) => typeof id === "string" && id !== "descuento"), "populares: solo ids, sin el renglón de descuento");
 // Visitas: la tienda suma contadores por día (sin datos de la persona); el panel los lee con el permiso Estadísticas.
 const hoyV = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const leerVisitas = async (t) => pedir(`/api/admin/visitas?desde=${hoyV}&hasta=${hoyV}`, { token: t });

@@ -16,6 +16,7 @@ const pesos = (n) => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("es-UY"
 let productos = [];
 let resenas = []; // reseñas públicas (llegan con /api/tienda)
 let listos = new Set(); // ids con stock hecho: entrega inmediata (llegan con /api/tienda)
+let populares = new Map(); // id -> puesto en ventas (llega con /api/tienda); sin datos, "Popular" deja el orden del catálogo
 const filtro = { cat: "Todo", sub: "", q: "", orden: "", fav: false };
 const carrito = new Map(); // id -> cantidad (se guarda en el dispositivo: no se pierde al recargar)
 const MAX = 99; // mismo tope por producto que el servidor (api: MAX_CANT)
@@ -218,6 +219,9 @@ function visibles() {
   const precio = (p) => p.precio || Infinity; // "Consultar" va al final
   if (filtro.orden === "menor") lista.sort((a, b) => precio(a) - precio(b));
   if (filtro.orden === "mayor") lista.sort((a, b) => (b.precio || -1) - (a.precio || -1));
+  if (filtro.orden === "az") lista.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  if (filtro.orden === "za") lista.sort((a, b) => b.nombre.localeCompare(a.nombre, "es"));
+  if (!filtro.orden) { const puesto = (p) => populares.get(p.id) ?? Infinity; lista.sort((a, b) => puesto(a) - puesto(b)); }
   return lista;
 }
 
@@ -821,6 +825,7 @@ cargar();
 // Envíos y datos del negocio que se editan en el panel.
 if (cfg.apiUrl) fetch(cfg.catalogoCsvUrl.replace("/api/productos.csv", "/api/tienda")).then((r) => r.json()).then((d) => {
   if (!d.ok) return;
+  if (Array.isArray(d.populares)) { populares = new Map(d.populares.map((id, i) => [String(id), i])); if (!filtro.orden && productos.length) pintar(); }
   if (Array.isArray(d.listos)) { listos = new Set(d.listos.map(String)); if ($("#detalle").open && enDetalle) pintarPlazo(enDetalle); }
   if (Array.isArray(d.eventos) && d.eventos.length) pintarEventos(unirEventos(cfg.eventos, d.eventos));
   if (Array.isArray(d.resenas) && d.resenas.length) { resenas = d.resenas; pintarOpiniones(); }
