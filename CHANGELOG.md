@@ -4,6 +4,7 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 
 ## V1.09 · 2026-11-30
 - Tienda: página 404 propia. Si alguien entra a una dirección que no existe (por ejemplo aukan3d.uy/algo), ve "Esta página no existe" con el logo y un botón para ir a la tienda, en vez de la tienda sin aviso.
+- Web abierta: `robots.txt` (los buscadores no indexan el panel ni el portal) y `sitemap.xml`; descripción y vista previa al compartir el link (WhatsApp, Facebook) con logo y texto; ninguna página se puede meter dentro de otra web y se bloquean cámara, micrófono y ubicación que la tienda no usa.
 
 ## V1.08 · 2026-11-30
 - Tienda: la barra flotante del pedido ("Ver pedido") lleva un borde blanco para que se distinga en el tema oscuro.
