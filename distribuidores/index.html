@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; connect-src 'self' https:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'none'; base-uri 'none'">
+  <title>Distribuidores · Aukan3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="../favicon.png">
+  <meta name="theme-color" content="#000000">
+  <link rel="stylesheet" href="../styles.css?v=0.91">
+  <link rel="stylesheet" href="portal.css?v=0.91">
+  <script src="../tema.js?v=0.91"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="./">
+        <img src="../logo.webp" alt="" width="44" height="44">
+        <h1>AUKAN<span>3D</span> <small class="marca-sub">Distribuidores</small></h1>
+      </a>
+      <div class="acciones">
+        <button id="tema" class="tema-btn" type="button"></button>
+        <button id="salir" class="salir-btn" type="button" hidden>Salir</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap portal">
+    <section id="ingreso" class="tarjeta-portal" aria-labelledby="ingreso-t" hidden>
+      <h2 id="ingreso-t">Ingresá para hacer tu pedido</h2>
+      <p class="muted">Usá el usuario y la contraseña que te mandó Aukan3D.</p>
+      <form id="f-ingreso" novalidate>
+        <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" required></label>
+        <label>Contraseña <input name="clave" type="password" autocomplete="current-password" required></label>
+        <p class="error" id="ingreso-error" aria-live="polite"></p>
+        <button class="primary" type="submit">Ingresar</button>
+      </form>
+      <p class="muted chico" id="ingreso-demo" hidden>Demo: usuario <b>demo</b> y contraseña <b>demo</b> (usa el distribuidor de ejemplo del panel de demo).</p>
+    </section>
+
+    <section id="cambiar" class="tarjeta-portal" aria-labelledby="cambiar-t" hidden>
+      <h2 id="cambiar-t">Elegí tu contraseña</h2>
+      <p class="muted">La que te mandamos es temporal. Elegí una nueva de al menos 10 caracteres.</p>
+      <form id="f-cambiar" novalidate>
+        <label>Nueva contraseña <input name="nueva" type="password" autocomplete="new-password" minlength="10" required></label>
+        <label>Repetila <input name="otra" type="password" autocomplete="new-password" minlength="10" required></label>
+        <p class="error" id="cambiar-error" aria-live="polite"></p>
+        <button class="primary" type="submit">Guardar contraseña</button>
+      </form>
+    </section>
+
+    <section id="tienda" hidden>
+      <div class="portal-cab">
+        <div><p class="eyebrow-p">Hola, <span id="dist-nombre"></span></p><h2>Hacé tu pedido</h2><p class="muted" id="dist-tarifa"></p></div>
+        <div class="tabs" role="tablist"><button type="button" role="tab" id="tab-pedir" aria-selected="true">Pedir</button><button type="button" role="tab" id="tab-pedidos" aria-selected="false">Mis pedidos</button></div>
+      </div>
+      <div id="pedir">
+        <div class="filtros-p">
+          <input id="q" type="search" placeholder="Buscar producto" aria-label="Buscar producto">
+          <select id="cat" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+          <label class="check-p"><input type="checkbox" id="solo-pedido"> Solo lo que pedí</label>
+        </div>
+        <ul id="lista" class="lista-p"></ul>
+        <p id="vacio" class="muted" hidden>No hay productos con esa búsqueda.</p>
+      </div>
+      <div id="pedidos" hidden><ul id="pedidos-lista" class="pedidos-p"></ul></div>
+    </section>
+  </main>
+
+  <div id="barra" class="barra-p" hidden>
+    <div class="wrap barra-fila">
+      <div><b id="barra-total">$ 0</b><span id="barra-u" class="muted"></span><span id="barra-tramo" class="tramo"></span></div>
+      <button id="revisar" class="primary-sm" type="button">Revisar pedido</button>
+    </div>
+  </div>
+
+  <dialog id="confirmar" class="modal" aria-labelledby="confirmar-t">
+    <form id="f-confirmar" method="dialog" novalidate>
+      <header class="modal-cab"><h2 id="confirmar-t">Tu pedido</h2><button class="cerrar" value="cancel" aria-label="Cerrar" formnovalidate>×</button></header>
+      <ul id="resumen" class="resumen-p"></ul>
+      <p class="total-p">Total <b id="resumen-total"></b></p>
+      <label>¿Cómo lo recibís? <input name="entrega" maxlength="160" placeholder="Ej. Retiro, o envío por DAC a Paysandú"></label>
+      <label>Comentario (opcional) <textarea name="nota" maxlength="500" rows="2" placeholder="Colores, fecha que lo necesitás…"></textarea></label>
+      <p class="error" id="confirmar-error" aria-live="polite"></p>
+      <button class="primary" value="ok" id="enviar">Enviar pedido</button>
+      <p class="muted chico">El pago y la entrega los coordinamos por WhatsApp cuando confirmemos el pedido.</p>
+    </form>
+  </dialog>
+  <p id="anuncio" class="sr" aria-live="polite"></p>
+
+  <script src="../config.js?v=0.91"></script>
+  <script src="../admin/datos.js?v=0.91"></script>
+  <script src="portal.js?v=0.91"></script>
+</body>
+</html>

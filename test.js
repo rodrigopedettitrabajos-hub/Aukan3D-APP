@@ -4,8 +4,19 @@ const fs = require("fs");
 // localStorage falso para probar la cuenta (vista previa) sin navegador.
 const almacen = {};
 global.localStorage = { getItem: (k) => almacen[k] ?? null, setItem: (k, v) => { almacen[k] = String(v); }, removeItem: (k) => { delete almacen[k]; } };
-const { textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
+const { textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
   guardarPerfil, leerPedidos, guardarPedido, olvidarCuenta } = require("./catalogo.js");
+
+// Eventos: fechas en palabras, próximos y pasados, y los del panel reemplazan a los de config.js.
+assert.strictEqual(textoFechas({ desde: "2026-11-14", hasta: "2026-11-15" }), "14 y 15 de noviembre");
+assert.strictEqual(textoFechas({ desde: "2026-11-14", hasta: "2026-11-16" }, true), "14 al 16 de noviembre de 2026");
+assert.strictEqual(textoFechas({ desde: "2026-11-30", hasta: "2026-12-01" }), "30 de noviembre al 1 de diciembre");
+assert.strictEqual(textoFechas({ desde: "2026-12-31", hasta: "2027-01-01" }), "31 de diciembre de 2026 al 1 de enero de 2027");
+assert.strictEqual(textoFechas({ hasta: "2026-03-05" }), "5 de marzo");
+const evs = unirEventos([{ nombre: "Friki Fest", hasta: "2026-11-15" }, { nombre: "Viejo" }], [{ nombre: "friki fest ", desde: "2026-12-05", lugar: "panel" }, { nombre: "Viejo", oculto: true }, { nombre: "Anime", desde: "2026-12-01", pasado: true }]);
+assert.deepStrictEqual(evs.map((e) => e.nombre), ["friki fest ", "Anime"]); // el oculto tapa al de config.js
+const sep = separarEventos([...evs, { nombre: "Hoy", desde: "2026-11-30" }, { nombre: "Ayer", desde: "2026-11-28", hasta: "2026-11-29" }], "2026-11-30");
+assert.deepStrictEqual([sep.proximos.map((e) => e.nombre), sep.pasados.map((e) => e.nombre)], [["Hoy", "friki fest "], ["Anime", "Ayer"]]);
 
 assert.deepStrictEqual(parseCsv('a,b\r\n"x, ""y""",2\n'), [["a", "b"], ['x, "y"', "2"]]);
 

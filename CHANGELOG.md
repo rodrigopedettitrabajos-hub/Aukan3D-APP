@@ -2,6 +2,71 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.91 · 2026-11-30
+- Panel, ficha técnica del producto: "Colores que usa". Se eligen tocando una paleta (colores comunes, los de los filamentos cargados en Materiales y los ya usados en otras figuras) o se escribe otro. La cantidad de colores se completa sola.
+- Tienda: si "Colores" está marcado para mostrarse, la ficha nombra los colores ("Colores: Rojo, Amarillo y Verde agua") en lugar de dar solo la cantidad.
+
+## V0.90 · 2026-11-30
+- Panel, Administración > Eventos: se cargan los eventos con nombre, primer y último día, horario, lugar, ubicación para el mapa, dato destacado y afiche (se achica solo, sin recortar). Se puede marcar "Ya pasó" o "No mostrarlo en la tienda". Debajo de las fechas se ve cómo las lee el cliente ("12 y 13 de diciembre").
+- Tienda, Eventos: los próximos siguen arriba (y el primero en el inicio). Nueva sección "Eventos pasados" con el afiche, las fechas con el año y el lugar. Un evento pasa ahí solo al terminar su último día, o antes si se marca en el panel.
+- El evento de `config.js` (Friki Fest) aparece como pasado. Si se edita en el panel, la versión del panel lo reemplaza.
+- Servidor: colección `eventos` (la escribe quien tiene Mensajes), `/api/tienda` suma los eventos y los afiches se sirven en `/api/fotos/evento/<id>.webp`.
+- Respaldo a Excel: las fotos subidas al panel salen como "(foto subida al panel)", porque Excel corta las celdas largas.
+
+## V0.89 · 2026-11-30
+- Tienda: banda "Enterate antes que nadie" con el botón "Quiero recibir novedades". El cliente elige por dónde (WhatsApp, correo o avisos en su celular o compu) y marca que acepta recibirlas. Se puede dar de baja desde el mismo botón.
+- Panel, Administración > Novedades a clientes: quiénes se anotaron y por qué canal, una novedad con textos de ejemplo (feria, promoción, producto nuevo) y tres formas de mandarla. A los celulares llega sola como notificación. Por WhatsApp se abre el mensaje listo para cada cliente, con su nombre. Por correo se abre el programa de correo con todos en copia oculta. Queda el historial de lo enviado, y se puede dar de baja a alguien.
+- Panel: el aviso de tarea nueva llega al celular o la compu del resto del equipo aunque el panel esté cerrado, si dieron permiso desde la campana ("Avisarme aunque el panel esté cerrado").
+- Servidor: colecciones `suscriptores` y `novedades`, rutas /api/novedades y /api/novedades/baja (tienda) y /api/admin/novedades y /api/admin/push/alta (panel). Los datos de los anotados solo los ve quien ve clientes.
+- WhatsApp y correo no salen automáticos: para eso hace falta la API de WhatsApp de Meta y un dominio propio con un servicio de correo.
+
+## V0.88 · 2026-11-30
+- Portal de distribuidores en /distribuidores/: el distribuidor entra con su usuario, ve todos los productos con su precio (y el de la tienda tachado), elige cantidades y manda el pedido. Ve cuánto le falta para el próximo descuento por cantidad y el estado de sus pedidos.
+- Panel, Distribuidores: columna "Portal" (para quien tiene permiso de Accesos) con "Dar acceso", "Nueva contraseña" y "Quitar". Al crear el acceso arma el mensaje con el enlace, el usuario y una contraseña temporal para mandar por WhatsApp. Al entrar, el distribuidor elige su propia contraseña.
+- Los pedidos del portal llegan a Ventas como pedidos nuevos (campana), con origen "Distribuidor". El servidor recalcula los precios con la tarifa: nunca usa los que manda el navegador.
+- Las cuentas del portal no entran al panel y las del panel no entran al portal.
+
+## V0.87 · 2026-11-30
+- Panel, Ventas > Distribuidores: tiendas que revenden los productos, con su tarifa (descuento sobre el precio de la tienda) y hasta tres tramos de descuento por cantidad. Muestra pedidos, unidades, lo vendido y la ganancia de cada uno, por mes, año o todo.
+- Nueva venta: al elegir un distribuidor como cliente, los precios salen solos con su tarifa y el descuento por cantidad, y el origen queda en "Distribuidor".
+- Demo: un distribuidor de ejemplo y costos de ejemplo en los productos (40 % del precio) para ver ganancias.
+
+## V0.86 · 2026-11-30
+- Panel, Producto: bloque "Ficha técnica" con peso (gramos), filamento (metros), tiempo de impresión (horas y minutos) y cantidad de colores. El tipo de material es el campo Material de siempre, ahora con sugerencias (PLA, PETG…).
+- Producto: "Materiales que usa", para elegir los cargados en Catálogo > Materiales. La descripción del producto no cambia.
+- Producto: casillas "Se ve en la tienda" para elegir qué datos de la ficha ve el cliente.
+- Tienda: en el detalle del producto aparece el botón "Ficha técnica" con solo esos datos. El servidor manda a la tienda únicamente los datos marcados.
+
+## V0.85 · 2026-11-30
+- Panel, Catálogo > Materiales: filamentos y otros insumos (pegamento, argollas, pintura…) con tipo de material, color, distribuidor donde se compró, costo de compra, unidad (kg, g, m, ml o unidades), stock y mínimo. Filtro "Por agotarse".
+- Aviso en el panel principal cuando un material queda por debajo del mínimo.
+- El costo de los materiales solo lo ven quienes tienen permiso de Productos o Estadísticas, igual que el costo de los productos. Servidor: nueva colección `materiales`.
+
+## V0.84 · 2026-11-30
+- Panel: nueva sección "Tareas pendientes", arriba de todo en el menú, con un contador de lo que falta. Cualquiera del equipo con permiso de Ventas, Feria, Cuentas pendientes o Productos carga una tarea (qué hacer, tipo: Impresión, Enviar modelo u Otro, para cuándo y detalle) y la marca como hecha. Se ve quién la cargó y quién la terminó.
+- Aviso: cuando otra persona carga una tarea, al resto le aparece el aviso en el panel y, si dieron permiso desde la campana, una notificación del navegador. El panel principal muestra "N tareas por hacer".
+- Servidor: nueva colección `tareas` (se despliega sola al mergear).
+
+## V0.83 · 2026-11-30
+- Modo feria, Abrir caja: campo "Evento o feria" (sugiere los eventos de la tienda y los ya usados). Cada venta de esa caja queda con el evento, que sale en el resumen de la caja, en el cierre por WhatsApp y en el CSV de ventas.
+- Modo feria: "Resultados por evento" junta las cajas con el mismo nombre (una feria de dos días son dos cajas): días, ventas, unidades y total.
+- Modo feria: al elegir una categoría aparecen sus familias (subcategorías, por ejemplo Anime o Dragon Ball) para filtrar.
+- Modo feria, Ticket: descuento por porcentaje, por monto fijo o eligiendo un código de descuento activo (los de Catálogo > Códigos de descuento). El ticket muestra subtotal y descuento; la venta guarda el renglón del descuento y, si fue un código, cuenta como un uso.
+
+## V0.82 · 2026-11-30
+- Usuarios y comisiones: cada vendedor puede ligarse a su cuenta del panel ("Cuenta del panel", ej. jhoan). Cuando esa cuenta carga una venta o abre la caja de la feria, el vendedor queda fijo en su nombre y la venta lleva su comisión (10 % por defecto).
+- Botón "Detalle" por vendedor: cada venta del mes con su total, el % y cuánto es la comisión en plata, con "Descargar CSV". Arriba, "Descargar CSV del mes" con las comisiones de todos.
+- El total "A liquidar" redondea venta por venta, igual que el detalle, para que los dos números coincidan.
+
+## V0.81 · 2026-11-30
+Primera tanda de la lista de mejoras del cliente.
+- Panel, Nueva venta y Modo feria: se pueden cargar más de 99 unidades por producto (hasta 9999) y el total se calcula bien. Antes el campo mostraba, por ejemplo, 150 pero calculaba con 99. La tienda web sigue con 99 por producto.
+- Nueva venta: campo "¿De dónde vino?" (Instagram, Facebook Marketplace, WhatsApp, TikTok, Recomendación, Otro). Se ve en la lista, en el detalle y en Estadísticas ("Ventas por origen").
+- Ventas y pedidos: filtro por rango de fechas (Desde / Hasta) y botón "Descargar CSV" con lo que se ve filtrado. El CSV abre en columnas en Excel.
+- Productos y Carga rápida: la categoría se elige de una lista, con "+ Nueva categoría…" para crear una.
+- Tienda: más aire entre el menú y el inicio, y botón "¿Tenés una idea? Contanosla" que abre WhatsApp con el mensaje empezado.
+- Celular: los campos usan letra de 16 px para que el teléfono no haga zoom solo al tocarlos. El zoom con los dedos sigue funcionando a propósito (accesibilidad).
+
 ## V0.80 · 2026-11-28
 
 - Respaldos: en modo pruebas ya no aparece "Hacer un respaldo ahora" (los respaldos son solo de la base real y el botón daba error).

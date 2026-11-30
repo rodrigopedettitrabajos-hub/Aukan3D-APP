@@ -94,7 +94,7 @@ function mostrarVista() {
   const vista = VISTAS.includes(location.hash) ? location.hash.slice(1) : "";
   $("#hero").hidden = $("#catalogo").hidden = !!vista;
   $("#opiniones").hidden = !!vista || !resenas.length;
-  $("#proximo").hidden = !!vista || !eventos.length;
+  $("#proximo").hidden = !!vista || !proximos.length;
   for (const h of VISTAS) $(h).hidden = h.slice(1) !== vista;
   vista ? (document.body.dataset.vista = vista) : delete document.body.dataset.vista;
   pintarFiltros();
@@ -243,6 +243,8 @@ function abrirDetalle(p) {
   $("#detalle-nombre").textContent = p.nombre;
   $("#detalle-precio").textContent = precioTexto(p);
   $("#detalle-datos").textContent = [p.tamano, p.material].filter(Boolean).join(" · ");
+  $("#detalle-ficha").hidden = !p.ficha?.length; $("#detalle-ficha").open = false;
+  $("#detalle-ficha-lista").replaceChildren(...(p.ficha || []).map((t) => el("li", { textContent: t })));
   pintarPlazo(p);
   $("#avisame").open = false; $("#avisame-msj").textContent = "";
   const yo = sesion(), fa = $("#f-avisame");
@@ -503,6 +505,7 @@ function comprobante(p) {
   window.print();
 }
 const waLink = (texto) => `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(texto)}`;
+$("#hero-idea").href = waLink("¡Hola! Tengo una idea para un producto personalizado: ");
 
 function terminar(form) {
   carrito.clear(); cupon = null;
@@ -596,7 +599,7 @@ document.querySelectorAll("#galeria [data-fotos]").forEach((fig) => {
   img.replaceWith(...carrusel({ nombre: img.alt, fotos: [img.getAttribute("src"), ...fig.dataset.fotos.split("|")] }));
 });
 // Cualquier foto de la ficha o de la galería se agranda al tocarla (o con Enter).
-const AMPLIABLE = ".carrusel img, #galeria img";
+const AMPLIABLE = ".carrusel img, #galeria img, #pasados-lista img";
 document.querySelectorAll("#galeria img").forEach((i) => Object.assign(i, { tabIndex: 0, role: "button" }));
 const ampliar = (e) => {
   const img = e.target.closest?.(AMPLIABLE);
@@ -608,35 +611,44 @@ const ampliar = (e) => {
 document.addEventListener("click", ampliar);
 document.addEventListener("keydown", ampliar);
 
-// Eventos (config.js): tarjeta en el inicio y pantalla "Eventos" con mapa.
+// Eventos (config.js y los del panel, que llegan con /api/tienda): tarjeta en el inicio, pantalla "Eventos" con mapa y "Eventos pasados".
 const hoy = new Date().toLocaleDateString("sv"); // AAAA-MM-DD en la hora local
-const eventos = (cfg.eventos || []).filter((ev) => !ev.hasta || ev.hasta >= hoy); // los que ya pasaron no se muestran
+let proximos = [];
 const mapaUrl = (ev) => `https://www.google.com/maps?hl=es&q=${encodeURIComponent(ev.mapa)}&z=16&output=embed`;
 const lugarUrl = (ev) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.mapa)}`;
 function datosEvento(ev) {
   return el("div", { className: "evento-datos" },
     el("span", { className: "evento-etiqueta", textContent: "Próximo evento" }),
     el("h3", { textContent: ev.nombre }),
-    el("p", { className: "evento-cuando", textContent: `${ev.fecha} · ${ev.horario}` }),
-    el("p", { textContent: ev.lugar }),
+    el("p", { className: "evento-cuando", textContent: [textoFechas(ev), ev.horario].filter(Boolean).join(" · ") }),
+    el("p", { textContent: ev.lugar || "" }),
     ev.detalle ? el("p", { className: "evento-detalle", textContent: ev.detalle }) : "");
 }
-if (eventos.length) {
-  const ev = eventos[0];
-  $("#proximo").replaceChildren(el("a", { className: "proximo-card", href: "#eventos" },
-    el("img", { src: ev.foto, alt: "", loading: "lazy" }), datosEvento(ev),
-    el("span", { className: "proximo-ver", textContent: "Ver mapa y detalles ›" })));
-  $("#proximo").hidden = false;
+function pintarEventos(lista) {
+  const { proximos: p, pasados } = separarEventos(lista, hoy);
+  proximos = p;
+  const ev = proximos[0];
+  $("#proximo").replaceChildren(...(ev ? [el("a", { className: "proximo-card", href: "#eventos" },
+    ev.foto ? el("img", { src: ev.foto, alt: "", loading: "lazy" }) : "", datosEvento(ev),
+    el("span", { className: "proximo-ver", textContent: ev.mapa ? "Ver mapa y detalles ›" : "Ver detalles ›" }))] : []));
+  $("#proximo").hidden = !!document.body.dataset.vista || !ev;
+  $("#eventos-lista").replaceChildren(...(proximos.length ? proximos.map((ev) =>
+    el("article", { className: "evento-full" },
+      ev.foto ? el("button", { className: "flyer-btn", type: "button", ariaLabel: `Ver afiche de ${ev.nombre} en grande`, onclick: () => verGrande(ev.foto, `Afiche de ${ev.nombre}`) },
+        el("img", { className: "evento-flyer", src: ev.foto, alt: `Afiche de ${ev.nombre}`, loading: "lazy" })) : "",
+      el("div", {}, datosEvento(ev),
+        ev.mapa ? mapaDiferido(ev) : "",
+        ev.mapa ? el("a", { className: "secundario", href: lugarUrl(ev), target: "_blank", rel: "noopener", textContent: "Cómo llegar" }) : "")))
+    : [el("p", { textContent: "Por ahora no hay eventos agendados. Seguinos en Instagram para enterarte." })]));
+  $("#eventos-pasados").hidden = !pasados.length;
+  $("#pasados-lista").replaceChildren(...pasados.map((ev) => el("figure", { className: ev.foto ? "evento" : "evento sin-foto" },
+    ev.foto ? el("img", { src: ev.foto, alt: `Afiche de ${ev.nombre}`, loading: "lazy", tabIndex: 0, role: "button" }) : "",
+    el("figcaption", {}, ev.nombre, el("span", { textContent: [textoFechas(ev, true), ev.lugar].filter(Boolean).join(" · ") })))));
+  cargarMapas();
 }
-$("#eventos-lista").replaceChildren(...(eventos.length ? eventos.map((ev) =>
-  el("article", { className: "evento-full" },
-    el("button", { className: "flyer-btn", type: "button", ariaLabel: `Ver afiche de ${ev.nombre} en grande`, onclick: () => verGrande(ev.foto, `Afiche de ${ev.nombre}`) },
-      el("img", { className: "evento-flyer", src: ev.foto, alt: `Afiche de ${ev.nombre}`, loading: "lazy" })),
-    el("div", {}, datosEvento(ev),
-      ev.mapa ? mapaDiferido(ev) : "",
-      ev.mapa ? el("a", { className: "secundario", href: lugarUrl(ev), target: "_blank", rel: "noopener", textContent: "Cómo llegar" }) : "")))
-  : [el("p", { textContent: "Por ahora no hay eventos agendados. Seguinos en Instagram para enterarte." })]));
-cargarMapas();
+let eventosDemo = []; // demo sin servidor: los que se cargaron en el panel de este navegador
+if (!cfg.apiUrl) try { eventosDemo = JSON.parse(localStorage.getItem("aukan_admin_db"))?.eventos || []; } catch { /* sin datos */ }
+pintarEventos(unirEventos(cfg.eventos, eventosDemo));
 
 const waHola = waLink("¡Hola, Aukan3D! Quería hacer una consulta.");
 document.querySelectorAll("#wa-flotante, #nosotros-wa, .wa-link").forEach((a) => (a.href = waHola));
@@ -713,6 +725,7 @@ cargar();
 if (cfg.apiUrl) fetch(cfg.catalogoCsvUrl.replace("/api/productos.csv", "/api/tienda")).then((r) => r.json()).then((d) => {
   if (!d.ok) return;
   if (Array.isArray(d.listos)) { listos = new Set(d.listos.map(String)); if ($("#detalle").open && enDetalle) pintarPlazo(enDetalle); }
+  if (Array.isArray(d.eventos) && d.eventos.length) pintarEventos(unirEventos(cfg.eventos, d.eventos));
   if (Array.isArray(d.resenas) && d.resenas.length) { resenas = d.resenas; pintarOpiniones(); }
   if (productos.length && (resenas.length || listos.size)) pintar();
   const t = textosEnvio(d);

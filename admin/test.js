@@ -51,6 +51,25 @@ assert.throws(() => d.registrarPago(v, 0, "m1"));
 
 const db = d.datosEjemplo(cat, Date.parse("2026-11-27T15:00:00Z"));
 assert.deepStrictEqual(db, d.datosEjemplo(cat, Date.parse("2026-11-27T15:00:00Z"))); // siempre los mismos ejemplos
+// Novedades: solo los anotados por ese canal y sin baja; {nombre} con el nombre de pila.
+const subs = [{ id: "a", whatsapp: "099", email: "", canales: ["whatsapp"], baja: "" }, { id: "b", whatsapp: "098", canales: ["whatsapp", "correo"], email: "b@x.uy", baja: "2026-01-01" },
+  { id: "c", whatsapp: "", email: "c@x.uy", canales: ["correo", "celular"], baja: "" }];
+assert.deepStrictEqual(d.activosPor(subs, "whatsapp").map((x) => x.id), ["a"]);
+assert.deepStrictEqual(d.activosPor(subs, "correo").map((x) => x.id), ["c"]);
+assert.strictEqual(d.conNombre("Hola {nombre}! Hay ofertas.", "Ana Pérez"), "Hola Ana! Hay ofertas.");
+assert.strictEqual(d.conNombre("Hola {nombre}! Hay ofertas.", ""), "Hola! Hay ofertas.");
+// Distribuidores: tarifa sobre el precio de lista y descuento por cantidad (el tramo más alto alcanzado).
+const tar = { desc: 25, escala: [{ desde: 20, desc: 5 }, { desde: 50, desc: 10 }] };
+assert.strictEqual(d.precioDistribuidor(1000, tar, 10), 750);
+assert.strictEqual(d.precioDistribuidor(1000, tar, 20), 713); // 1000 * 0,75 * 0,95 = 712,5
+assert.strictEqual(d.precioDistribuidor(1000, tar, 80), 675);
+assert.strictEqual(d.precioDistribuidor(1000, null, 80), 1000);
+assert.deepStrictEqual(d.proximoTramo(tar, 30), { desde: 50, desc: 10 });
+assert.strictEqual(d.proximoTramo(tar, 60), null);
+const rd = d.resumenDistribuidores(db);
+assert.strictEqual(rd.length, 1);
+assert.strictEqual(rd[0].pedidos, 2);
+assert.strictEqual(rd[0].unidades, 72);
 assert.ok(db.ventas.length > 20 && db.ventas.every((x) => d.cobrado(x) <= d.totalVenta(x)));
 const r = d.resumenMes(db, "2026-11");
 assert.ok(r.vendido.UYU > 0 && r.cobrado.UYU > 0 && r.gastado.UYU > 0);
@@ -167,8 +186,38 @@ const x = require("./excel.js");
       ventas: [{ numero: "1", items: [{ cant: 2, nombre: "Pika", precio: 400 }], pagos: [{ medio: "ef", monto: 800, fecha: "2026-11-28T10:00" }], sena: true }] });
     assert.deepStrictEqual(h.map((x) => x.hoja), ["Ventas", "Medios de pago"]);
     assert.deepStrictEqual(h[0].filas, [["numero", "items", "pagos", "sena"], ["1", "2 x Pika ($400)", "Efectivo $800 2026-11-28", "SI"]]);
+    assert.deepStrictEqual(d.respaldoAHojas({ eventos: [{ nombre: "Feria", foto: "data:image/webp;base64," + "A".repeat(40000) }] })[0], { hoja: "Eventos", filas: [["nombre", "foto"], ["Feria", "(foto subida al panel)"]] });
   }
   // Stock bajo: solo con mínimo cargado y menos stock que el mínimo.
   assert.deepStrictEqual([{ minimo: 3, stock: 1 }, { minimo: 3, stock: 3 }, { minimo: 0, stock: 0 }, { minimo: 2 }, { minimo: 2, _borrado: true }].map(d.bajoMinimo), [true, false, false, true, false]);
-  console.log("admin: ok");
+  // V0.81: CSV de ventas (rango por día de Uruguay, celdas seguras para Excel) y origen de la venta.
+assert.strictEqual(d.tipoVenta({ origen: "local", canal: "Instagram" }), "Instagram");
+assert.strictEqual(d.tipoVenta({ origen: "web" }), "Tienda web");
+assert.ok(d.enRango("2026-11-30T02:00:00Z", "2026-11-29", "2026-11-29")); // 23:00 del 29 en Montevideo
+assert.ok(!d.enRango("2026-11-30T02:00:00Z", "2026-11-30", ""));
+const csv = d.aCsv([["a", "=HYPERLINK(1)", 'di "x"; y', -5, 150]]);
+assert.strictEqual(csv, "\ufeffa;'=HYPERLINK(1);\"di \"\"x\"\"; y\";-5;150");
+const filasV = d.ventasAFilas({ clientes: [{ id: "c1", nombre: "Ana", whatsapp: "099" }], usuarios: [{ id: "u1", nombre: "Jhoan" }] },
+  [{ numero: "7", fecha: "2026-11-30T15:00:00Z", origen: "local", canal: "WhatsApp", cliente: "c1", vendedor: "u1", moneda: "UYU", estado: 0, items: [{ nombre: "Gato", precio: 300, cant: 150 }], pagos: [{ monto: 1000 }] }]);
+assert.deepStrictEqual(filasV[1].slice(3, 13), ["WhatsApp", "", "Ana", "099", "Jhoan", "150 x Gato", "UYU", 45000, 1000, 44000]);
+// V0.82: comisiones venta por venta (el % que regía al vender) y CSV.
+const dbc = { clientes: [{ id: "c1", nombre: "Ana" }], usuarios: [{ id: "j", nombre: "Jhoan", comision: 10, cuenta: "jhoan" }, { id: "a", nombre: "Admin", comision: 0 }],
+  ventas: [{ numero: "1", fecha: "2026-11-10T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 1235, cant: 1 }], pagos: [] },
+    { numero: "2", fecha: "2026-11-11T15:00:00Z", vendedor: "j", comision: 5, cliente: "c1", moneda: "UYU", items: [{ precio: 1000, cant: 2 }], pagos: [] },
+    { numero: "3", fecha: "2026-12-01T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 999, cant: 1 }], pagos: [] },
+    { numero: "4", fecha: "2026-11-12T15:00:00Z", vendedor: "a", cliente: "c1", moneda: "UYU", items: [{ precio: 500, cant: 1 }], pagos: [] }] };
+const det = d.detalleComisiones(dbc, "2026-11", "j");
+assert.deepStrictEqual(det.map((x) => [x.venta.numero, x.pct, x.comision]), [["1", 10, 124], ["2", 5, 100]]);
+assert.strictEqual(d.comisiones(dbc, "2026-11").find((u) => u.id === "j").comision.UYU, 224); // mismo total que el detalle
+assert.deepStrictEqual(d.comisionesAFilas(dbc, det)[1], ["1", "2026-11-10", "Jhoan", "Ana", "UYU", 1235, 10, 124]);
+assert.strictEqual(d.detalleComisiones(dbc, "2026-11").length, 3);
+// V0.83: resultados por evento (dos cajas con el mismo nombre = una feria de dos días; el descuento no cuenta como unidad).
+const dbe = { medios: [], cajas: [{ id: "k1", abierta: "2026-11-14T17:00:00Z", evento: "Friki Fest", movimientos: [], fondo: 0 }, { id: "k2", abierta: "2026-11-15T17:00:00Z", evento: "friki fest ", movimientos: [], fondo: 0 },
+  { id: "k3", abierta: "2026-11-20T17:00:00Z", evento: "", movimientos: [], fondo: 0 }],
+  ventas: [{ caja: "k1", items: [{ id: "1", precio: 500, cant: 2 }, { id: "descuento", precio: -100, cant: 1 }], pagos: [] }, { caja: "k2", items: [{ id: "2", precio: 300, cant: 1 }], pagos: [] }, { caja: "k3", items: [{ id: "2", precio: 300, cant: 1 }], pagos: [] }] };
+assert.deepStrictEqual(d.resultadosEventos(dbe).map((x) => [x.evento, x.dias, x.ventas, x.unidades, x.total]), [["Friki Fest", 2, 2, 3, 1200]]);
+// V0.85: materiales por agotarse (con decimales: 0,5 kg de 1 kg mínimo).
+assert.ok(d.bajoMinimo({ stock: 0.5, minimo: 1 }) && !d.bajoMinimo({ stock: 3, minimo: 2 }) && !d.bajoMinimo({ stock: 0, minimo: 0 }));
+assert.strictEqual(d.datosEjemplo(cat).materiales.filter(d.bajoMinimo).length, 1);
+console.log("admin: ok");
 })();

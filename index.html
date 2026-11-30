@@ -13,8 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=0.80">
-  <script src="tema.js?v=0.80"></script>
+  <link rel="stylesheet" href="styles.css?v=0.91">
+  <script src="tema.js?v=0.91"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -64,6 +64,7 @@
         <p class="hero-sub">Proyectos personalizados y modelos listos para imprimir.</p>
         <p class="hero-tags">Anime · Videojuegos · Películas · Series · Decoración · Artículos útiles</p>
         <p>Elegí, hacé tu pedido y pagalo con Mercado Pago.</p>
+        <a id="hero-idea" class="hero-idea" target="_blank" rel="noopener">¿Tenés una idea? Contanosla</a>
       </div>
       <img src="fotos/mascota-hecho-en-aukan3d.webp" alt="" width="367" height="480" aria-hidden="true">
     </div>
@@ -110,6 +111,11 @@
     <h2 id="eventos-titulo">Próximos eventos</h2>
     <p class="seccion-intro">Vení a conocer las figuras en persona.</p>
     <div id="eventos-lista"></div>
+    <div id="eventos-pasados" class="eventos-pasados" hidden>
+      <h2 id="pasados-titulo">Eventos pasados</h2>
+      <p class="seccion-intro">Donde ya estuvimos con el stand.</p>
+      <div id="pasados-lista" class="eventos"></div>
+    </div>
   </section>
 
   <section id="galeria" class="seccion wrap" hidden aria-labelledby="galeria-titulo">
@@ -193,6 +199,11 @@
     <p class="fine izq nota-estado">Vista previa: tus datos y pedidos se guardan solo en este dispositivo. El estado lo va a actualizar Aukan3D cuando esté el sistema de pedidos.</p>
   </section>
 
+  <section class="wrap novedades-banda" aria-labelledby="novedades-t">
+    <div><h2 id="novedades-t">Enterate antes que nadie</h2><p>Ferias donde vamos a estar, descuentos y productos nuevos. Solo te escribimos si nos das permiso, y te podés dar de baja cuando quieras.</p></div>
+    <button id="ver-novedades" class="primary-sm" type="button">Quiero recibir novedades</button>
+  </section>
+
   <footer class="pie">
     <div class="wrap pie-row">
       <ul class="redes pie-redes" aria-label="Redes sociales">
@@ -230,6 +241,7 @@
       <span id="detalle-sub" class="sub"></span>
       <h2 id="detalle-nombre"></h2>
       <p id="detalle-datos" class="detalle-datos"></p>
+      <details id="detalle-ficha" class="ficha-info" hidden><summary>Ficha técnica</summary><ul id="detalle-ficha-lista"></ul></details>
       <p id="detalle-plazo" class="plazo-chip">Se imprime a pedido · listo en 3 o más días hábiles</p>
       <details id="avisame" class="avisame" hidden>
         <summary>Avisame cuando esté listo para entregar</summary>
@@ -351,6 +363,32 @@
     </div>
   </dialog>
 
+  <dialog id="novedades" class="modal novedades" aria-labelledby="novedades-titulo">
+    <form method="dialog" id="f-novedades" class="checkout novedades-body" novalidate>
+      <button class="cerrar" value="cancel" aria-label="Cerrar" formnovalidate>×</button>
+      <h2 id="novedades-titulo">Novedades de Aukan3D</h2>
+      <div id="novedades-alta">
+        <p class="fine">Elegí por dónde querés que te avisemos.</p>
+        <label>Tu nombre <input name="nombre" maxlength="60" autocomplete="given-name" required></label>
+        <fieldset class="canales"><legend>Avisarme por</legend>
+          <label class="opcion"><input type="checkbox" name="canal" value="whatsapp"> WhatsApp</label>
+          <label class="opcion"><input type="checkbox" name="canal" value="correo"> Correo</label>
+          <label class="opcion" id="canal-celular"><input type="checkbox" name="canal" value="celular"> Avisos en este celular o compu</label>
+        </fieldset>
+        <label id="nov-wa" hidden>WhatsApp <input name="whatsapp" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="099 123 456"></label>
+        <label id="nov-mail" hidden>Correo <input name="email" type="email" maxlength="120" autocomplete="email"></label>
+        <label class="trampa" aria-hidden="true">No completar <input name="web" tabindex="-1" autocomplete="off"></label>
+        <label class="opcion acepto"><input type="checkbox" name="acepto"> Acepto recibir novedades de Aukan3D (ferias, promociones y productos nuevos). Me puedo dar de baja cuando quiera.</label>
+        <p class="error" id="novedades-error" aria-live="polite"></p>
+        <button class="primary" value="ok">Anotarme</button>
+      </div>
+      <div id="novedades-listo" hidden>
+        <p id="novedades-estado"></p>
+        <button class="secundario" type="button" id="novedades-baja">Dejar de recibir novedades</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="salir" class="modal salir" aria-labelledby="salir-titulo">
     <form method="dialog" class="salir-body">
       <h2 id="salir-titulo">Cerrar sesión</h2>
@@ -366,10 +404,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=0.80"></script>
-  <script src="catalogo.js?v=0.80"></script>
-  <script src="productos.js?v=0.80"></script>
-  <script src="app.js?v=0.80"></script>
-  <script src="cuenta.js?v=0.80"></script>
+  <script src="config.js?v=0.91"></script>
+  <script src="catalogo.js?v=0.91"></script>
+  <script src="productos.js?v=0.91"></script>
+  <script src="app.js?v=0.91"></script>
+  <script src="cuenta.js?v=0.91"></script>
+  <script src="novedades.js?v=0.91"></script>
 </body>
 </html>

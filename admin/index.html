@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="../favicon.png">
-  <link rel="stylesheet" href="admin.css?v=0.80">
-  <script src="../tema.js?v=0.80"></script>
+  <link rel="stylesheet" href="admin.css?v=0.91">
+  <script src="../tema.js?v=0.91"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -34,19 +34,24 @@
     </a>
     <nav class="nav" id="nav" aria-label="Secciones">
       <a href="#panel">Panel principal</a>
+      <a href="#tareas">Tareas pendientes <span class="nav-n" id="tareas-n" hidden></span></a>
       <button type="button" class="nav-grupo" aria-expanded="false">Ventas</button>
       <a href="#ventas" data-permiso="ventas">Ventas y pedidos</a>
       <a href="#pendientes" data-permiso="pendientes">Cuentas pendientes</a>
       <a href="#clientes" data-permiso="clientes">Clientes</a>
+      <a href="#distribuidores" data-permiso="clientes">Distribuidores</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Catálogo</button>
       <a href="#productos" data-permiso="productos">Productos y precios</a>
       <a href="#stock" data-permiso="productos">Stock</a>
       <a href="#cupones" data-permiso="productos">Códigos de descuento</a>
+      <a href="#materiales" data-permiso="productos">Materiales</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Administración</button>
       <a href="#reportes" data-permiso="reportes">Estadísticas</a>
       <a href="#usuarios" data-permiso="usuarios">Usuarios y comisiones</a>
       <a href="#medios" data-permiso="medios">Medios de pago</a>
       <a href="#mensajes" data-permiso="mensajes">Mensajes de WhatsApp</a>
+      <a href="#novedades" data-permiso="mensajes">Novedades a clientes</a>
+      <a href="#eventos" data-permiso="mensajes">Eventos</a>
       <a href="#envios" data-permiso="mensajes">Entregas y envíos</a>
       <a href="#accesos" data-permiso="accesos" data-solo-servidor hidden>Accesos al panel</a>
       <a href="#respaldos" data-permiso="accesos" data-solo-servidor hidden>Respaldos</a>
@@ -96,6 +101,11 @@
           <select id="ventas-estado" aria-label="Estado"><option value="">Todos los estados</option></select>
           <select id="ventas-origen" aria-label="Origen"><option value="">Web y en persona</option><option value="web">Solo tienda web</option><option value="local">Solo en persona</option><option value="feria">Solo feria</option></select>
         </div>
+        <div class="filtros">
+          <label class="fecha-filtro">Desde <input id="ventas-desde" type="date"></label>
+          <label class="fecha-filtro">Hasta <input id="ventas-hasta" type="date"></label>
+          <button class="btn sec" type="button" id="ventas-csv">Descargar CSV</button>
+        </div>
         <div id="ventas-lista"></div>
       </section>
 
@@ -109,6 +119,8 @@
           <div class="campos dos">
             <label>Efectivo inicial <input name="fondo" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
             <label>Quién vende <select name="vendedor"></select></label>
+            <label class="todo">Evento o feria <input name="evento" maxlength="60" list="lista-eventos" autocomplete="off" placeholder="Ej. Friki Fest (opcional)"></label>
+            <datalist id="lista-eventos"></datalist>
           </div>
           <p class="error" id="abrir-error" aria-live="polite"></p>
           <button class="btn" type="submit">Abrir caja</button>
@@ -118,11 +130,17 @@
           <div class="pos-catalogo">
             <div class="filtros"><input id="pos-q" type="search" placeholder="Buscar producto" aria-label="Buscar producto"></div>
             <div class="pos-cats" id="pos-cats" role="group" aria-label="Categorías"></div>
+            <div class="pos-cats pos-subcats" id="pos-subcats" role="group" aria-label="Familias" hidden></div>
             <div class="pos-grilla" id="pos-grilla"></div>
           </div>
           <aside class="pos-ticket caja" id="pos-ticket" aria-label="Ticket">
             <div class="caja-cab"><h2>Ticket</h2><button type="button" class="link" id="pos-vaciar">Vaciar</button></div>
             <div id="pos-items"></div>
+            <div class="pos-desc">
+              <label>Descuento <select id="pos-desc-tipo"></select></label>
+              <label id="pos-desc-valor-l" hidden>Cuánto <input id="pos-desc-valor" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+            </div>
+            <p class="pos-desc-linea" id="pos-desc-linea" aria-live="polite"></p>
             <p class="pos-total"><span>Total</span><b id="pos-total">$ 0</b></p>
             <fieldset><legend>Cómo paga</legend><div class="pos-medios" id="pos-medios"></div></fieldset>
             <div id="pos-efectivo" class="pos-efectivo">
@@ -139,6 +157,13 @@
         </div>
 
         <div id="cajas-viejas"></div>
+      </section>
+
+      <section id="v-tareas" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Equipo</p><h1>Tareas pendientes</h1><p class="sub">Impresiones por hacer, modelos para mandar a clientes y lo que haya que recordar. Cuando alguien carga una, al resto le llega el aviso.</p></div>
+          <button class="btn" type="button" id="nueva-tarea">+ Nueva tarea</button></div>
+        <div class="filtros"><select id="tareas-filtro" aria-label="Mostrar"><option value="">Por hacer</option><option value="hechas">Hechas</option></select></div>
+        <div id="tareas-lista"></div>
       </section>
 
       <section id="v-pendientes" class="vista" hidden>
@@ -189,10 +214,53 @@
         <div id="cupones-lista"></div>
       </section>
 
+      <section id="v-distribuidores" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Contactos</p><h1>Distribuidores</h1><p class="sub">Tiendas que revenden nuestros productos: su tarifa, descuentos por cantidad, cuánto nos encargan y cuánto ganamos con cada una.</p></div>
+          <div class="botones-fila"><a class="btn sec" id="abrir-portal" target="_blank" rel="noopener">Ver el portal</a><button class="btn" type="button" id="nuevo-distribuidor">+ Distribuidor</button></div></div>
+        <div class="filtros"><select id="dist-periodo" aria-label="Período"><option value="mes">Este mes</option><option value="anio">Este año</option><option value="">Todo</option></select></div>
+        <div id="distribuidores-lista"></div>
+        <p class="sub chico">En una venta nueva, al elegir un distribuidor como cliente, los precios salen solos con su tarifa y el descuento por cantidad. La ganancia usa el costo cargado en cada producto.</p>
+      </section>
+
+      <section id="v-materiales" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Materiales</h1><p class="sub">Filamentos e insumos (pegamento, argollas, pintura…): a quién se compraron, cuánto costaron y cuánto queda. Con un mínimo, el panel avisa cuando está por agotarse.</p></div>
+          <button class="btn" type="button" id="nuevo-material">+ Material</button></div>
+        <div class="filtros"><select id="materiales-filtro" aria-label="Mostrar"><option value="">Todos</option><option value="Filamento">Filamentos</option><option value="Otro insumo">Otros insumos</option><option value="bajo">Por agotarse</option></select></div>
+        <div id="materiales-lista"></div>
+      </section>
+
       <section id="v-medios" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Configuración</p><h1>Medios de pago</h1><p class="sub">Efectivo, transferencias, Mercado Pago y los que quieras, con su QR.</p></div>
           <button class="btn" type="button" id="nuevo-medio">+ Agregar medio</button></div>
         <div id="medios-lista" class="tarjetas"></div>
+      </section>
+
+      <section id="v-eventos" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Tienda</p><h1>Eventos</h1><p class="sub">Ferias y eventos donde va el stand. Los próximos se ven en el inicio de la tienda y en "Eventos". Cuando termina el último día, o si lo marcás como pasado, se muestra en "Eventos pasados".</p></div>
+          <button class="btn" type="button" id="nuevo-evento">+ Evento</button></div>
+        <div class="filtros"><select id="eventos-filtro" aria-label="Mostrar"><option value="">Todos</option><option value="proximos">Próximos</option><option value="pasados">Pasados</option></select></div>
+        <div id="eventos-panel"></div>
+      </section>
+
+      <section id="v-novedades" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Clientes</p><h1>Novedades a clientes</h1><p class="sub">Ferias, promociones y productos nuevos para quienes se anotaron en la tienda ("Quiero recibir novedades") y aceptaron recibirlas.</p></div></div>
+        <div class="kpis" id="novedades-kpis"></div>
+        <form id="f-novedad" class="caja novedad-form" novalidate>
+          <h2>Nueva novedad</h2>
+          <div class="campos dos">
+            <label>Tipo <select name="tipo"><option>Feria o evento</option><option>Descuento o promoción</option><option>Producto nuevo</option><option>Otro</option></select></label>
+            <label>Al tocarla abre <select name="url"><option value="">La tienda</option><option value="#eventos">Eventos</option></select></label>
+            <label class="todo">Título <input name="titulo" maxlength="80" required></label>
+            <label class="todo">Mensaje <textarea name="texto" maxlength="300" rows="3" required></textarea></label>
+          </div>
+          <p class="sub chico">Cambiá lo que está entre corchetes. {nombre} se reemplaza por el nombre de cada cliente en WhatsApp.</p>
+          <p class="error" id="novedad-error" aria-live="polite"></p>
+          <div class="botones-fila" id="novedad-botones"></div>
+        </form>
+        <h2 class="titulo-seccion">Anotados</h2>
+        <div id="suscriptores-lista"></div>
+        <h2 class="titulo-seccion">Enviadas</h2>
+        <div id="novedades-hist"></div>
       </section>
 
       <section id="v-mensajes" class="vista" hidden>
@@ -254,7 +322,7 @@
       <section id="v-usuarios" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Equipo</p><h1>Usuarios y comisiones</h1><p class="sub">Ventas y comisión de cada vendedor en el mes elegido.</p></div>
           <button class="btn" type="button" id="nuevo-usuario">+ Nuevo usuario</button></div>
-        <div class="filtros"><input id="usuarios-mes" type="month" aria-label="Mes"></div>
+        <div class="filtros"><input id="usuarios-mes" type="month" aria-label="Mes"><button class="btn sec" type="button" id="comisiones-csv">Descargar CSV del mes</button></div>
         <div id="usuarios-lista"></div>
       </section>
 
@@ -309,7 +377,7 @@
           <div class="caja"><h2 id="serie-t">Ventas por día</h2><p class="sub" id="serie-sub">Pesos vendidos</p><div id="rep-serie"></div></div>
         </div>
         <div role="tabpanel" id="rep-ventas" aria-labelledby="tab-ventas" hidden>
-          <div class="caja"><h2>Ventas por tipo</h2><p class="sub">Pesos vendidos según de dónde vino la venta</p><div id="por-origen"></div></div>
+          <div class="caja"><h2>Ventas por origen</h2><p class="sub">Pesos vendidos según de dónde vino el cliente</p><div id="por-origen"></div></div>
           <div class="grilla">
             <div class="caja"><h2>Cobrado por forma de pago</h2><p class="sub">Pesos cobrados en el período</p><div id="por-medio"></div></div>
             <div class="caja"><h2>Ventas por categoría</h2><p class="sub">Pesos vendidos en el período</p><div id="por-cat"></div></div>
@@ -348,6 +416,7 @@
       <label>Vendedor <select name="vendedor" required></select></label>
       <label>Moneda <select name="moneda"><option value="UYU">Pesos uruguayos ($)</option><option value="USD">Dólares (USD)</option></select></label>
       <label>Entrega <select name="entrega"><option>Retiro coordinado</option><option>En la feria</option><option>Envío por agencia</option></select></label>
+      <label>¿De dónde vino? <select name="canal"><option value="">En persona o no sé</option><option>Instagram</option><option>Facebook Marketplace</option><option>WhatsApp</option><option>TikTok</option><option>Recomendación</option><option>Distribuidor</option><option>Otro</option></select></label>
     </div>
     <fieldset class="items-venta"><legend>Productos</legend>
       <div class="agregar-item">
@@ -358,6 +427,7 @@
       <p class="error" id="venta-item-error" aria-live="polite"></p>
       <table class="tabla"><thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th><th><span class="sr">Quitar</span></th></tr></thead><tbody id="venta-items"></tbody>
         <tfoot><tr><td colspan="3">Total</td><td class="num" id="venta-total">$ 0</td><td></td></tr></tfoot></table>
+      <p class="sub chico" id="venta-dist" hidden></p>
     </fieldset>
     <div class="campos dos">
       <label>Pago ahora <input name="pago" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
@@ -367,6 +437,119 @@
     <label class="campo-solo">Nota interna <input name="nota" maxlength="200" placeholder="Color, tamaño, fecha de entrega…"></label>
     <p class="error" id="venta-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok" id="guardar-venta">Guardar venta</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-distribuidor" class="ventana" aria-labelledby="d-distribuidor-t">
+  <form method="dialog" id="f-distribuidor" novalidate>
+    <header><h2 id="d-distribuidor-t">Distribuidor</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos dos">
+      <label class="todo" id="dist-existente-l">¿Ya es cliente? <select name="existente"></select></label>
+      <label>Nombre de la tienda <input name="nombre" required maxlength="80" autocomplete="off"></label>
+      <label>WhatsApp <input name="whatsapp" inputmode="tel" maxlength="20" placeholder="099 123 456"></label>
+      <label>Correo <input name="email" type="email" maxlength="120"></label>
+      <label>Ciudad o barrio <input name="zona" maxlength="80"></label>
+      <label class="todo">Tarifa: descuento sobre el precio de la tienda (%) <input name="desc" type="number" min="0" max="90" step="1" inputmode="numeric" placeholder="Ej. 25"></label>
+    </div>
+    <fieldset class="ficha-form"><legend>Descuento por cantidad (opcional)</legend>
+      <p class="sub chico">Se suma a la tarifa según las unidades del pedido. Ej.: desde 50 unidades, 10 % más.</p>
+      <div class="campos dos" id="dist-escala"></div>
+    </fieldset>
+    <p class="error" id="distribuidor-error" aria-live="polite"></p>
+    <footer><button class="btn sec peligro" type="button" id="quitar-distribuidor" hidden>Dejar de ser distribuidor</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-acceso" class="ventana" aria-labelledby="d-acceso-t">
+  <form method="dialog" id="f-acceso" novalidate>
+    <header><h2 id="d-acceso-t">Acceso al portal</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div id="acceso-pedir" class="campos">
+      <p class="sub">El distribuidor entra con este usuario al portal, ve sus precios y hace pedidos. Los pedidos llegan a Ventas como pedidos nuevos.</p>
+      <label>Usuario <input name="usuario" maxlength="30" autocapitalize="none" placeholder="Ej. eltrompo"></label>
+    </div>
+    <div id="acceso-listo" class="campos" hidden>
+      <p class="sub">Mandale estos datos. La contraseña es temporal: se muestra una sola vez y al entrar le pide elegir otra.</p>
+      <pre class="acceso-datos" id="acceso-texto"></pre>
+    </div>
+    <p class="error" id="acceso-error" aria-live="polite"></p>
+    <footer id="acceso-pie"></footer>
+  </form>
+</dialog>
+
+<dialog id="d-nov-wa" class="ventana" aria-labelledby="d-nov-wa-t">
+  <form method="dialog" novalidate>
+    <header><h2 id="d-nov-wa-t">Mandar por WhatsApp</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <p class="sub">Tocá "Enviar" en cada uno: se abre WhatsApp con el mensaje listo. WhatsApp no permite mandarlo a todos de una vez sin su servicio pago para empresas.</p>
+    <ul id="nov-wa-lista" class="nov-wa-lista"></ul>
+    <footer><button class="btn" value="cancel">Listo</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-evento" class="ventana" aria-labelledby="d-evento-t">
+  <form method="dialog" id="f-evento" novalidate>
+    <header><h2 id="d-evento-t">Evento</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos dos evento-form">
+      <label class="todo">Nombre <input name="nombre" required maxlength="80" placeholder="Ej. Friki Fest"></label>
+      <label>Primer día <input name="desde" type="date" required></label>
+      <label>Último día <input name="hasta" type="date" aria-describedby="evento-fechas"></label>
+      <p class="sub chico todo" id="evento-fechas" aria-live="polite"></p>
+      <label>Horario <input name="horario" maxlength="80" placeholder="Ej. de 14 a 20 h"></label>
+      <label>Lugar <input name="lugar" maxlength="120" placeholder="Ej. Espacio Modelo"></label>
+      <label class="todo">Ubicación para el mapa <input name="mapa" maxlength="160" placeholder="Dirección, ej. Av. Rivera 3275, Montevideo"></label>
+      <label class="todo">Dato destacado <input name="detalle" maxlength="120" placeholder="Ej. Entrada gratuita"></label>
+      <div class="foto-sube afiche-sube todo">
+        <p class="etiqueta">Afiche o foto</p>
+        <label class="foto-caja" for="afiche-input"><img id="afiche-prev" alt="" hidden><span id="afiche-vacio">+ Elegir afiche</span></label>
+        <input id="afiche-input" type="file" accept="image/jpeg,image/png,image/webp" class="sr">
+        <p class="sub chico" id="afiche-estado"></p>
+      </div>
+      <label class="check todo"><input type="checkbox" name="pasado"> Ya pasó: mostrarlo en "Eventos pasados" (sin esto pasa solo después del último día)</label>
+      <label class="check todo"><input type="checkbox" name="oculto"> No mostrarlo en la tienda</label>
+    </div>
+    <p class="error" id="evento-error" aria-live="polite"></p>
+    <footer><button class="btn sec peligro" type="button" id="borrar-evento" hidden>Borrar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-material" class="ventana" aria-labelledby="d-material-t">
+  <form method="dialog" id="f-material" novalidate>
+    <header><h2 id="d-material-t">Material</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos dos">
+      <label>Tipo <select name="tipo"><option>Filamento</option><option>Otro insumo</option></select></label>
+      <label>Nombre <input name="nombre" required maxlength="60" placeholder="Ej. PLA negro o Pegamento"></label>
+      <label>Material <input name="material" maxlength="30" list="lista-materiales" placeholder="Ej. PLA, PETG"></label>
+      <label>Color <input name="color" maxlength="30" placeholder="Ej. Negro"></label>
+      <label class="todo">Distribuidor donde se compró <input name="proveedor" maxlength="60" list="lista-proveedores" placeholder="Ej. Filamentos UY"></label>
+      <datalist id="lista-proveedores"></datalist>
+      <label>Costo de compra ($) <input name="costo" type="number" min="0" step="1" inputmode="numeric" placeholder="Por unidad de medida"></label>
+      <label>Se mide en <select name="unidad"><option value="kg">Kilos (kg)</option><option value="g">Gramos (g)</option><option value="m">Metros (m)</option><option value="ml">Mililitros (ml)</option><option value="unidad">Unidades</option></select></label>
+      <label>Stock disponible <input name="stock" type="number" min="0" step="0.1" inputmode="decimal" placeholder="0"></label>
+      <label>Avisar con menos de <input name="minimo" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Sin aviso"></label>
+    </div>
+    <p class="error" id="material-error" aria-live="polite"></p>
+    <footer><button class="btn sec peligro" type="button" id="borrar-material" hidden>Borrar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-tarea" class="ventana" aria-labelledby="d-tarea-t">
+  <form method="dialog" id="f-tarea" novalidate>
+    <header><h2 id="d-tarea-t">Nueva tarea</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos">
+      <label>Qué hay que hacer <input name="titulo" required maxlength="100" placeholder="Ej. Imprimir 3 llaveros de Pikachu"></label>
+      <label>Tipo <select name="tipo"><option>Impresión</option><option>Enviar modelo</option><option>Otro</option></select></label>
+      <label>Para cuándo (opcional) <input name="para" type="date"></label>
+      <label>Detalle (opcional) <input name="detalle" maxlength="300" placeholder="Color, cliente, medidas…"></label>
+    </div>
+    <p class="error" id="tarea-error" aria-live="polite"></p>
+    <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-comisiones" class="ventana ancha" aria-labelledby="d-comisiones-t">
+  <form method="dialog">
+    <header><h2 id="d-comisiones-t">Comisiones</h2><button class="x" value="cancel" aria-label="Cerrar">×</button></header>
+    <div id="comisiones-cuerpo"></div>
+    <footer><button class="btn sec" value="cancel">Cerrar</button><button class="btn" type="button" id="comisiones-csv-uno">Descargar CSV</button></footer>
   </form>
 </dialog>
 
@@ -477,7 +660,8 @@
       <div id="carga-minis" class="carga-minis"></div>
       <label>O pegá una lista, un producto por renglón: nombre; costo; stock <textarea name="lista" rows="4" placeholder="Pikachu gorra; 300; 2&#10;Llavero Eevee; 80"></textarea></label>
       <div class="campos dos">
-        <label>Categoría para todos <input name="categoria" list="lista-cats" maxlength="40" required></label>
+        <label>Categoría para todos <select name="categoria" required></select></label>
+        <label hidden>Nombre de la categoría nueva <input name="catNueva" maxlength="40"></label>
         <label>Subcategoría <input name="subcategoria" maxlength="40" placeholder="Opcional"></label>
       </div>
     </div>
@@ -502,9 +686,9 @@
     <div class="producto-form">
       <div class="campos dos">
         <label class="todo">Nombre <input name="nombre" required maxlength="80"></label>
-        <label>Categoría <input name="categoria" list="lista-cats" required maxlength="40"></label>
+        <label>Categoría <select name="categoria" required></select></label>
+        <label hidden>Nombre de la categoría nueva <input name="catNueva" maxlength="40"></label>
         <label>Subcategoría <input name="subcategoria" maxlength="40" placeholder="Opcional"></label>
-        <datalist id="lista-cats"></datalist>
         <label>Costo ($) <input name="costo" type="number" min="0" step="1" inputmode="numeric" placeholder="Lo que te cuesta hacerlo"></label>
         <label>Ganancia sobre el costo (%) <input name="ganancia" type="number" step="1" inputmode="numeric" placeholder="Ej. 150"></label>
         <label>Precio ($) <input name="precio" type="number" min="0" step="1" inputmode="numeric" placeholder="Vacío = Consultar"></label>
@@ -512,8 +696,25 @@
         <label>Stock listo <input name="stock" type="number" min="0" step="1" inputmode="numeric" placeholder="0 = a pedido"></label>
         <label>Stock mínimo <input name="minimo" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin alerta"></label>
         <label>Tamaño <input name="tamano" maxlength="40" placeholder="Ej. 12 cm de alto"></label>
-        <label>Material <input name="material" maxlength="40" placeholder="Ej. PLA"></label>
+        <label>Material <input name="material" maxlength="40" list="lista-materiales" placeholder="Ej. PLA"></label>
         <label class="check todo"><input name="activo" type="checkbox"> Se muestra en la tienda</label>
+        <fieldset class="ficha-form todo"><legend>Ficha técnica</legend>
+          <div class="campos dos">
+            <label>Peso (gramos) <input name="gramos" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 120"></label>
+            <label>Filamento (metros) <input name="metros" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Ej. 40"></label>
+            <label>Tiempo de impresión (horas) <input name="horas" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+            <label>y minutos <input name="minutos" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label>
+            <label>Cantidad de colores <input name="colores" type="number" min="0" step="1" inputmode="numeric" placeholder="Ej. 3"></label>
+          </div>
+          <p class="etiqueta" id="tonos-t">Colores que usa <span class="sub chico">(tocá para elegir)</span></p>
+          <div class="tonos" id="ficha-tonos" role="group" aria-labelledby="tonos-t"></div>
+          <div class="tono-nuevo"><input id="tono-nuevo" maxlength="24" placeholder="Otro color, ej. Verde agua" aria-label="Otro color"><button type="button" class="btn sec chico" id="tono-agregar">Agregar</button></div>
+          <p class="etiqueta">Se ve en la tienda (botón "Ficha técnica")</p>
+          <div class="checks"><label class="check"><input type="checkbox" name="pub" value="gramos"> Peso</label><label class="check"><input type="checkbox" name="pub" value="metros"> Filamento</label>
+            <label class="check"><input type="checkbox" name="pub" value="minutos"> Tiempo</label><label class="check"><input type="checkbox" name="pub" value="colores"> Colores</label></div>
+          <p class="etiqueta">Materiales que usa</p>
+          <div class="checks" id="producto-materiales"></div>
+        </fieldset>
       </div>
       <div class="foto-sube">
         <p class="etiqueta">Foto</p>
@@ -564,6 +765,9 @@
       <label>Nombre <input name="nombre" required maxlength="60"></label>
       <label>Rol <select name="rol"><option>Vendedor</option><option>Administrador</option></select></label>
       <label>Comisión (%) <input name="comision" type="number" min="0" max="100" step="0.5" value="10" inputmode="decimal"></label>
+      <label>Cuenta del panel (opcional) <input name="cuenta" maxlength="30" list="lista-cuentas" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ej. jhoan"></label>
+      <datalist id="lista-cuentas"></datalist>
+      <p class="sub chico">El usuario con que entra al panel. Así, cada venta que cargue queda a su nombre sola, con su comisión.</p>
     </div>
     <p class="error" id="usuario-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
@@ -661,17 +865,17 @@
 <div id="notis" class="notis" role="dialog" aria-label="Pedidos nuevos" hidden>
   <div class="notis-cab"><h2>Pedidos nuevos</h2><button type="button" class="link" id="notis-todo">Marcar todo como visto</button></div>
   <div id="notis-lista"></div>
-  <button type="button" class="btn sec chico" id="notis-permiso" hidden>Avisarme también en otras pestañas</button>
+  <button type="button" class="btn sec chico" id="notis-permiso" hidden>Avisarme aunque el panel esté cerrado</button>
 </div>
 
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=0.80"></script>
-<script src="../productos.js?v=0.80"></script>
-<script src="../catalogo.js?v=0.80"></script>
-<script src="datos.js?v=0.80"></script>
-<script src="excel.js?v=0.80"></script>
-<script src="admin.js?v=0.80"></script>
+<script src="../config.js?v=0.91"></script>
+<script src="../productos.js?v=0.91"></script>
+<script src="../catalogo.js?v=0.91"></script>
+<script src="datos.js?v=0.91"></script>
+<script src="excel.js?v=0.91"></script>
+<script src="admin.js?v=0.91"></script>
 </body>
 </html>

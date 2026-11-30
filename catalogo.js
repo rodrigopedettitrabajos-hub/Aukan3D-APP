@@ -42,6 +42,7 @@ function productosDesdeCsv(text) {
       activo: !/^(no|false|0)$/i.test(col(r, "activo")),
       tamano: col(r, "tamano"), // opcional, ej. "12 cm de alto"
       material: col(r, "material"), // opcional, ej. "PLA"
+      ficha: col(r, "ficha").split("|").map((x) => x.trim()).filter(Boolean), // datos públicos de la ficha técnica
     }))
     .map((p) => ({ ...p, foto: p.fotos[0] || "" })) // sin precio = "Consultar"
     .filter((p) => p.id && p.nombre && p.activo);
@@ -109,5 +110,30 @@ function textosEnvio(d = {}) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
+// Eventos: los de config.js más los del panel (si tienen el mismo nombre, manda el del panel; uno oculto en el panel tapa al de config.js).
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+function textoFechas(ev, conAnio = false) {
+  const a = ev.desde || ev.hasta, b = ev.hasta || a;
+  if (!a) return ev.fecha || "";
+  const [ya, ma, da] = a.split("-").map(Number), [yb, mb, db] = b.split("-").map(Number);
+  const mes = (m) => MESES[m - 1], anio = (y) => (conAnio ? ` de ${y}` : "");
+  if (a >= b) return `${da} de ${mes(ma)}${anio(ya)}`;
+  if (ya === yb && ma === mb) return `${da} ${db === da + 1 ? "y" : "al"} ${db} de ${mes(ma)}${anio(ya)}`;
+  if (ya === yb) return `${da} de ${mes(ma)} al ${db} de ${mes(mb)}${anio(ya)}`;
+  return `${da} de ${mes(ma)} de ${ya} al ${db} de ${mes(mb)} de ${yb}`;
+}
+const claveEvento = (ev) => normalizar(String(ev.nombre || "").trim());
+function unirEventos(config = [], panel = []) {
+  const delPanel = new Set(panel.map(claveEvento));
+  return [...panel, ...config.filter((ev) => !delPanel.has(claveEvento(ev)))].filter((ev) => ev.nombre && !ev.oculto);
+}
+// Pasó si se marcó en el panel o si ya terminó su último día (hoy = AAAA-MM-DD).
+function separarEventos(lista, hoy) {
+  const fin = (ev) => ev.hasta || ev.desde || "";
+  const pasado = (ev) => ev.pasado || (fin(ev) && fin(ev) < hoy);
+  return { proximos: lista.filter((ev) => !pasado(ev)).sort((x, y) => (x.desde || fin(x)).localeCompare(y.desde || fin(y))),
+    pasados: lista.filter(pasado).sort((x, y) => fin(y).localeCompare(fin(x))) };
+}
+
+if (typeof module !== "undefined") module.exports = { textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
   leerPerfil, guardarPerfil, leerPedidos, guardarPedidos, guardarPedido, olvidarCuenta };
