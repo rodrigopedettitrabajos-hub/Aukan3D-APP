@@ -503,6 +503,7 @@ function comprobante(p) {
   window.print();
 }
 const waLink = (texto) => `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(texto)}`;
+$("#hero-idea").href = waLink("¡Hola! Tengo una idea para un producto personalizado: ");
 
 function terminar(form) {
   carrito.clear(); cupon = null;

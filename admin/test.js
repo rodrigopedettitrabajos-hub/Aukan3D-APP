@@ -170,5 +170,15 @@ const x = require("./excel.js");
   }
   // Stock bajo: solo con mínimo cargado y menos stock que el mínimo.
   assert.deepStrictEqual([{ minimo: 3, stock: 1 }, { minimo: 3, stock: 3 }, { minimo: 0, stock: 0 }, { minimo: 2 }, { minimo: 2, _borrado: true }].map(d.bajoMinimo), [true, false, false, true, false]);
-  console.log("admin: ok");
+  // V0.81: CSV de ventas (rango por día de Uruguay, celdas seguras para Excel) y origen de la venta.
+assert.strictEqual(d.tipoVenta({ origen: "local", canal: "Instagram" }), "Instagram");
+assert.strictEqual(d.tipoVenta({ origen: "web" }), "Tienda web");
+assert.ok(d.enRango("2026-11-30T02:00:00Z", "2026-11-29", "2026-11-29")); // 23:00 del 29 en Montevideo
+assert.ok(!d.enRango("2026-11-30T02:00:00Z", "2026-11-30", ""));
+const csv = d.aCsv([["a", "=HYPERLINK(1)", 'di "x"; y', -5, 150]]);
+assert.strictEqual(csv, "\ufeffa;'=HYPERLINK(1);\"di \"\"x\"\"; y\";-5;150");
+const filasV = d.ventasAFilas({ clientes: [{ id: "c1", nombre: "Ana", whatsapp: "099" }], usuarios: [{ id: "u1", nombre: "Jhoan" }] },
+  [{ numero: "7", fecha: "2026-11-30T15:00:00Z", origen: "local", canal: "WhatsApp", cliente: "c1", vendedor: "u1", moneda: "UYU", estado: 0, items: [{ nombre: "Gato", precio: 300, cant: 150 }], pagos: [{ monto: 1000 }] }]);
+assert.deepStrictEqual(filasV[1].slice(3, 12), ["WhatsApp", "Ana", "099", "Jhoan", "150 x Gato", "UYU", 45000, 1000, 44000]);
+console.log("admin: ok");
 })();

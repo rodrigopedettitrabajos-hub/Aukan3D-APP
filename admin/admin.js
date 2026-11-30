@@ -342,7 +342,7 @@ const opMp = (id, texto = `MP ${id}`) => el("button", { type: "button", classNam
 const opsMp = (v) => v.pagos.filter((p) => p.mp).map((p) => opMp(p.mp));
 function filaVenta(v, extra = []) {
   const tr = el("tr", { className: "clic", tabIndex: 0, ariaLabel: `Abrir pedido ${v.numero}` },
-    td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: ORIGEN[v.origen] || "En persona" }))),
+    td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: tipoVenta(v) }))),
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
     td(el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
     td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, pastilla(v), ...opsMp(v)) : pastilla(v)), ...extra);
@@ -393,12 +393,22 @@ PINTAR.panel = () => {
 
 // --- Ventas ---
 $("#ventas-estado").append(...ESTADOS.map((e, i) => el("option", { value: i, textContent: e })), el("option", { value: "saldo", textContent: "Con saldo pendiente" }));
-for (const id of ["#ventas-q", "#ventas-estado", "#ventas-origen"]) $(id).addEventListener("input", () => PINTAR.ventas());
-PINTAR.ventas = () => {
+for (const id of ["#ventas-q", "#ventas-estado", "#ventas-origen", "#ventas-desde", "#ventas-hasta"]) $(id).addEventListener("input", () => PINTAR.ventas());
+const ventasFiltradas = () => {
   const q = normalizar($("#ventas-q").value.trim()), est = $("#ventas-estado").value, org = $("#ventas-origen").value;
-  const lista = db.ventas.filter((v) => (!org || v.origen === org)
+  return db.ventas.filter((v) => (!org || v.origen === org) && enRango(v.fecha, $("#ventas-desde").value, $("#ventas-hasta").value)
     && (est === "" || (est === "saldo" ? saldo(v) > 0 : v.estado === +est))
     && (!q || normalizar([v.numero, cliente(v.cliente).nombre, ...v.items.map((i) => i.nombre)].join(" ")).includes(q)));
+};
+// El CSV baja exactamente lo que se ve con los filtros (fechas, estado, origen y búsqueda).
+$("#ventas-csv").addEventListener("click", () => {
+  const lista = ventasFiltradas();
+  if (!lista.length) return avisar("No hay ventas con esos filtros para descargar.");
+  const d = $("#ventas-desde").value, h = $("#ventas-hasta").value;
+  bajarArchivo(new Blob([aCsv(ventasAFilas(db, lista))], { type: "text/csv;charset=utf-8" }), `ventas-aukan3d${d ? "-desde-" + d : ""}${h ? "-hasta-" + h : ""}.csv`);
+});
+PINTAR.ventas = () => {
+  const lista = ventasFiltradas();
   $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante"], lista.map((v) => filaVenta(v, [celdaComprobante(v)])), "No hay ventas con esos filtros.", "t-ventas"));
 };
 
@@ -413,7 +423,7 @@ function imprimirPedido(numero, formato = leerLocal(FORMATO) || "a4", extra = {}
   $("#imprimir").className = ticket ? "ticket80" : "";
   $("#imprimir").replaceChildren(
     el("header", {}, el("img", { src: "../logo-comprobante.webp", alt: "" }), el("div", {}, el("h1", { textContent: ticket ? "AUKAN3D" : `Pedido N° ${v.numero}` }),
-      el("p", { textContent: ticket ? `Venta N° ${v.numero} · ${hora}` : `${fecha(v.fecha)} · ${ORIGEN[v.origen] || "En persona"} · ${ESTADOS[v.estado]}` }))),
+      el("p", { textContent: ticket ? `Venta N° ${v.numero} · ${hora}` : `${fecha(v.fecha)} · ${tipoVenta(v)} · ${ESTADOS[v.estado]}` }))),
     v.origen === "feria" && ticket ? "" : el("div", { className: "bloque" }, el("h2", { textContent: "Cliente" }), el("p", { textContent: c.nombre || "—" }),
       c.whatsapp ? el("p", { textContent: `WhatsApp ${c.whatsapp}` }) : "", v.entrega ? el("p", { textContent: `Entrega: ${v.entrega}` }) : ""),
     el("h2", { textContent: "Productos" }),
@@ -467,7 +477,7 @@ function abrirDetalle(numero) {
       el("p", {}, el("b", { textContent: `Pasó a ${i18nEstado(v)}. ` }), "Avisale al cliente:"), el("p", { className: "sub chico", textContent: avisoEstado }),
       el("a", { className: "btn chico", href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(avisoEstado)}`, target: "_blank", rel: "noopener",
         textContent: "Avisarle por WhatsApp", onclick: () => { recienCambiado = null; setTimeout(() => abrirDetalle(v.numero), 300); } })) : "",
-    el("p", { className: "sub", textContent: `${fecha(v.fecha)} · ${ORIGEN[v.origen] || "En persona"}${usuario(v.vendedor) ? ` · Vendió ${usuario(v.vendedor).nombre}` : ""} · ${v.entrega}` }),
+    el("p", { className: "sub", textContent: `${fecha(v.fecha)} · ${tipoVenta(v)}${usuario(v.vendedor) ? ` · Vendió ${usuario(v.vendedor).nombre}` : ""} · ${v.entrega}` }),
     el("h3", { textContent: "Estado" }), el("p", { className: "sub chico", textContent: "Tocá un paso para cambiarlo." }), pasos,
     el("div", { className: "detalle-grid" },
       el("div", {}, el("h3", { textContent: "Cliente" }), el("p", { textContent: c.nombre }),
@@ -668,7 +678,8 @@ function productoPorNombre(t) {
 function pintarItemsVenta() {
   const usd = fv.moneda.value === "USD";
   $("#venta-items").replaceChildren(...itemsVenta.map((it, n) => el("tr", {}, td(it.nombre),
-    td(el("input", { type: "number", min: 1, max: 99, value: it.cant, className: "mini", ariaLabel: `Cantidad de ${it.nombre}`, oninput: (e) => { it.cant = Math.min(Math.max(+e.target.value || 1, 1), 99); total(); } }), "num"),
+    td(el("input", { type: "number", min: 1, max: MAX_CANT, step: 1, value: it.cant, className: "mini", ariaLabel: `Cantidad de ${it.nombre}`, oninput: (e) => { it.cant = Math.min(Math.max(Math.round(+e.target.value || 1), 1), MAX_CANT); total(); },
+      onchange: (e) => (e.target.value = it.cant) }), "num"),
     td(el("input", { type: "number", min: 0, value: it.precio, className: "mini", ariaLabel: `Precio de ${it.nombre}`, step: 1, oninput: (e) => { it.precio = Math.max(Math.round(+e.target.value || 0), 0); total(); },
       onchange: (e) => (e.target.value = it.precio) }), "num"),
     td("", "num sub-item"),
@@ -680,7 +691,7 @@ function pintarItemsVenta() {
   total();
 }
 function abrirVenta() {
-  const borrador = itemsVenta ? { cliente: fv.cliente.value, vendedor: fv.vendedor.value, medio: fv.medio.value } : null;
+  const borrador = itemsVenta ? { cliente: fv.cliente.value, vendedor: fv.vendedor.value, medio: fv.medio.value, canal: fv.canal.value } : null;
   if (!borrador) { fv.reset(); itemsVenta = []; }
   fv.cliente.replaceChildren(el("option", { value: "", textContent: "Elegí un cliente" }), el("option", { value: "nuevo", textContent: "+ Cliente nuevo…" }),
     ...[...db.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((c) => el("option", { value: c.id, textContent: c.nombre })));
@@ -698,7 +709,7 @@ function agregarItem() {
   const p = productoPorNombre(fv.buscar.value);
   if (!p) { $("#venta-item-error").textContent = fv.buscar.value.trim() ? "Elegí el producto de la lista (hay nombres repetidos, como ANGEL o PIKACHU)." : ""; return; }
   const ya = itemsVenta.find((i) => i.id === p.id);
-  if (ya) ya.cant = Math.min(ya.cant + 1, 99);
+  if (ya) ya.cant = Math.min(ya.cant + 1, MAX_CANT);
   else itemsVenta.push({ id: p.id, nombre: p.nombre, cant: 1, precio: fv.moneda.value === "USD" ? 0 : p.precio });
   fv.buscar.value = "";
   $("#venta-item-error").textContent = p.precio ? "" : `${p.nombre} no tiene precio en el catálogo: ponelo a mano.`;
@@ -728,7 +739,7 @@ fv.addEventListener("submit", (e) => {
   if (itemsVenta.some((i) => !(i.precio > 0))) return error("Hay productos sin precio.");
   if (API && reservado == null) { reservarNumero(); return error("Esperá un segundo: estamos pidiendo el número de venta."); }
   const v = { numero: numeroVenta(), fecha: new Date().toISOString(), origen: "local", cliente: fv.cliente.value, vendedor: fv.vendedor.value,
-    moneda: fv.moneda.value, items: itemsVenta.map((i) => ({ ...i })), pagos: [], estado: 0, sena: true, entrega: fv.entrega.value, nota: fv.nota.value.trim(),
+    moneda: fv.moneda.value, items: itemsVenta.map((i) => ({ ...i })), pagos: [], estado: 0, sena: true, entrega: fv.entrega.value, nota: fv.nota.value.trim(), canal: fv.canal.value,
     comision: usuario(fv.vendedor.value)?.comision ?? 0 };
   const pago = Math.round(+fv.pago.value || 0);
   if (pago < 0 || pago > totalVenta(v)) { if (API) reservado = v.numero; else db.ultimo--; return error(`El pago tiene que ser entre 0 y ${plata(totalVenta(v), v.moneda)}.`); }
@@ -747,7 +758,7 @@ const ticket = new Map(); // id de producto -> cantidad
 let feriaCat = "", feriaMedio = "";
 const productoDe = (id) => db.productos.find((p) => p.id === id);
 const totalTicket = () => [...ticket].reduce((s, [id, n]) => s + (productoDe(id)?.precio || 0) * n, 0);
-const ORIGEN = { web: "Tienda web", local: "En persona", feria: "Feria" };
+const MAX_CANT = 9999; // ventas del panel: por mayor pasan de 99 (la tienda web sigue en 99)
 
 $("#f-abrir").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -759,7 +770,7 @@ $("#f-abrir").addEventListener("submit", (e) => {
 });
 
 function sumarAlTicket(id, n) {
-  const p = productoDe(id), cant = Math.min(Math.max((ticket.get(id) || 0) + n, 0), 99);
+  const p = productoDe(id), cant = Math.min(Math.max((ticket.get(id) || 0) + n, 0), MAX_CANT);
   if (!p) return;
   if (cant) ticket.set(id, cant); else ticket.delete(id);
   pintarTicket(); marcarGrilla();
@@ -1249,11 +1260,11 @@ const fp = $("#f-producto");
 function abrirProducto(p) {
   productoEdit = p; fotoNueva = null;
   fp.reset();
-  for (const k of ["nombre", "categoria", "subcategoria", "tamano", "material"]) fp[k].value = p?.[k] || "";
+  for (const k of ["nombre", "subcategoria", "tamano", "material"]) fp[k].value = p?.[k] || "";
+  llenarCategorias(fp, p?.categoria);
   fp.precio.value = p?.precio || ""; fp.stock.value = p?.stock || ""; fp.costo.value = p?.costo || ""; fp.minimo.value = p?.minimo || "";
   fp.ganancia.value = p ? gananciaPct(p) ?? "" : ""; gananciaForm();
   fp.activo.checked = p ? p.activo : true;
-  $("#lista-cats").replaceChildren(...cats().map((c) => el("option", { value: c })));
   $("#foto-prev").hidden = !p?.foto; $("#foto-vacia").hidden = !!p?.foto;
   if (p?.foto) $("#foto-prev").src = foto(p.foto);
   $("#foto-estado").textContent = "Se ajusta a 600 × 600 px en WebP liviano, sin recortar.";
@@ -1303,9 +1314,10 @@ fp.addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const d = Object.fromEntries(new FormData(fp));
   const error = (t) => { e.preventDefault(); $("#producto-error").textContent = t; };
-  if (!d.nombre.trim() || !d.categoria.trim()) return error("Poné nombre y categoría.");
+  const categoria = categoriaDe(fp);
+  if (!d.nombre.trim() || !categoria) return error("Poné nombre y categoría.");
   const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "" };
-  Object.assign(p, { nombre: d.nombre.trim(), categoria: d.categoria.trim(), subcategoria: d.subcategoria.trim(), tamano: d.tamano.trim(), material: d.material.trim(),
+  Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: d.subcategoria.trim(), tamano: d.tamano.trim(), material: d.material.trim(),
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
   if (fotoNueva && API) { p.foto = fotoNueva; p.fotoV = (p.fotoV || 0) + 1; } // el servidor la publica para la tienda
   else if (fotoNueva) {
@@ -1320,6 +1332,19 @@ fp.addEventListener("submit", (e) => {
 });
 // --- Carga rápida: muchos productos de una vez, desde fotos o una lista pegada ---
 const fc = $("#f-carga");
+// Categoría: se elige de la lista; "+ Nueva categoría…" muestra el campo para escribirla.
+function llenarCategorias(f, valor = "") {
+  f.categoria.replaceChildren(el("option", { value: "", textContent: "Elegí una categoría" }), ...cats().map((c) => el("option", { value: c, textContent: c })),
+    el("option", { value: "+", textContent: "+ Nueva categoría…" }));
+  f.categoria.value = cats().includes(valor) ? valor : "";
+  f.catNueva.value = ""; f.catNueva.closest("label").hidden = true;
+}
+const categoriaDe = (f) => (f.categoria.value === "+" ? f.catNueva.value : f.categoria.value).trim();
+for (const f of [fp, fc]) f.categoria.addEventListener("change", () => {
+  const nueva = f.categoria.value === "+";
+  f.catNueva.closest("label").hidden = !nueva;
+  if (nueva) f.catNueva.focus();
+});
 const MAX_CARGA = 60; // por tanda: las fotos viajan dentro del producto (~140 KB cada una)
 let cargaFotos = [], cargaFilas = [], cargaPaso = 1, cargaOcupada = false;
 const numeroLibre = (s) => { const n = +String(s ?? "").replace(/[$\s.]/g, "").replace(",", "."); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
@@ -1336,7 +1361,7 @@ function cargaMostrarPaso(n) {
 }
 $("#carga-rapida").addEventListener("click", () => {
   fc.reset(); cargaFotos = []; cargaFilas = [];
-  $("#lista-cats").replaceChildren(...cats().map((c) => el("option", { value: c })));
+  llenarCategorias(fc, $("#prod-cat").value);
   pintarMinis(); cargaMostrarPaso(1);
   $("#d-carga").showModal();
 });
@@ -1418,7 +1443,7 @@ fc.addEventListener("submit", (e) => {
   if (cargaPaso === 1) {
     const lista = fc.lista.value.split(/\r?\n/).map((l) => l.split(/\t|;|\|/).map((x) => x.trim())).filter((c) => c[0]);
     if (!cargaFotos.length && !lista.length) return error("Elegí fotos o pegá una lista.");
-    if (!fc.categoria.value.trim()) return error("Poné la categoría.");
+    if (!categoriaDe(fc)) return error("Poné la categoría.");
     if (cargaFotos.length + lista.length > MAX_CARGA) return error(`Hasta ${MAX_CARGA} productos por tanda.`);
     const g = fc.ganancia.value.trim();
     cargaFilas = [...cargaFotos.map((f) => ({ nombre: f.nombre, foto: f.foto, costo: 0, stock: 0 })),
@@ -1430,7 +1455,7 @@ fc.addEventListener("submit", (e) => {
   const sinNombre = cargaFilas.findIndex((f) => !f.nombre);
   if (sinNombre >= 0) { error("Hay productos sin nombre."); return $("#carga-filas").children[sinNombre].querySelector("[name=c-nombre]").focus(); }
   let id = Math.max(0, ...db.productos.map((x) => +x.id || 0));
-  const base = { categoria: fc.categoria.value.trim(), subcategoria: fc.subcategoria.value.trim(), material: fc.material.value.trim(), tamano: "", activo: true };
+  const base = { categoria: categoriaDe(fc), subcategoria: fc.subcategoria.value.trim(), material: fc.material.value.trim(), tamano: "", activo: true };
   for (const f of cargaFilas) db.productos.push({ id: String(++id), ...base, nombre: f.nombre, costo: f.costo, precio: f.precio, stock: f.stock,
     foto: f.foto, ...(f.foto ? { fotoV: 1 } : {}) });
   const n = cargaFilas.length;
@@ -1888,10 +1913,10 @@ PINTAR.reportes = () => {
   const sumar = (lista, clave, valor) => { const o = {}; for (const x of lista) { const k = clave(x); if (k != null) o[k] = (o[k] || 0) + valor(x); } return o; };
   const barrasDe = (o) => barras(Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n, plata(n)]));
   const pesos = r.ventas.filter((v) => v.moneda === "UYU");
-  const cuantas = sumar(r.ventas, (v) => ORIGEN[v.origen] || "En persona", () => 1);
+  const cuantas = sumar(r.ventas, tipoVenta, () => 1);
   // Por tipo: la barra es en pesos, pero un tipo con solo ventas en dólares igual aparece.
-  const enPesos = sumar(pesos, (v) => ORIGEN[v.origen] || "En persona", totalVenta);
-  const enUsd = sumar(r.ventas.filter((v) => v.moneda === "USD"), (v) => ORIGEN[v.origen] || "En persona", totalVenta);
+  const enPesos = sumar(pesos, tipoVenta, totalVenta);
+  const enUsd = sumar(r.ventas.filter((v) => v.moneda === "USD"), tipoVenta, totalVenta);
   $("#por-origen").replaceChildren(barras(Object.keys(cuantas).map((k) => [k, enPesos[k] || 0]).sort((a, b) => b[1] - a[1])
     .map(([k, n]) => [k, n, [n || !enUsd[k] ? plata(n) : "", enUsd[k] ? plata(enUsd[k], "USD") : "", plural(cuantas[k], "venta")].filter(Boolean).join(" · ")])));
   $("#por-medio").replaceChildren(barrasDe(sumar(r.pagos.filter((p) => p.moneda === "UYU"), (p) => medio(p.medio), (p) => p.monto)));

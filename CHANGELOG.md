@@ -2,6 +2,15 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V0.81 · 2026-11-30
+Primera tanda de la lista de mejoras del cliente.
+- Panel, Nueva venta y Modo feria: se pueden cargar más de 99 unidades por producto (hasta 9999) y el total se calcula bien. Antes el campo mostraba, por ejemplo, 150 pero calculaba con 99. La tienda web sigue con 99 por producto.
+- Nueva venta: campo "¿De dónde vino?" (Instagram, Facebook Marketplace, WhatsApp, TikTok, Recomendación, Otro). Se ve en la lista, en el detalle y en Estadísticas ("Ventas por origen").
+- Ventas y pedidos: filtro por rango de fechas (Desde / Hasta) y botón "Descargar CSV" con lo que se ve filtrado. El CSV abre en columnas en Excel.
+- Productos y Carga rápida: la categoría se elige de una lista, con "+ Nueva categoría…" para crear una.
+- Tienda: más aire entre el menú y el inicio, y botón "¿Tenés una idea? Contanosla" que abre WhatsApp con el mensaje empezado.
+- Celular: los campos usan letra de 16 px para que el teléfono no haga zoom solo al tocarlos. El zoom con los dedos sigue funcionando a propósito (accesibilidad).
+
 ## V0.80 · 2026-11-28
 
 - Respaldos: en modo pruebas ya no aparece "Hacer un respaldo ahora" (los respaldos son solo de la base real y el botón daba error).

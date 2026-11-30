@@ -19,6 +19,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Open
 h1, h2, h3, .btn, .kpi strong, .brand strong, .login h1 { font-family: Oswald, "Arial Narrow", sans-serif; letter-spacing: .02em; }
 h1, h2, h3 { font-weight: 600; }
 button, input, select { font: inherit; color: inherit; }
+/* Letra de 16 px en los campos: así el celular no hace zoom solo al tocarlos (el zoom con los dedos sigue andando). */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -127,6 +129,7 @@ button.nav-grupo:hover { color: #8fd8f5; }
 .filtros { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .filtros input, .filtros select { min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 8px 12px; }
 .filtros input[type="search"] { flex: 1 1 260px; }
+.fecha-filtro { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
 
 /* Tablas */
 .tabla-caja { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
@@ -333,7 +336,8 @@ legend { padding: 0 6px; font-weight: 600; }
   .ventana footer { padding-bottom: 16px; margin-bottom: -16px; }
 }
 @media (max-width: 700px) {
-  .filtros select { flex: 1 1 40%; min-width: 0; }
+  .filtros select, .fecha-filtro { flex: 1 1 40%; min-width: 0; }
+  .fecha-filtro input { flex: 1; min-width: 0; }
   .tabla td b, .tabla td:nth-child(2) { white-space: nowrap; }
 }
 @media (max-width: 700px) {

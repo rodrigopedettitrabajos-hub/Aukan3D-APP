@@ -11,6 +11,9 @@ const mesDe = (fecha) => (fecha.length > 10 ? diaLocal(new Date(fecha)) : fecha)
 const DESCUENTO = "descuento"; // renglón de descuento (código) dentro de los items: el total ya lo resta; no es un producto
 // Stock bajo: el producto tiene un mínimo (lo que querés tener hecho) y hay menos que eso.
 const bajoMinimo = (p) => !p._borrado && p.minimo > 0 && (p.stock || 0) < p.minimo;
+const ORIGEN = { web: "Tienda web", local: "En persona", feria: "Feria" };
+// De dónde vino el cliente (Instagram, WhatsApp…): si se anotó, manda sobre el tipo.
+const tipoVenta = (v) => v.canal || ORIGEN[v.origen] || "En persona";
 const totalVenta = (v) => v.items.reduce((s, i) => s + i.precio * i.cant, 0);
 const cobrado = (v) => v.pagos.reduce((s, p) => s + p.monto, 0);
 const saldo = (v) => Math.max(totalVenta(v) - cobrado(v), 0);
@@ -304,6 +307,26 @@ function respaldoAHojas(datos) {
     return { hoja: HOJAS_RESPALDO[c], filas: [claves, ...datos[c].map((d) => claves.map((k) => texto(k, d[k])))] };
   });
 }
+// CSV para Excel: separador ";" y BOM, así Excel en español lo abre en columnas. Un texto que empieza con = + - @
+// se anota con ' delante: el nombre de un cliente de la tienda no puede convertirse en fórmula al abrirlo.
+const celdaCsv = (x) => {
+  if (typeof x === "number") return String(x);
+  const t = /^[=+\-@\t\r]/.test(String(x ?? "")) ? "'" + x : String(x ?? "");
+  return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+const aCsv = (filas) => "\ufeff" + filas.map((f) => f.map(celdaCsv).join(";")).join("\r\n");
+// Rango por día de Uruguay, los dos extremos incluidos; vacío = sin límite.
+const enRango = (fecha, desde, hasta) => { const d = diaLocal(new Date(fecha)); return (!desde || d >= desde) && (!hasta || d <= hasta); };
+function ventasAFilas(db, ventas) {
+  const cli = (id) => db.clientes.find((c) => c.id === id) || {};
+  return [["Número", "Fecha", "Hora", "Origen", "Cliente", "WhatsApp", "Vendedor", "Productos", "Moneda", "Total", "Cobrado", "Saldo", "Estado", "Entrega", "Nota"],
+    ...ventas.map((v) => {
+      const f = new Date(v.fecha);
+      return [v.numero, diaLocal(f), f.toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false }), tipoVenta(v), cli(v.cliente).nombre || "", cli(v.cliente).whatsapp || "",
+        db.usuarios.find((u) => u.id === v.vendedor)?.nombre || "", v.items.map((i) => `${i.cant} x ${i.nombre}`).join(", "), v.moneda,
+        totalVenta(v), cobrado(v), saldo(v), ESTADOS[v.estado] || "", v.entrega || "", v.nota || ""];
+    })];
+}
 // Cierre de caja para compartir por WhatsApp o imprimir: ventas por medio de pago, lo más vendido y la diferencia de caja.
 function cierreCaja(db, caja) {
   const r = resumenCaja(db, caja);
@@ -400,6 +423,6 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { ESTADOS, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { ESTADOS, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };
