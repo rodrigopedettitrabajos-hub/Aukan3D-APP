@@ -686,7 +686,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .cat-fila small { display: block; color: var(--muted); font-size: 12px; }
 .cat-fila .sub.chico { max-width: 260px; }
 .filtros.cat-filtros { margin-bottom: 8px; }
-/* V0.97 · botones de Productos en grupos: Excel · Revisar · Agregar */
+/* Botones de cada pantalla, siempre en este orden: Añadir · Revisar · Importar · Exportar */
 .grupos-btn { gap: 8px 14px; }
 .grupo-btn { display: flex; flex-wrap: wrap; gap: 8px; }
 .grupo-btn + .grupo-btn { padding-left: 14px; border-left: 1px solid var(--line, #2c2f33); }
