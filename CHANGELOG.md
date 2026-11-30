@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.09 · 2026-11-30
+- Tienda: página 404 propia. Si alguien entra a una dirección que no existe (por ejemplo aukan3d.uy/algo), ve "Esta página no existe" con el logo y un botón para ir a la tienda, en vez de la tienda sin aviso.
+
 ## V1.08 · 2026-11-30
 - Tienda: la barra flotante del pedido ("Ver pedido") lleva un borde blanco para que se distinga en el tema oscuro.
 - Tienda: al volver de Mercado Pago aparece una ventana con el resultado ("¡Pago recibido!", "en proceso" o "no se completó"), el número de pedido, el comprobante para descargar y la opción de crear la cuenta. El servidor ahora devuelve a `/?pago=mp` en vez de `#mis-pedidos`.
