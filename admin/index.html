@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.19">
-  <link rel="stylesheet" href="admin.css?v=1.19">
-  <script src="../tema.js?v=1.19"></script>
+  <link rel="icon" href="../favicon.png?v=1.20">
+  <link rel="stylesheet" href="admin.css?v=1.20">
+  <script src="../tema.js?v=1.20"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -179,7 +179,8 @@
       <section id="v-clientes" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Contactos</p><h1>Clientes</h1><p class="sub">Datos de contacto e historial de compras.</p></div>
           <button class="btn" type="button" id="nuevo-cliente">+ Nuevo cliente</button></div>
-        <div class="filtros"><input id="clientes-q" type="search" placeholder="Buscar por nombre, WhatsApp o barrio" aria-label="Buscar clientes"></div>
+        <div class="filtros"><input id="clientes-q" type="search" placeholder="Buscar por nombre, WhatsApp o barrio" aria-label="Buscar clientes">
+          <select id="clientes-ver" aria-label="Mostrar"><option value="">Clientes activos</option><option value="descat">Descatalogados</option></select></div>
         <div id="clientes-lista"></div>
       </section>
 
@@ -193,7 +194,7 @@
         <div class="filtros">
           <input id="prod-q" type="search" placeholder="Buscar producto" aria-label="Buscar productos">
           <select id="prod-cat" aria-label="Categoría"><option value="">Todas las categorías</option></select>
-          <select id="prod-stock" aria-label="Mostrar"><option value="">Todos</option><option value="oculto">Ocultos en la tienda</option><option value="sincosto">Sin costo cargado</option><option value="sinprecio">Sin precio (Consultar)</option><option value="faltan">Sin tamaño o material</option></select>
+          <select id="prod-stock" aria-label="Mostrar"><option value="">Todos</option><option value="oculto">Ocultos en la tienda</option><option value="sincosto">Sin costo cargado</option><option value="sinprecio">Sin precio (Consultar)</option><option value="faltan">Sin tamaño o material</option><option value="descat">Descatalogados</option></select>
         </div>
         <div class="barra-sel caja" id="prod-sel" hidden>
           <strong id="prod-sel-n" aria-live="polite"></strong>
@@ -502,7 +503,7 @@
       <div class="campos dos" id="dist-escala"></div>
     </fieldset>
     <p class="error" id="distribuidor-error" aria-live="polite"></p>
-    <footer><button class="btn sec peligro" type="button" id="quitar-distribuidor" hidden>Dejar de ser distribuidor</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+    <footer><button class="btn sec borrar" type="button" id="borrar-distribuidor" hidden>Borrar</button><button class="btn sec peligro" type="button" id="quitar-distribuidor" hidden>Dejar de ser distribuidor</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
   </form>
 </dialog>
 
@@ -648,7 +649,7 @@
       <label>Ciudad o barrio <input name="zona" maxlength="80"></label>
     </div>
     <p class="error" id="cliente-error" aria-live="polite"></p>
-    <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+    <footer><button class="btn sec borrar" type="button" id="borrar-cliente" hidden>Borrar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
   </form>
 </dialog>
 
@@ -808,7 +809,7 @@
       </div>
     </div>
     <p class="error" id="producto-error" aria-live="polite"></p>
-    <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+    <footer><button class="btn sec borrar" type="button" id="borrar-producto" hidden>Borrar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
   </form>
 </dialog>
 
@@ -955,11 +956,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.19"></script>
-<script src="../productos.js?v=1.19"></script>
-<script src="../catalogo.js?v=1.19"></script>
-<script src="datos.js?v=1.19"></script>
-<script src="excel.js?v=1.19"></script>
-<script src="admin.js?v=1.19"></script>
+<script src="../config.js?v=1.20"></script>
+<script src="../productos.js?v=1.20"></script>
+<script src="../catalogo.js?v=1.20"></script>
+<script src="datos.js?v=1.20"></script>
+<script src="excel.js?v=1.20"></script>
+<script src="admin.js?v=1.20"></script>
 </body>
 </html>

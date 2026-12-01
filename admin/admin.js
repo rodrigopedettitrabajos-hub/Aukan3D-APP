@@ -712,7 +712,7 @@ const opcionProducto = (p) => `${p.nombre} · ${p.categoria} · N° ${p.id}`;
 function productoPorNombre(t) {
   const id = t.match(/· N° (\S+)$/)?.[1];
   if (id) return db.productos.find((p) => p.id === id);
-  const iguales = db.productos.filter((p) => p.nombre.toLowerCase() === t.trim().toLowerCase());
+  const iguales = db.productos.filter((p) => vivo(p) && p.nombre.toLowerCase() === t.trim().toLowerCase());
   return iguales.length === 1 ? iguales[0] : null; // nombre escrito a mano: solo si no hay dudas
 }
 function pintarItemsVenta() {
@@ -746,12 +746,12 @@ function abrirVenta() {
   const borrador = itemsVenta ? { cliente: fv.cliente.value, vendedor: fv.vendedor.value, medio: fv.medio.value, canal: fv.canal.value } : null;
   if (!borrador) { fv.reset(); itemsVenta = []; }
   fv.cliente.replaceChildren(el("option", { value: "", textContent: "Elegí un cliente" }), el("option", { value: "nuevo", textContent: "+ Cliente nuevo…" }),
-    ...[...db.clientes].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((c) => el("option", { value: c.id, textContent: c.nombre })));
+    ...db.clientes.filter(vivo).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((c) => el("option", { value: c.id, textContent: c.nombre })));
   fv.vendedor.replaceChildren(...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
   opcionesMedios(fv.medio);
   if (borrador) for (const k in borrador) if ([...fv[k].options].some((o) => o.value === borrador[k])) fv[k].value = borrador[k];
   fijarVendedor(fv.vendedor);
-  $("#lista-productos").replaceChildren(...db.productos.map((p) => el("option", { value: opcionProducto(p) })));
+  $("#lista-productos").replaceChildren(...db.productos.filter(vivo).map((p) => el("option", { value: opcionProducto(p) })));
   $("#venta-error").textContent = $("#venta-item-error").textContent = "";
   pintarItemsVenta();
   reservarNumero();
@@ -867,7 +867,7 @@ function marcarGrilla() {
 }
 function pintarGrilla() {
   const q = normalizar($("#pos-q").value.trim());
-  const lista = db.productos.filter((p) => p.precio > 0 && (!feriaCat || (feriaCat === "stock" ? p.stock > 0 : p.categoria === feriaCat)) && (!feriaSub || p.subcategoria === feriaSub)
+  const lista = db.productos.filter((p) => vivo(p) && p.precio > 0 && (!feriaCat || (feriaCat === "stock" ? p.stock > 0 : p.categoria === feriaCat)) && (!feriaSub || p.subcategoria === feriaSub)
     && (!q || normalizar(`${p.nombre} ${p.subcategoria} ${p.id}`).includes(q)));
   $("#pos-grilla").replaceChildren(...lista.slice(0, 120).map((p) => {
     const src = foto(p.foto), n = ticket.get(p.id);
@@ -1037,11 +1037,11 @@ PINTAR.feria = () => {
     $("#lista-eventos").replaceChildren(...new Set([...todosEventos().map((x) => x.nombre), ...db.cajas.map((c) => c.evento).filter(Boolean)].map((n) => el("option", { value: n }))));
     $("#abrir-error").textContent = "";
   } else {
-    const cats = [...new Set(db.productos.filter((p) => p.precio > 0).map((p) => p.categoria))].sort();
+    const cats = [...new Set(db.productos.filter((p) => vivo(p) && p.precio > 0).map((p) => p.categoria))].sort();
     $("#pos-cats").replaceChildren(...[["", "Todo"], ["stock", "Con stock"], ...cats.map((c) => [c, c])].map(([v, t]) =>
       el("button", { type: "button", className: "chip", textContent: t, ariaPressed: String(v === feriaCat), onclick: () => { feriaCat = v; feriaSub = ""; PINTAR.feria(); } })));
     // Familias: las subcategorías de la categoría elegida (Pokémon, Dragon Ball…).
-    const subs = feriaCat && feriaCat !== "stock" ? [...new Set(db.productos.filter((p) => p.precio > 0 && p.categoria === feriaCat && p.subcategoria).map((p) => p.subcategoria))].sort() : [];
+    const subs = feriaCat && feriaCat !== "stock" ? [...new Set(db.productos.filter((p) => vivo(p) && p.precio > 0 && p.categoria === feriaCat && p.subcategoria).map((p) => p.subcategoria))].sort() : [];
     $("#pos-subcats").hidden = !subs.length;
     $("#pos-subcats").replaceChildren(...[["", "Todas"], ...subs.map((x) => [x, x])].map(([v, t]) =>
       el("button", { type: "button", className: "chip", textContent: t, ariaPressed: String(v === feriaSub), onclick: () => { feriaSub = v; PINTAR.feria(); } })));
@@ -1177,11 +1177,37 @@ PINTAR.pendientes = () => {
   }), "No hay nada pendiente de cobro.", "t-ventas"));
 };
 
+// --- Borrar: si ya está en una venta, no se borra: se descataloga (queda oculto en listas y tienda, con su historial). ---
+// Lo mismo hace el servidor si le llega el borrado. Los descatalogados se ven con el filtro "Descatalogados" y se reactivan desde Editar.
+const QUE = { productos: ["producto", "Productos y precios"], clientes: ["cliente", "Clientes"] };
+function botonBorrar(b, col, x) {
+  b.hidden = !x;
+  if (!x) return;
+  b.textContent = x.descatalogado ? "Reactivar" : "Borrar";
+  b.classList.toggle("peligro", !x.descatalogado);
+  b.onclick = () => { b.closest("dialog").close(); x.descatalogado ? reactivar(col, x) : borrarODescatalogar(col, x); };
+}
+function borrarODescatalogar(col, x) {
+  const lista = db[col], i = lista.indexOf(x), activo = x.activo;
+  const usado = col === "productos" ? productoUsado(db, x.id) : clienteUsado(db, x.id);
+  if (usado) { x.descatalogado = hoy(); if (col === "productos") x.activo = false; } else lista.splice(i, 1);
+  guardar(); repintar();
+  avisar(usado ? `${x.nombre} tiene ventas, así que lo descatalogamos: no aparece más, pero su historial queda. Lo ves en ${QUE[col][1]} > Descatalogados.` : `Borramos ${x.nombre}.`,
+    () => { if (!usado) return lista.splice(i, 0, x); delete x.descatalogado; if (col === "productos") x.activo = activo; });
+}
+function reactivar(col, x) {
+  delete x.descatalogado;
+  guardar(); repintar();
+  avisar(col === "productos" ? `${x.nombre} volvió al catálogo, oculto en la tienda. Para venderlo, editalo y marcá "Se muestra en la tienda".` : `${x.nombre} volvió a la lista de clientes.`,
+    () => { x.descatalogado = hoy(); });
+}
+
 // --- Clientes ---
-$("#clientes-q").addEventListener("input", () => PINTAR.clientes());
+for (const id of ["#clientes-q", "#clientes-ver"]) $(id).addEventListener("input", () => PINTAR.clientes());
 PINTAR.clientes = () => {
   const q = normalizar($("#clientes-q").value.trim());
-  const lista = db.clientes.filter((c) => !q || normalizar([c.nombre, c.whatsapp, c.zona, c.email].join(" ")).includes(q))
+  const descat = $("#clientes-ver").value === "descat";
+  const lista = db.clientes.filter((c) => !c.descatalogado === !descat && (!q || normalizar([c.nombre, c.whatsapp, c.zona, c.email].join(" ")).includes(q)))
     .map((c) => ({ c, ventas: db.ventas.filter((v) => v.cliente === c.id) }))
     .sort((a, b) => (b.ventas[0]?.fecha || "").localeCompare(a.ventas[0]?.fecha || ""));
   $("#clientes-lista").replaceChildren(tabla(["Cliente", "WhatsApp", "Zona", "#Compras", "#Total comprado", "#Saldo", "Última compra", ""], lista.map(({ c, ventas }) => el("tr", {},
@@ -1192,7 +1218,7 @@ PINTAR.clientes = () => {
     td(el("span", { className: "acciones" },
       el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirCliente(c) }),
       ventas.length ? el("button", { type: "button", className: "btn sec chico", textContent: "Pedidos", onclick: () => { $("#ventas-q").value = c.nombre; location.hash = "#ventas"; } }) : ""))))
-  , "No hay clientes con esa búsqueda."));
+  , descat ? "No hay clientes descatalogados." : "No hay clientes con esa búsqueda."));
 };
 let clienteEdit = null, alGuardarCliente = null;
 function abrirCliente(c, despues = null) {
@@ -1201,6 +1227,7 @@ function abrirCliente(c, despues = null) {
   f.reset();
   for (const k of ["nombre", "whatsapp", "email", "zona"]) f[k].value = c?.[k] || "";
   $("#d-cliente-t").textContent = c ? "Editar cliente" : "Nuevo cliente";
+  botonBorrar($("#borrar-cliente"), "clientes", c);
   $("#cliente-error").textContent = "";
   $("#d-cliente").showModal();
 }
@@ -1391,10 +1418,11 @@ function abrirDistribuidor(c) {
   fdi.desc.value = c?.dist?.desc || "";
   pintarEscala(c?.dist?.escala || []);
   fdi.existente.replaceChildren(el("option", { value: "", textContent: "No, es nuevo" }),
-    ...db.clientes.filter((x) => !x.dist && !x._borrado).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((x) => el("option", { value: x.id, textContent: x.nombre })));
+    ...db.clientes.filter((x) => !x.dist && vivo(x)).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((x) => el("option", { value: x.id, textContent: x.nombre })));
   $("#dist-existente-l").hidden = !!c;
   $("#quitar-distribuidor").hidden = !c;
   $("#d-distribuidor-t").textContent = c ? "Editar distribuidor" : "Nuevo distribuidor";
+  botonBorrar($("#borrar-distribuidor"), "clientes", c);
   $("#distribuidor-error").textContent = "";
   $("#d-distribuidor").showModal();
 }
@@ -1426,9 +1454,9 @@ fdi.addEventListener("submit", (e) => {
 });
 
 // --- Productos y stock ---
-const cats = () => [...new Set(db.productos.filter((p) => !p._borrado && p.categoria).map((p) => p.categoria))].sort((a, b) => a.localeCompare(b));
+const cats = () => [...new Set(db.productos.filter((p) => vivo(p) && p.categoria).map((p) => p.categoria))].sort((a, b) => a.localeCompare(b));
 const SIN_CAT = "\u0000sin"; // valor del filtro "Sin categoría"
-const sinCategoria = (p) => !p._borrado && !String(p.categoria || "").trim();
+const sinCategoria = (p) => vivo(p) && !String(p.categoria || "").trim();
 // Las opciones se rehacen al pintar: así aparecen las categorías nuevas, y "Sin categoría" solo si hay alguno.
 function opcionesFiltroCat() {
   const s = $("#prod-cat"), v = s.value, n = db.productos.filter(sinCategoria).length;
@@ -1441,8 +1469,8 @@ const seleccion = new Set(); // ids marcados en la lista (pueden estar fuera de 
 let listaProductos = [];
 function filtrarProductos() {
   const q = normalizar($("#prod-q").value.trim()), cat = $("#prod-cat").value, st = $("#prod-stock").value;
-  const filtro = { oculto: (p) => !p.activo, faltan: (p) => !(p.tamano && p.material), sincosto: (p) => !p.costo, sinprecio: (p) => !p.precio }[st];
-  return db.productos.filter((p) => !p._borrado && (!cat || (cat === SIN_CAT ? sinCategoria(p) : p.categoria === cat)) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q)) && (!filtro || filtro(p)));
+  const filtro = { descat: (p) => p.descatalogado, oculto: (p) => !p.activo, faltan: (p) => !(p.tamano && p.material), sincosto: (p) => !p.costo, sinprecio: (p) => !p.precio }[st];
+  return db.productos.filter((p) => !p._borrado && !p.descatalogado === (st !== "descat") && (!cat || (cat === SIN_CAT ? sinCategoria(p) : p.categoria === cat)) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q)) && (!filtro || filtro(p)));
 }
 function pintarSeleccion() {
   for (const id of seleccion) if (!db.productos.some((p) => p.id === id && !p._borrado)) seleccion.delete(id);
@@ -1464,7 +1492,7 @@ PINTAR.productos = () => {
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
     td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
     td(p.costo ? plata(p.costo) : "—", "num"), td(p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"),
-    td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.activo ? "Visible" : "Oculto" })),
+    td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto" })),
     td(el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) })))),
   "No hay productos con esos filtros.", "t-productos"), lista.length > mostrar.length ? el("p", { className: "sub", textContent: `Se muestran 60 de ${lista.length}. Buscá para encontrar el resto (marcar todos incluye los ${lista.length}).` }) : "");
   pintarSeleccion();
@@ -1527,7 +1555,7 @@ fpr.addEventListener("submit", (e) => {
 for (const id of ["#stock-q", "#stock-cat", "#stock-filtro"]) $(id).addEventListener("input", () => PINTAR.stock());
 const productosStock = () => {
   const q = normalizar($("#stock-q").value.trim()), cat = $("#stock-cat").value, f = $("#stock-filtro").value;
-  return db.productos.filter((p) => !p._borrado && (!cat || p.categoria === cat) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q))
+  return db.productos.filter((p) => vivo(p) && (!cat || p.categoria === cat) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q))
     && (f === "" || (f === "con" ? p.stock > 0 : f === "bajo" ? bajoMinimo(p) : !p.stock))).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre));
 };
 // "Avisame cuando esté listo" (tienda): los que esperan un producto; con stock cargado se les avisa por WhatsApp.
@@ -1558,8 +1586,8 @@ PINTAR.stock = () => {
   const sel = $("#stock-cat"), actual = sel.value;
   sel.replaceChildren(el("option", { value: "", textContent: "Todas las categorías" }), ...cats().map((c) => el("option", { value: c, textContent: c })));
   sel.value = actual;
-  const t = inventario(db.productos.filter((p) => !p._borrado));
-  $("#inv-kpis").replaceChildren(kpi("Unidades", String(t.unidades), plural(db.productos.filter((p) => !p._borrado && p.stock > 0).length, "producto")),
+  const t = inventario(db.productos.filter((p) => vivo(p)));
+  $("#inv-kpis").replaceChildren(kpi("Unidades", String(t.unidades), plural(db.productos.filter((p) => vivo(p) && p.stock > 0).length, "producto")),
     kpi("Valor al costo", plata(t.costo), t.sinCosto ? `${plural(t.sinCosto, "producto")} sin costo` : "Lo que te costó"),
     kpi("Valor de venta", plata(t.venta), "A precio de la tienda"), kpi("Ganancia posible", plata(t.venta - t.costo), "Venta menos costo", "verde"));
   const lista = productosStock(), mostrar = lista.slice(0, 60);
@@ -1598,7 +1626,7 @@ $("#inv-imprimir").addEventListener("click", () => {
 
 // Excel: exportar todo el catálogo e importarlo de vuelta (con vista previa antes de aplicar).
 $("#bajar-excel").addEventListener("click", () => {
-  const lista = db.productos.filter((p) => !p._borrado).sort((a, b) => (+a.id || 0) - (+b.id || 0));
+  const lista = db.productos.filter((p) => vivo(p)).sort((a, b) => (+a.id || 0) - (+b.id || 0));
   bajarArchivo(crearXlsx(productosAFilas(lista), { hoja: "Productos", anchos: [8, 40, 18, 18, 10, 12, 10, 18, 14, 9] }), `productos-aukan3d-${hoy()}.xlsx`);
   avisar(`Excel descargado con ${plural(lista.length, "producto")}.`);
 });
@@ -1642,7 +1670,7 @@ $("#f-importar").addEventListener("submit", (e) => {
 
 // Tamaño y material a una categoría (o subcategoría) entera.
 const fl = $("#f-lote");
-const productosLote = () => db.productos.filter((p) => !p._borrado && p.categoria === fl.categoria.value && (!fl.subcategoria.value || p.subcategoria === fl.subcategoria.value));
+const productosLote = () => db.productos.filter((p) => vivo(p) && p.categoria === fl.categoria.value && (!fl.subcategoria.value || p.subcategoria === fl.subcategoria.value));
 function contarLote() {
   const lista = productosLote(), tocar = (k) => fl[k].value.trim() ? lista.filter((p) => !fl.soloVacios.checked || !p[k]).length : 0;
   const t = tocar("tamano"), m = tocar("material");
@@ -1701,6 +1729,7 @@ function abrirProducto(p) {
   if (p?.foto) $("#foto-prev").src = foto(p.foto);
   $("#foto-estado").textContent = "Queda cuadrada de 600 × 600 px (recortada al centro, como se ve en la tienda) en WebP liviano.";
   $("#d-producto-t").textContent = p ? "Editar producto" : "Nuevo producto";
+  botonBorrar($("#borrar-producto"), "productos", p);
   $("#producto-error").textContent = "";
   $("#d-producto").showModal();
 }
@@ -1800,6 +1829,7 @@ fp.addEventListener("submit", (e) => {
   const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "" };
   Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: subcategoriaDe(fp), tamano: d.tamano.trim(), material: d.material.trim(),
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
+  if (p.activo) delete p.descatalogado; // visible en la tienda: vuelve al catálogo
   // Ficha técnica: solo números positivos; vacía no se guarda.
   const n = (k, dec = 0) => { const x = Math.max(+d[k] || 0, 0); return dec ? Math.round(x * 10) / 10 : Math.round(x); };
   const ficha = { gramos: n("gramos"), metros: n("metros", 1), minutos: n("horas") * 60 + Math.min(n("minutos"), 59), colores: tonos.length || n("colores"), tonos: [...tonos],
@@ -1828,7 +1858,7 @@ function llenarCategorias(f, valor = "") {
 }
 const categoriaDe = (f) => (f.categoria.value === "+" ? f.catNueva.value : f.categoria.value).trim();
 // Subcategorías (Crochet por personaje): igual que las categorías, existen mientras tengan productos.
-const subsDe = (cat) => [...new Set(db.productos.filter((p) => !p._borrado && cat && p.categoria === cat && p.subcategoria).map((p) => p.subcategoria))].sort((a, b) => a.localeCompare(b, "es"));
+const subsDe = (cat) => [...new Set(db.productos.filter((p) => vivo(p) && cat && p.categoria === cat && p.subcategoria).map((p) => p.subcategoria))].sort((a, b) => a.localeCompare(b, "es"));
 function llenarSubs(f, valor = "") {
   const subs = subsDe(categoriaDe(f));
   if (valor && !subs.includes(valor)) subs.push(valor);
@@ -1870,7 +1900,7 @@ const mismaCategoria = (nombre) => cats().find((c) => normalizar(c) === normaliz
 const fcat = $("#f-categorias"), elegidosCat = new Set();
 let catModo = null; // { tipo: "nueva" | "agregar" | "renombrar", cat }
 function pintarCategorias() {
-  const conteo = (c) => db.productos.filter((p) => !p._borrado && p.categoria === c).length, sin = db.productos.filter(sinCategoria).length;
+  const conteo = (c) => db.productos.filter((p) => vivo(p) && p.categoria === c).length, sin = db.productos.filter(sinCategoria).length;
   const fila = (nombre, n, ...acciones) => el("li", { className: "cat-fila" }, el("span", {}, nombre, el("small", { textContent: plural(n, "producto", "productos") })), el("span", { className: "acciones-cat" }, ...acciones));
   $("#cat-lista").replaceChildren(el("ul", { className: "cat-filas" },
     ...(sin ? [fila(el("b", { className: "rojo", textContent: "Sin categoría" }), sin, el("span", { className: "sub chico", textContent: "Tocá \"Agregar productos\" en la categoría que les corresponde." }))] : []),
@@ -1881,7 +1911,7 @@ function pintarCategorias() {
 }
 // Foto que muestra la tienda al señalar la categoría en el menú. Sin elegir, la del primer producto con foto.
 function fotoMenu(c) {
-  const conFoto = db.productos.filter((p) => !p._borrado && p.categoria === c && p.foto).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const conFoto = db.productos.filter((p) => vivo(p) && p.categoria === c && p.foto).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   if (!conFoto.length) return "";
   const s = el("select", { className: "cat-foto", ariaLabel: `Foto del menú para ${c}`, title: "Foto que se ve en el menú de la tienda" },
     el("option", { value: "", textContent: "Foto: automática" }),
@@ -1912,7 +1942,7 @@ function editarCategoria(tipo, cat = "") {
 function productosCategoria() {
   if (!catModo || catModo.tipo === "renombrar") return;
   const q = normalizar(fcat.q.value.trim());
-  const lista = db.productos.filter((p) => !p._borrado && p.categoria !== catModo.cat && (!fcat.soloSin.checked || sinCategoria(p)) && (!q || normalizar(`${p.nombre} ${p.subcategoria} ${p.id}`).includes(q)))
+  const lista = db.productos.filter((p) => vivo(p) && p.categoria !== catModo.cat && (!fcat.soloSin.checked || sinCategoria(p)) && (!q || normalizar(`${p.nombre} ${p.subcategoria} ${p.id}`).includes(q)))
     .sort((a, b) => sinCategoria(b) - sinCategoria(a) || a.nombre.localeCompare(b.nombre));
   const mostrar = lista.slice(0, 120); // shortcut: 120 por vez; la búsqueda encuentra el resto
   $("#cat-productos").replaceChildren(...mostrar.map((p) => el("label", { className: "check cat-prod" },
@@ -1935,14 +1965,14 @@ fcat.addEventListener("submit", (e) => {
   e.preventDefault();
   const error = (t) => { $("#cat-error").textContent = t; };
   const nombre = capital(fcat.nombre.value.replace(/\s+/g, " ").trim()), { tipo, cat } = catModo, existente = mismaCategoria(nombre);
-  const elegidos = db.productos.filter((p) => elegidosCat.has(p.id) && !p._borrado);
+  const elegidos = db.productos.filter((p) => elegidosCat.has(p.id) && vivo(p));
   if (tipo !== "agregar" && !nombre) return error("Poné el nombre de la categoría.");
   if (tipo === "nueva" && existente) return error(`Ya existe "${existente}". Volvé y tocá "Agregar productos" en esa.`);
   if (tipo !== "renombrar" && !elegidos.length) return error(tipo === "nueva" ? "Elegí al menos un producto: la categoría existe mientras tenga productos." : "Elegí al menos un producto.");
   if (tipo === "renombrar") {
     if (nombre === cat) return error("Escribí un nombre distinto.");
     const junta = existente && existente !== cat, destino = junta ? existente : nombre;
-    moverCategoria(db.productos.filter((p) => !p._borrado && p.categoria === cat), destino, undefined, junta ? `Juntamos ${cat} con ${destino}.` : `${cat} ahora se llama ${destino}.`);
+    moverCategoria(db.productos.filter((p) => vivo(p) && p.categoria === cat), destino, undefined, junta ? `Juntamos ${cat} con ${destino}.` : `${cat} ahora se llama ${destino}.`);
   } else {
     const destino = tipo === "nueva" ? nombre : cat;
     moverCategoria(elegidos, destino, "", `Pasamos ${plural(elegidos.length, "producto", "productos")} a ${destino}.`);

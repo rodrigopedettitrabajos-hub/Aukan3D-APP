@@ -95,6 +95,21 @@ const muchas = Array.from({ length: 150 }, (_, i) => ({ col: "ventas", id: `tz${
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: muchas } })).j.ok);
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: muchas.map((x) => ({ ...x, data: { ...x.data, estado: 3 } })) } })).j.ok);
 assert.ok((await pedir("/api/admin/lote", { token, body: { del: muchas.map(({ col, id }) => ({ col, id })) } })).j.ok);
+// Borrar un producto o cliente que está en una venta lo descataloga (oculto, con su historial); si no se usó, se borra.
+const pU = "pu" + unico, pL = "pl" + unico, cU = "cu" + unico, nU = "du" + unico, desdeB = Date.now();
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [
+  { col: "productos", id: pU, data: { id: pU, nombre: "Usado", categoria: "X", precio: 10, activo: true } }, { col: "productos", id: pL, data: { id: pL, nombre: "Libre", categoria: "X", activo: false } },
+  { col: "clientes", id: cU, data: { id: cU, nombre: "Cliente usado" } },
+  { col: "ventas", id: nU, data: { numero: nU, cliente: cU, estado: 4, items: [{ id: pU, cant: 1, precio: 10 }], pagos: [], fecha: "2026-01-01" } }] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "productos", id: pU }, { col: "productos", id: pL }, { col: "clientes", id: cU }] } })).j.ok);
+const tras = (await pedir("/api/admin/datos?desde=" + desdeB, { token })).j, pUd = tras.productos.find((p) => p.id === pU);
+assert.ok(pUd.descatalogado && pUd.activo === false && pUd.nombre === "Usado");
+assert.ok(tras.clientes.find((c) => c.id === cU).descatalogado);
+assert.strictEqual(tras.productos.find((p) => p.id === pL)._borrado, true);
+assert.ok(!(await pedir("/api/productos.csv")).t.includes(pU));
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "ventas", id: nU }] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "productos", id: pU }, { col: "clientes", id: cU }] } })).j.ok);
+assert.strictEqual((await pedir("/api/admin/datos?desde=" + desdeB, { token })).j.productos.find((p) => p.id === pU)._borrado, true); // sin la venta, ya se borra
 assert.strictEqual((await pedir("/api/admin/lote", { token, body: { set: [{ col: "secreta", id: "1", data: {} }] } })).r.status, 400);
 assert.strictEqual((await pedir("/api/admin/lote", { token, body: { set: [{ col: "gastos", id: "../x", data: {} }] } })).r.status, 400);
 
