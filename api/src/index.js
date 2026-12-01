@@ -8,7 +8,7 @@ const MAX_ITEMS = 50, MAX_CANT = 99;
 
 export default {
   // Respaldo semanal (wrangler.toml: [triggers] crons): copia de la base real en la tabla `respaldos`.
-  async scheduled(evento, env, ctx) { ctx.waitUntil(respaldar(env)); },
+  async scheduled(evento, env, ctx) { ctx.waitUntil(Promise.all([respaldar(env), podarAuditoria(env)])); },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const origen = req.headers.get("Origin") || "";
@@ -57,43 +57,53 @@ async function rutear(req, env, url) {
     const quien = await sesionDe(req, env);
     if (!quien) return json({ ok: false, error: "sesion" }, 401);
     if (!(env.PRUEBAS ? quien.pruebas : quien.real)) return json({ ok: false, error: "entorno" }, 403);
-    const no = () => json({ ok: false, error: "permiso" }, 403);
-    if (m === "POST" && p === "/api/admin/mi-clave") return cambiarMiClave(req, env, quien);
-    if (m === "GET" && p === "/api/admin/datos") return datos(env, Number(url.searchParams.get("desde")) || 0, quien);
-    if (m === "POST" && p === "/api/admin/lote") return lote(req, env, quien);
-    if (m === "POST" && p === "/api/admin/numero") return json({ ok: true, numero: await contador(env) });
-    if (m === "POST" && p === "/api/admin/push/alta") return altaPushPanel(req, env, quien);
-    if (m === "POST" && p === "/api/admin/novedades") return quien.permisos.includes("mensajes") ? enviarNovedad(req, env, quien) : no();
-    if (m === "GET" && p === "/api/admin/visitas") return quien.permisos.includes("reportes") ? visitas(env, url) : no();
-    if (m === "GET" && p === "/api/admin/novedades") {
-      if (!quien.permisos.includes("mensajes")) return no();
-      await tablaPush(env);
-      return json({ ok: true, celulares: (await env.DB.prepare("SELECT COUNT(DISTINCT endpoint) AS n FROM push WHERE numero = 'novedades'").first()).n });
-    }
-    if (p.startsWith("/api/admin/respaldos")) {
-      if (!quien.permisos.includes("accesos")) return no();
-      if (env.PRUEBAS) return json({ ok: false, error: "entorno" }, 400); // solo la base real
-      if (m === "GET" && p === "/api/admin/respaldos") return json({ ok: true, respaldos: await listaRespaldos(env) });
-      if (m === "POST" && p === "/api/admin/respaldos") { await respaldar(env); return json({ ok: true, respaldos: await listaRespaldos(env) }); }
-      if (m === "GET" && /^\/api\/admin\/respaldos\/\d{4}-\d{2}-\d{2}$/.test(p)) return respaldo(env, p.slice(-10));
-    }
-    if (m === "GET" && p === "/api/admin/estado") return quien.permisos.includes("base") ? estadoBases(env) : no();
-    if (p.startsWith("/api/admin/mp/cobro")) { if (!puedeCobrar(quien)) return no(); }
-    else if (p.startsWith("/api/admin/mp") && !quien.permisos.includes("mp")) return no();
-    if (m === "GET" && p === "/api/admin/mp") return estadoMp(env);
-    if (m === "POST" && p === "/api/admin/mp") return guardarMp(req, env);
-    if (m === "POST" && p === "/api/admin/mp/cobro") return cobroMp(req, env);
-    if (p.startsWith("/api/admin/distribuidores") && !quien.permisos.includes("accesos")) return no();
-    if (m === "GET" && p === "/api/admin/distribuidores") return json({ ok: true, accesos: (await cuentasDist(env)).map(sinClave), invitaciones: await invitacionesDist(env) });
-    if (m === "POST" && p === "/api/admin/distribuidores/invitar") return invitarDist(req, env);
-    if (m === "POST" && p === "/api/admin/distribuidores") return accesoDist(req, env);
-    if (m === "POST" && p === "/api/admin/distribuidores/quitar") return quitarAccesoDist(req, env);
-    if (p.startsWith("/api/admin/cuentas") && !quien.permisos.includes("accesos")) return no();
-    if (m === "GET" && p === "/api/admin/cuentas") return listarCuentas(env);
-    if (m === "POST" && p === "/api/admin/cuentas") return guardarCuenta(req, env, quien);
-    if (m === "POST" && p === "/api/admin/cuentas/clave") return reiniciarClave(req, env, quien);
-    if (m === "POST" && p === "/api/admin/cuentas/borrar") return borrarCuenta(req, env, quien);
+    const ip = req.headers.get("CF-Connecting-IP") || "";
+    // Acciones sueltas del panel: se anotan en la auditoría si salieron bien (lote anota las suyas adentro).
+    const cuerpo = m === "POST" && ACCIONES[p] ? await req.clone().json().catch(() => ({})) : null;
+    const r = await rutaAdmin(req, env, url, p, m, quien, ip);
+    if (cuerpo && r.status === 200) await anotar(env, quien, ip, ...(await ACCIONES[p](cuerpo, env, await r.clone().json())));
+    return r;
   }
+  return json({ ok: false, error: "no existe" }, 404);
+}
+async function rutaAdmin(req, env, url, p, m, quien, ip) {
+  const no = () => json({ ok: false, error: "permiso" }, 403);
+  if (m === "GET" && p === "/api/admin/auditoria") return quien.permisos.includes("accesos") ? verAuditoria(env, url, quien) : no();
+  if (m === "POST" && p === "/api/admin/mi-clave") return cambiarMiClave(req, env, quien);
+  if (m === "GET" && p === "/api/admin/datos") return datos(env, Number(url.searchParams.get("desde")) || 0, quien);
+  if (m === "POST" && p === "/api/admin/lote") return lote(req, env, quien, ip);
+  if (m === "POST" && p === "/api/admin/numero") return json({ ok: true, numero: await contador(env) });
+  if (m === "POST" && p === "/api/admin/push/alta") return altaPushPanel(req, env, quien);
+  if (m === "POST" && p === "/api/admin/novedades") return quien.permisos.includes("mensajes") ? enviarNovedad(req, env, quien) : no();
+  if (m === "GET" && p === "/api/admin/visitas") return quien.permisos.includes("reportes") ? visitas(env, url) : no();
+  if (m === "GET" && p === "/api/admin/novedades") {
+    if (!quien.permisos.includes("mensajes")) return no();
+    await tablaPush(env);
+    return json({ ok: true, celulares: (await env.DB.prepare("SELECT COUNT(DISTINCT endpoint) AS n FROM push WHERE numero = 'novedades'").first()).n });
+  }
+  if (p.startsWith("/api/admin/respaldos")) {
+    if (!quien.permisos.includes("accesos")) return no();
+    if (env.PRUEBAS) return json({ ok: false, error: "entorno" }, 400); // solo la base real
+    if (m === "GET" && p === "/api/admin/respaldos") return json({ ok: true, respaldos: await listaRespaldos(env) });
+    if (m === "POST" && p === "/api/admin/respaldos") { await respaldar(env); return json({ ok: true, respaldos: await listaRespaldos(env) }); }
+    if (m === "GET" && /^\/api\/admin\/respaldos\/\d{4}-\d{2}-\d{2}$/.test(p)) { await anotar(env, quien, ip, "Bajó un respaldo", p.slice(-10)); return respaldo(env, p.slice(-10)); }
+  }
+  if (m === "GET" && p === "/api/admin/estado") return quien.permisos.includes("base") ? estadoBases(env) : no();
+  if (p.startsWith("/api/admin/mp/cobro")) { if (!puedeCobrar(quien)) return no(); }
+  else if (p.startsWith("/api/admin/mp") && !quien.permisos.includes("mp")) return no();
+  if (m === "GET" && p === "/api/admin/mp") return estadoMp(env);
+  if (m === "POST" && p === "/api/admin/mp") return guardarMp(req, env);
+  if (m === "POST" && p === "/api/admin/mp/cobro") return cobroMp(req, env);
+  if (p.startsWith("/api/admin/distribuidores") && !quien.permisos.includes("accesos")) return no();
+  if (m === "GET" && p === "/api/admin/distribuidores") return json({ ok: true, accesos: (await cuentasDist(env)).map(sinClave), invitaciones: await invitacionesDist(env) });
+  if (m === "POST" && p === "/api/admin/distribuidores/invitar") return invitarDist(req, env);
+  if (m === "POST" && p === "/api/admin/distribuidores") return accesoDist(req, env);
+  if (m === "POST" && p === "/api/admin/distribuidores/quitar") return quitarAccesoDist(req, env);
+  if (p.startsWith("/api/admin/cuentas") && !quien.permisos.includes("accesos")) return no();
+  if (m === "GET" && p === "/api/admin/cuentas") return listarCuentas(env);
+  if (m === "POST" && p === "/api/admin/cuentas") return guardarCuenta(req, env, quien);
+  if (m === "POST" && p === "/api/admin/cuentas/clave") return reiniciarClave(req, env, quien);
+  if (m === "POST" && p === "/api/admin/cuentas/borrar") return borrarCuenta(req, env, quien);
   return json({ ok: false, error: "no existe" }, 404);
 }
 
@@ -365,13 +375,15 @@ const TABLAS = {
   respaldos: "CREATE TABLE IF NOT EXISTS respaldos (fecha TEXT NOT NULL, col TEXT NOT NULL, parte INTEGER NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (fecha, col, parte))",
   visitas: "CREATE TABLE IF NOT EXISTS visitas (dia TEXT NOT NULL, clave TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (dia, clave))",
   invitaciones: "CREATE TABLE IF NOT EXISTS invitaciones (token TEXT PRIMARY KEY, data TEXT NOT NULL, vence INTEGER NOT NULL)",
+  auditoria: ["CREATE TABLE IF NOT EXISTS auditoria (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, usuario TEXT NOT NULL, nombre TEXT NOT NULL, base TEXT NOT NULL, accion TEXT NOT NULL, detalle TEXT NOT NULL, ip TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS auditoria_fecha ON auditoria (fecha)"],
   push: "CREATE TABLE IF NOT EXISTS push (endpoint TEXT NOT NULL, numero TEXT NOT NULL, ultimo TEXT, actualizado INTEGER NOT NULL, PRIMARY KEY (endpoint, numero))",
 };
 const creadas = new WeakMap(); // base -> Set de tablas ya creadas
 async function tabla(db, nombre) {
   if (!creadas.has(db)) creadas.set(db, new Set());
   const hechas = creadas.get(db);
-  if (!hechas.has(nombre)) { await db.prepare(TABLAS[nombre]).run(); hechas.add(nombre); }
+  if (!hechas.has(nombre)) { for (const sql of [].concat(TABLAS[nombre])) await db.prepare(sql).run(); hechas.add(nombre); }
   return db;
 }
 const claveMp = (env) => (env.PRUEBAS ? "mp_token_pruebas" : "mp_token");
@@ -469,6 +481,7 @@ async function anotarPagoMp(env, numero, x) {
   if (avanza) v.estado = 1;
   delete v.espera; // pagado: ahora sí entra al panel (llega como pedido nuevo)
   await guardarDoc(env, "ventas", String(v.numero), v).run();
+  await anotar(env, { usuario: "mercadopago", nombre: "Mercado Pago" }, "", "Registró un pago", `Pedido N° ${v.numero} · $ ${monto} · operación ${x.id}`);
   if (avanza) enSegundoPlano(env, avisarPush(env, v));
   return true;
 }
@@ -558,7 +571,12 @@ async function login(req, env, dist = false) {
   const cuenta = usuario ? await buscarCuenta(env, usuario, dist) : null;
   // Sin cuenta igual se calcula un hash, para que la respuesta tarde lo mismo.
   const claveOk = await claveCorrecta(String(b.clave || ""), cuenta ? cuenta.hash : env.ADMIN_CLAVE_HASH);
-  if (!cuenta || !claveOk || (dist && !(env.PRUEBAS ? cuenta.pruebas : cuenta.real))) return json({ ok: false, error: "credenciales" }, 401);
+  if (!cuenta || !claveOk || (dist && !(env.PRUEBAS ? cuenta.pruebas : cuenta.real))) {
+    // Un usuario que no existe no se guarda tal cual: a veces es la contraseña escrita en el campo equivocado.
+    if (!dist && usuario) await anotar(env, cuenta || { usuario: "(desconocido)", nombre: "Usuario desconocido" }, ip, "Ingreso fallido", cuenta ? "Contraseña incorrecta" : "Usuario que no existe");
+    return json({ ok: false, error: "credenciales" }, 401);
+  }
+  if (!dist) await anotar(env, cuenta, ip, "Entró al panel", "");
   const datos = b64url(texto(JSON.stringify({ u: cuenta.usuario, exp: Date.now() + 12 * 3600_000, ...(dist ? { d: 1 } : {}) })));
   if (dist) return json({ ok: true, nombre: cuenta.nombre, cambiarClave: !!cuenta.cambiarClave, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
   return json({ ok: true, usuario: cuenta.usuario, nombre: cuenta.nombre, permisos: cuenta.permisos, real: cuenta.real, pruebas: cuenta.pruebas,
@@ -876,7 +894,7 @@ export const marcarEntrega = (v, entregado) => ({ ...v, estado: entregado ? 4 : 
   reparto: { ...v.reparto, entregado: entregado ? v.reparto.entregado || new Date().toISOString() : null } });
 // Cambios del panel en un solo envío: { set: [{col, id, data}], del: [{col, id}] }.
 // Borrar deja una marca { _borrado: true, id } para que los otros dispositivos también lo quiten.
-async function lote(req, env, quien) {
+async function lote(req, env, quien, ip) {
   let b;
   try { b = await leerJson(req); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const set = Array.isArray(b.set) ? b.set : [], del = Array.isArray(b.del) ? b.del : [];
@@ -909,6 +927,7 @@ async function lote(req, env, quien) {
     const prev = new Map((await docsPorId(env, "ventas", sinDir.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).reparto]));
     for (const x of sinDir) { const r = prev.get(String(x.id)); if (r) x.data = { ...x.data, reparto: { ...x.data.reparto, dir: r.dir, tel: r.tel } }; }
   }
+  const viejos = await docsViejos(env, [...set, ...del]);
   const ahora = Date.now();
   const ventasSet = set.filter((x) => x.col === "ventas" && Number.isInteger(x.data.estado));
   const antes = ventasSet.length ? await estadosDe(env, ventasSet.map((x) => String(x.id))) : new Map();
@@ -916,7 +935,10 @@ async function lote(req, env, quien) {
   const yaHabia = tareasSet.length ? new Set((await docsPorId(env, "tareas", tareasSet.map((x) => String(x.id)))).map((r) => r.id)) : new Set();
   const sentencias = [...set.map((x) => guardarDoc(env, x.col, x.id, x.data, ahora)),
     ...del.map((x) => guardarDoc(env, x.col, x.id, { _borrado: true, id: String(x.id), numero: x.col === "ventas" ? x.id : undefined }, ahora))];
-  if (sentencias.length) await env.DB.batch(sentencias); // todo o nada
+  // Auditoría: en la base real va en el mismo envío (se guarda junto con el cambio o nada); lo de pruebas se anota aparte en la real.
+  const auditoria = await filasLote(env, quien, ip, set, del, viejos, ahora);
+  if (sentencias.length) await env.DB.batch(env.PRUEBAS ? sentencias : [...sentencias, ...auditoria]); // todo o nada
+  if (env.PRUEBAS && auditoria.length) await baseAjustes(env).batch(auditoria);
   // Avisos push al cliente por cada pedido que avanzó de estado (sin demorar la respuesta).
   const avanzaron = ventasSet.filter((x) => antes.has(String(x.id)) && x.data.estado > antes.get(String(x.id)));
   if (avanzaron.length) enSegundoPlano(env, Promise.all(avanzaron.map((x) => avisarPush(env, x.data))));
@@ -1122,4 +1144,89 @@ async function jwtVapid(claves, aud) {
   const k = await crypto.subtle.importKey("jwk", claves.privada, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const firma = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, texto(`${cab}.${cuerpo}`));
   return `${cab}.${cuerpo}.${b64url(firma)}`;
+}
+
+// ---------- auditoría ----------
+// Todo lo que se hace en el panel queda en la tabla `auditoria` de la base real (también lo hecho en pruebas, marcado así):
+// fecha y hora, cuenta, acción y detalle. Nadie la edita ni la borra desde el panel; el lunes se borra lo de más de un año.
+const DIAS_AUDITORIA = 365;
+async function anotar(env, q, ip, accion, detalle) {
+  await tabla(baseAjustes(env), "auditoria");
+  await filaAuditoria(env, q, ip, accion, detalle).run();
+}
+const filaAuditoria = (env, q, ip, accion, detalle, fecha = Date.now()) => baseAjustes(env).prepare("INSERT INTO auditoria (fecha, usuario, nombre, base, accion, detalle, ip) VALUES (?, ?, ?, ?, ?, ?, ?)")
+  .bind(fecha, limpio(q.usuario, 60), limpio(q.nombre || q.usuario, 60), env.PRUEBAS ? "pruebas" : "real", limpio(accion, 80), limpio(detalle, 1000), limpio(ip, 60));
+async function podarAuditoria(env) {
+  await (await tabla(env.DB, "auditoria")).prepare("DELETE FROM auditoria WHERE fecha < ?").bind(Date.now() - DIAS_AUDITORIA * 86400_000).run();
+}
+// Acciones sueltas del panel: ruta -> (cuerpo, env, respuesta) => [acción, detalle]. Nunca se anota una contraseña ni la credencial.
+const nombreCliente = async (env, id) => { const [r] = await docsPorId(env, "clientes", [limpio(id, 60)]); return r ? JSON.parse(r.data).nombre : limpio(id, 60); };
+const ACCIONES = {
+  "/api/admin/mi-clave": () => ["Cambió su contraseña", ""],
+  "/api/admin/cuentas": (b, env, { cuenta: c }) => [b.nueva ? "Creó una cuenta del panel" : "Modificó una cuenta del panel",
+    `${c.usuario} · base ${c.entorno} · permisos: ${c.permisos.join(", ") || "ninguno"}${c.activo ? "" : " · desactivada"}`],
+  "/api/admin/cuentas/clave": (b) => ["Reinició una contraseña", limpio(b.usuario, 30)],
+  "/api/admin/cuentas/borrar": (b) => ["Borró una cuenta del panel", limpio(b.usuario, 30)],
+  "/api/admin/mp": (b) => [b.token ? "Cargó la credencial de Mercado Pago" : "Quitó la credencial de Mercado Pago", ""],
+  "/api/admin/mp/cobro": (b) => ["Generó un link de cobro", `Pedido N° ${limpio(b.numero, 12)} · $ ${Math.round(Number(b.monto)) || 0}${b.sena ? " (seña)" : ""}`],
+  "/api/admin/distribuidores/invitar": async (b, env) => ["Invitó a un distribuidor", await nombreCliente(env, b.cliente)],
+  "/api/admin/distribuidores": async (b, env, r) => ["Dio acceso a un distribuidor", `${await nombreCliente(env, b.cliente)} · usuario ${r.usuario}`],
+  "/api/admin/distribuidores/quitar": (b) => ["Quitó el acceso a un distribuidor", limpio(b.usuario, 30)],
+  "/api/admin/novedades": (b) => ["Envió una novedad a clientes", limpio(b.titulo, 80)],
+  "/api/admin/respaldos": () => ["Hizo un respaldo", ""],
+};
+// Cambios del lote: una fila por registro creado, modificado o borrado, con los campos que cambiaron.
+const COL_AUDITORIA = { productos: "producto", clientes: "cliente", ventas: "pedido", gastos: "gasto", medios: "medio de pago", usuarios: "usuario", cajas: "caja",
+  mensajes: "mensaje", resenas: "reseña", cupones: "código de descuento", avisos: "aviso de stock", tareas: "tarea", materiales: "material", suscriptores: "suscriptor", novedades: "novedad", eventos: "evento" };
+const ESTADOS = ["Recibido", "Seña pagada", "En impresión", "Listo para entregar", "Entregado"]; // igual que admin/datos.js
+const LOTE_DETALLE = 60; // más que esto (un Excel grande) se anota resumido, sin leer lo anterior
+async function docsViejos(env, lista) {
+  if (lista.length > LOTE_DETALLE) return null;
+  const porCol = new Map();
+  for (const x of lista) porCol.set(x.col, [...(porCol.get(x.col) || []), String(x.id)]);
+  const m = new Map();
+  // Las fotos subidas (hasta ~190 KB cada una) no se leen: la base devuelve solo su largo, así no se pasa del tiempo de CPU.
+  for (const [col, ids] of porCol) for (let i = 0; i < ids.length; i += 90) {
+    const parte = ids.slice(i, i + 90);
+    const { results } = await env.DB.prepare(`SELECT id, CASE WHEN json_extract(data, '$.foto') LIKE 'data:%' THEN json_set(data, '$.foto', length(json_extract(data, '$.foto')))
+      ELSE data END AS data FROM docs WHERE col = ? AND id IN (${parte.map(() => "?").join(",")})`).bind(col, ...parte).all();
+    for (const r of results) m.set(col + "/" + r.id, JSON.parse(r.data));
+  }
+  return m;
+}
+const largoFoto = (d) => (typeof d?.foto === "string" && d.foto.startsWith("data:") ? { ...d, foto: d.foto.length } : d); // igual que docsViejos
+const tituloDoc = (col, id, d) => col === "ventas" ? "N° " + (d?.numero || id) : limpio(d?.nombre || d?.titulo || d?.concepto || d?.texto || id, 60);
+const valorCorto = (k, v) => k === "estado" && Number.isInteger(v) ? ESTADOS[v] || v : v === true ? "sí" : v === false ? "no" : v == null || v === "" ? "vacío"
+  : limpio(v, 40);
+const simple = (v) => v == null || (typeof v !== "object" && !String(v).startsWith("data:")); // listas y objetos: solo el nombre del campo
+export function cambiosDoc(col, id, antes, despues) {
+  const borrado = !despues || despues._borrado, nuevo = !antes || antes._borrado;
+  if (borrado && nuevo) return null;
+  if (borrado) return ["Borró " + COL_AUDITORIA[col], tituloDoc(col, id, antes)];
+  if (nuevo) return ["Creó " + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
+  const campos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(despues[k]))
+    .map((k) => k !== "foto" && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k])} → ${valorCorto(k, despues[k])}` : k);
+  return campos.length ? ["Modificó " + COL_AUDITORIA[col], `${tituloDoc(col, id, despues)} · ${campos.join("; ")}`] : null;
+}
+async function filasLote(env, q, ip, set, del, viejos, ahora) {
+  let filas;
+  if (viejos) filas = [...set.map((x) => [x.col, x.id, largoFoto(x.data)]), ...del.map((x) => [x.col, x.id, null])].map(([col, id, d]) => cambiosDoc(col, id, viejos.get(col + "/" + id), d)).filter(Boolean);
+  else { // lote grande: cuántos de cada cosa
+    const n = new Map();
+    for (const x of set) n.set(x.col, (n.get(x.col) || 0) + 1);
+    filas = [...(set.length ? [["Guardó en bloque", [...n].map(([c, k]) => `${k} × ${COL_AUDITORIA[c]}`).join(", ")]] : []), ...(del.length ? [["Borró en bloque", `${del.length} registros`]] : [])];
+  }
+  if (filas.length) await tabla(baseAjustes(env), "auditoria");
+  return filas.map(([accion, detalle]) => filaAuditoria(env, q, ip, accion, detalle, ahora));
+}
+// Lectura para la pantalla Auditoría (permiso Accesos): de a 200, de la más nueva a la más vieja. Quien no entra a la base real ve solo lo de pruebas.
+async function verAuditoria(env, url, q) {
+  const db = await tabla(baseAjustes(env), "auditoria"), sp = url.searchParams;
+  const desde = Number(sp.get("desde")) || 0, hasta = Number(sp.get("hasta")) || Date.now() + 60_000, antesDe = Number(sp.get("antes")) || Number.MAX_SAFE_INTEGER;
+  const usuario = limpio(sp.get("usuario"), 60), buscar = limpio(sp.get("q"), 60);
+  const { results } = await db.prepare(`SELECT id, fecha, usuario, nombre, base, accion, detalle, ip FROM auditoria
+    WHERE fecha >= ? AND fecha <= ? AND id < ? AND (? = '' OR usuario = ?) AND (? = '' OR accion LIKE ? OR detalle LIKE ?) AND (? OR base = 'pruebas')
+    ORDER BY id DESC LIMIT 200`).bind(desde, hasta, antesDe, usuario, usuario, buscar, `%${buscar}%`, `%${buscar}%`, q.real ? 1 : 0).all();
+  const { results: usuarios } = await db.prepare("SELECT usuario, MAX(nombre) AS nombre FROM auditoria WHERE (? OR base = 'pruebas') AND accion <> 'Ingreso fallido' GROUP BY usuario ORDER BY nombre").bind(q.real ? 1 : 0).all();
+  return json({ ok: true, filas: results, usuarios, mas: results.length === 200 });
 }

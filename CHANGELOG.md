@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.17 · 2026-12-01
+- Panel, nueva pantalla **Auditoría** (en Administración, con el permiso Accesos): todo lo que se hace en el panel queda guardado con fecha, hora, quién lo hizo y desde qué IP. Pedidos, productos, clientes, stock, gastos, tareas y demás: qué se creó, qué se borró y qué campos cambiaron (por ejemplo "N° 1234 · estado: Recibido → Seña pagada" o "stock: 2 → 5").
+- También quedan los ingresos al panel (y los intentos fallidos), cambios de cuentas y contraseñas, la credencial de Mercado Pago, links de cobro, distribuidores, novedades enviadas, respaldos y los pagos que anota Mercado Pago solo.
+- Se filtra por usuario, fechas y texto, y se exporta a Excel. Nadie puede editarla ni borrarla desde el panel; el servidor guarda un año. Lo hecho en Modo pruebas aparece marcado "Pruebas".
+
 ## V1.16 · 2026-12-01
 - Panel, nueva pantalla **Reparto** (en Ventas): se elige quién reparte, se le agregan pedidos sin entregar y se ordenan con flechas. Cada parada lleva la dirección (sale de lo que el cliente escribió en la tienda o de su barrio, y se puede corregir), su WhatsApp y cuánto cobrar. Botón "Abrir ruta en Google Maps" con todas las paradas en orden.
 - Quien reparte ve "Mi ruta" en el celular: tocar la dirección la abre en Maps, y "Entregado" pasa el pedido a Entregado (al cliente le llega el aviso como siempre). Se puede deshacer.

@@ -249,7 +249,7 @@ function avisar(t, deshacer) {
 
 // --- Navegación ---
 const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
-  productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
+  productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto" };
 const PINTAR = {};
 // Grupos del menú: plegados de entrada; se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
@@ -278,7 +278,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classL
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" || v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -289,7 +289,7 @@ function mostrarVista() {
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
 const repintar = () => { const v = location.hash.slice(1);
-  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos"].includes(v) && !document.activeElement?.matches("#v-reparto input")) PINTAR[v in VISTAS ? v : "panel"]();
+  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria"].includes(v) && !document.activeElement?.matches("#v-reparto input")) PINTAR[v in VISTAS ? v : "panel"]();
   pintarCampana(); pintarTareasN(); pintarRepartoN(); };
 
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
@@ -2247,6 +2247,41 @@ $("#respaldo-ahora").addEventListener("click", async (e) => {
   b.disabled = false;
   PINTAR.respaldos();
 });
+// --- Auditoría: cada acción del panel con fecha, hora y cuenta. La guarda el servidor; acá solo se lee, de a 200 ---
+let auditoria = { filas: [], mas: false };
+const fechaHora = (ms) => new Date(ms).toLocaleString("es-UY", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+async function traerAuditoria(seguir) {
+  const dia = (id, fin) => $(id).value ? String(new Date($(id).value + (fin ? "T23:59:59.999" : "T00:00")).getTime()) : "";
+  const q = new URLSearchParams({ desde: dia("#aud-desde"), hasta: dia("#aud-hasta", true), usuario: $("#aud-usuario").value, q: $("#aud-q").value.trim() });
+  if (seguir) q.set("antes", auditoria.filas.at(-1).id);
+  const r = await llamar("/api/admin/auditoria?" + q);
+  auditoria = { filas: seguir ? [...auditoria.filas, ...r.filas] : r.filas, mas: r.mas };
+  const sel = $("#aud-usuario"), elegido = sel.value;
+  sel.replaceChildren(el("option", { value: "", textContent: "Todos los usuarios" }), ...r.usuarios.map((u) => el("option", { value: u.usuario, textContent: u.nombre === u.usuario ? u.usuario : `${u.nombre} (${u.usuario})` })));
+  sel.value = elegido;
+}
+PINTAR.auditoria = async () => {
+  try { await traerAuditoria(); } catch { $("#auditoria-lista").replaceChildren(el("p", { className: "vacio caja", textContent: "No pudimos traer la auditoría. Probá de nuevo." })); return; }
+  pintarAuditoria();
+};
+function pintarAuditoria() {
+  $("#auditoria-lista").replaceChildren(tabla(["Fecha y hora", "Usuario", "Acción", "Detalle"], auditoria.filas.map((f) => el("tr", {},
+    td(fechaHora(f.fecha)), td(el("span", { title: f.usuario + (f.ip ? " · IP " + f.ip : ""), textContent: f.nombre })),
+    el("td", {}, el("strong", { textContent: f.accion }), ...(f.base === "pruebas" ? [" ", el("span", { className: "pill e1", textContent: "Pruebas" })] : [])),
+    td(f.detalle))),
+  "No hay acciones con esos filtros.", "t-auditoria"));
+  $("#aud-mas").hidden = !auditoria.mas;
+}
+let audT;
+for (const id of ["#aud-desde", "#aud-hasta", "#aud-usuario"]) $(id).addEventListener("change", () => PINTAR.auditoria());
+$("#aud-q").addEventListener("input", () => { clearTimeout(audT); audT = setTimeout(() => PINTAR.auditoria(), 350); });
+$("#aud-mas").addEventListener("click", async (e) => {
+  e.currentTarget.disabled = true;
+  try { await traerAuditoria(true); pintarAuditoria(); } catch { avisar("No pudimos traer más. Probá de nuevo."); }
+  e.currentTarget.disabled = false;
+});
+$("#aud-excel").addEventListener("click", () => bajarArchivo(crearXlsx([["Fecha y hora", "Usuario", "Nombre", "Base", "Acción", "Detalle", "IP"],
+  ...auditoria.filas.map((f) => [fechaHora(f.fecha), f.usuario, f.nombre, f.base, f.accion, f.detalle, f.ip])], { hoja: "Auditoría", anchos: [20, 16, 22, 9, 30, 70, 16] }), `auditoria-aukan3d-${hoy()}.xlsx`));
 // --- Medios de pago ---
 // Ícono de cada medio de pago, según su nombre (trazos simples, toman el color del texto).
 const ICONOS_MEDIO = [
