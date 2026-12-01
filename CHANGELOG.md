@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.18 · 2026-12-01
+- Panel, subcategorías (como Crochet por personaje: Anime, Naruto, Pokémon…): al crear o editar un producto, la Subcategoría ahora es una lista con las que ya tiene la categoría elegida, en orden alfabético, y la opción "+ Nueva subcategoría…" para crear una. Lo mismo en Carga rápida y en Cambiar categoría.
+- Si se escribe una subcategoría nueva que ya existe con otra forma ("pokemon"), se usa la que está ("Pokémon"), para que no se dupliquen en el menú de la tienda.
+
 ## V1.17 · 2026-12-01
 - Panel, nueva pantalla **Auditoría** (en Administración, con el permiso Accesos): todo lo que se hace en el panel queda guardado con fecha, hora, quién lo hizo y desde qué IP. Pedidos, productos, clientes, stock, gastos, tareas y demás: qué se creó, qué se borró y qué campos cambiaron (por ejemplo "N° 1234 · estado: Recibido → Seña pagada" o "stock: 2 → 5").
 - También quedan los ingresos al panel (y los intentos fallidos), cambios de cuentas y contraseñas, la credencial de Mercado Pago, links de cobro, distribuidores, novedades enviadas, respaldos y los pagos que anota Mercado Pago solo.

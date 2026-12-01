@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.17">
-  <link rel="stylesheet" href="admin.css?v=1.17">
-  <script src="../tema.js?v=1.17"></script>
+  <link rel="icon" href="../favicon.png?v=1.18">
+  <link rel="stylesheet" href="admin.css?v=1.18">
+  <script src="../tema.js?v=1.18"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -706,8 +706,8 @@
     <div class="campos">
       <label>Pasarlos a <select name="categoria"></select></label>
       <label hidden>Nombre de la categoría nueva <input name="catNueva" maxlength="40"></label>
-      <label>Subcategoría <input name="subcategoria" maxlength="40" list="cambiar-cat-subs" placeholder="Opcional, ej. Pokémon"></label>
-      <datalist id="cambiar-cat-subs"></datalist>
+      <label>Subcategoría <select name="subcategoria"></select></label>
+      <label hidden>Nombre de la subcategoría nueva <input name="subNueva" maxlength="40" placeholder="Ej. Pokémon"></label>
       <p class="sub chico">Si la dejás vacía, se les quita la subcategoría que tenían, porque era de la categoría anterior.</p>
     </div>
     <p class="error" id="cambiar-cat-error" aria-live="polite"></p>
@@ -744,7 +744,8 @@
       <div class="campos dos">
         <label>Categoría para todos <select name="categoria" required></select></label>
         <label hidden>Nombre de la categoría nueva <input name="catNueva" maxlength="40"></label>
-        <label>Subcategoría <input name="subcategoria" maxlength="40" placeholder="Opcional"></label>
+        <label>Subcategoría <select name="subcategoria"></select></label>
+        <label hidden>Nombre de la subcategoría nueva <input name="subNueva" maxlength="40" placeholder="Ej. Pokémon"></label>
       </div>
     </div>
     <div id="carga-2" class="carga-paso" hidden>
@@ -770,7 +771,8 @@
         <label class="todo">Nombre <input name="nombre" required maxlength="80"></label>
         <label>Categoría <select name="categoria" required></select></label>
         <label hidden>Nombre de la categoría nueva <input name="catNueva" maxlength="40"></label>
-        <label>Subcategoría <input name="subcategoria" maxlength="40" placeholder="Opcional"></label>
+        <label>Subcategoría <select name="subcategoria"></select></label>
+        <label hidden>Nombre de la subcategoría nueva <input name="subNueva" maxlength="40" placeholder="Ej. Pokémon"></label>
         <label>Costo ($) <input name="costo" type="number" min="0" step="1" inputmode="numeric" placeholder="Lo que te cuesta hacerlo"></label>
         <label>Ganancia sobre el costo (%) <input name="ganancia" type="number" step="1" inputmode="numeric" placeholder="Ej. 150"></label>
         <label>Precio ($) <input name="precio" type="number" min="0" step="1" inputmode="numeric" placeholder="Vacío = Consultar"></label>
@@ -953,11 +955,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.17"></script>
-<script src="../productos.js?v=1.17"></script>
-<script src="../catalogo.js?v=1.17"></script>
-<script src="datos.js?v=1.17"></script>
-<script src="excel.js?v=1.17"></script>
-<script src="admin.js?v=1.17"></script>
+<script src="../config.js?v=1.18"></script>
+<script src="../productos.js?v=1.18"></script>
+<script src="../catalogo.js?v=1.18"></script>
+<script src="datos.js?v=1.18"></script>
+<script src="excel.js?v=1.18"></script>
+<script src="admin.js?v=1.18"></script>
 </body>
 </html>
