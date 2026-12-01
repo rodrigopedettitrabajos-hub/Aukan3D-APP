@@ -2,10 +2,14 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
-## V1.18 · 2026-12-01
+## V1.19 · 2026-12-01
 - Fotos de productos sin borde blanco: al subir una foto (una sola o con la carga rápida) ahora queda cuadrada recortada al centro, igual a como se ve en la tarjeta de la tienda, en vez de achicarse sobre un fondo blanco.
 - Para las fotos ya cargadas con borde: en Productos, marcar los productos y tocar **Quitar borde blanco**. Recorta lo blanco y la deja cuadrada; solo toca las fotos que tienen ese borde en los cuatro lados. Se puede deshacer en el momento.
 - La foto del QR de los medios de pago sigue entera sobre blanco (para no cortar el código).
+
+## V1.18 · 2026-12-01
+- Panel, subcategorías (como Crochet por personaje: Anime, Naruto, Pokémon…): al crear o editar un producto, la Subcategoría ahora es una lista con las que ya tiene la categoría elegida, en orden alfabético, y la opción "+ Nueva subcategoría…" para crear una. Lo mismo en Carga rápida y en Cambiar categoría.
+- Si se escribe una subcategoría nueva que ya existe con otra forma ("pokemon"), se usa la que está ("Pokémon"), para que no se dupliquen en el menú de la tienda.
 
 ## V1.17 · 2026-12-01
 - Panel, nueva pantalla **Auditoría** (en Administración, con el permiso Accesos): todo lo que se hace en el panel queda guardado con fecha, hora, quién lo hizo y desde qué IP. Pedidos, productos, clientes, stock, gastos, tareas y demás: qué se creó, qué se borró y qué campos cambiaron (por ejemplo "N° 1234 · estado: Recibido → Seña pagada" o "stock: 2 → 5").

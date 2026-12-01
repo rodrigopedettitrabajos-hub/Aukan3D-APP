@@ -1683,8 +1683,8 @@ const fp = $("#f-producto");
 function abrirProducto(p) {
   productoEdit = p; fotoNueva = null;
   fp.reset();
-  for (const k of ["nombre", "subcategoria", "tamano", "material"]) fp[k].value = p?.[k] || "";
-  llenarCategorias(fp, p?.categoria);
+  for (const k of ["nombre", "tamano", "material"]) fp[k].value = p?.[k] || "";
+  llenarCategorias(fp, p?.categoria); llenarSubs(fp, p?.subcategoria);
   fp.precio.value = p?.precio || ""; fp.stock.value = p?.stock || ""; fp.costo.value = p?.costo || ""; fp.minimo.value = p?.minimo || "";
   fp.ganancia.value = p ? gananciaPct(p) ?? "" : ""; gananciaForm();
   fp.activo.checked = p ? p.activo : true;
@@ -1796,8 +1796,9 @@ fp.addEventListener("submit", (e) => {
   const error = (t) => { e.preventDefault(); $("#producto-error").textContent = t; };
   const categoria = categoriaDe(fp);
   if (!d.nombre.trim() || !categoria) return error("Poné nombre y categoría.");
+  if (faltaSub(fp)) return error("Poné el nombre de la subcategoría nueva.");
   const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "" };
-  Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: d.subcategoria.trim(), tamano: d.tamano.trim(), material: d.material.trim(),
+  Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: subcategoriaDe(fp), tamano: d.tamano.trim(), material: d.material.trim(),
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
   // Ficha técnica: solo números positivos; vacía no se guarda.
   const n = (k, dec = 0) => { const x = Math.max(+d[k] || 0, 0); return dec ? Math.round(x * 10) / 10 : Math.round(x); };
@@ -1826,11 +1827,36 @@ function llenarCategorias(f, valor = "") {
   f.catNueva.value = ""; f.catNueva.closest("label").hidden = true;
 }
 const categoriaDe = (f) => (f.categoria.value === "+" ? f.catNueva.value : f.categoria.value).trim();
-for (const f of [fp, fc, $("#f-cambiar-cat")]) f.categoria.addEventListener("change", () => {
-  const nueva = f.categoria.value === "+";
-  f.catNueva.closest("label").hidden = !nueva;
-  if (nueva) f.catNueva.focus();
-});
+// Subcategorías (Crochet por personaje): igual que las categorías, existen mientras tengan productos.
+const subsDe = (cat) => [...new Set(db.productos.filter((p) => !p._borrado && cat && p.categoria === cat && p.subcategoria).map((p) => p.subcategoria))].sort((a, b) => a.localeCompare(b, "es"));
+function llenarSubs(f, valor = "") {
+  const subs = subsDe(categoriaDe(f));
+  if (valor && !subs.includes(valor)) subs.push(valor);
+  f.subcategoria.replaceChildren(el("option", { value: "", textContent: "Sin subcategoría" }), ...subs.map((s) => el("option", { value: s, textContent: s })),
+    el("option", { value: "+", textContent: "+ Nueva subcategoría…" }));
+  f.subcategoria.value = valor;
+  f.subNueva.value = ""; f.subNueva.closest("label").hidden = true;
+}
+// La nueva se escribe como venga ("pokemon"), pero si ya existe parecida se usa la que está ("Pokémon").
+const subcategoriaDe = (f) => {
+  const t = capital((f.subcategoria.value === "+" ? f.subNueva.value : f.subcategoria.value).replace(/\s+/g, " ").trim());
+  return subsDe(categoriaDe(f)).find((s) => normalizar(s) === normalizar(t)) || t;
+};
+const faltaSub = (f) => f.subcategoria.value === "+" && !f.subNueva.value.trim();
+for (const f of [fp, fc, $("#f-cambiar-cat")]) {
+  f.categoria.addEventListener("change", () => {
+    const nueva = f.categoria.value === "+";
+    f.catNueva.closest("label").hidden = !nueva;
+    llenarSubs(f);
+    if (nueva) f.catNueva.focus();
+  });
+  f.catNueva.addEventListener("change", () => llenarSubs(f, f.subcategoria.value === "+" ? "" : f.subcategoria.value));
+  f.subcategoria.addEventListener("change", () => {
+    const nueva = f.subcategoria.value === "+";
+    f.subNueva.closest("label").hidden = !nueva;
+    if (nueva) f.subNueva.focus();
+  });
+}
 // --- Categorías: crear, renombrar y sumarles productos (sobre todo los que no tienen), y cambiar la de los marcados. Todo se puede deshacer. ---
 // Una categoría existe mientras tenga productos: no se guarda aparte.
 function moverCategoria(lista, categoria, subcategoria, texto) {
@@ -1926,20 +1952,19 @@ fcat.addEventListener("submit", (e) => {
 
 // Cambiar la categoría de los productos marcados en la lista.
 const fcc = $("#f-cambiar-cat");
-const subsDe = (cat) => [...new Set(db.productos.filter((p) => !p._borrado && p.categoria === cat && p.subcategoria).map((p) => p.subcategoria))].sort();
 $("#sel-categoria").addEventListener("click", () => {
-  llenarCategorias(fcc); fcc.subcategoria.value = ""; $("#cambiar-cat-subs").replaceChildren();
+  llenarCategorias(fcc); llenarSubs(fcc);
   $("#cambiar-cat-n").textContent = `${plural(marcados().length, "producto marcado", "productos marcados")}.`;
   $("#cambiar-cat-error").textContent = "";
   $("#d-cambiar-cat").showModal();
 });
-fcc.categoria.addEventListener("change", () => $("#cambiar-cat-subs").replaceChildren(...subsDe(fcc.categoria.value).map((s) => el("option", { value: s }))));
 fcc.addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const escrita = capital(categoriaDe(fcc).replace(/\s+/g, " ")), lista = marcados();
   if (!escrita) { e.preventDefault(); $("#cambiar-cat-error").textContent = "Elegí la categoría."; return; }
+  if (faltaSub(fcc)) { e.preventDefault(); $("#cambiar-cat-error").textContent = "Poné el nombre de la subcategoría nueva."; return; }
   const destino = mismaCategoria(escrita) || escrita;
-  moverCategoria(lista, destino, fcc.subcategoria.value.trim(), `Pasamos ${plural(lista.length, "producto", "productos")} a ${destino}.`);
+  moverCategoria(lista, destino, subcategoriaDe(fcc), `Pasamos ${plural(lista.length, "producto", "productos")} a ${destino}.`);
   seleccion.clear(); PINTAR.productos();
 });
 
@@ -1959,7 +1984,7 @@ function cargaMostrarPaso(n) {
 }
 $("#carga-rapida").addEventListener("click", () => {
   fc.reset(); cargaFotos = []; cargaFilas = [];
-  llenarCategorias(fc, $("#prod-cat").value);
+  llenarCategorias(fc, $("#prod-cat").value); llenarSubs(fc);
   pintarMinis(); cargaMostrarPaso(1);
   $("#d-carga").showModal();
 });
@@ -2042,6 +2067,7 @@ fc.addEventListener("submit", (e) => {
     const lista = fc.lista.value.split(/\r?\n/).map((l) => l.split(/\t|;|\|/).map((x) => x.trim())).filter((c) => c[0]);
     if (!cargaFotos.length && !lista.length) return error("Elegí fotos o pegá una lista.");
     if (!categoriaDe(fc)) return error("Poné la categoría.");
+    if (faltaSub(fc)) return error("Poné el nombre de la subcategoría nueva.");
     if (cargaFotos.length + lista.length > MAX_CARGA) return error(`Hasta ${MAX_CARGA} productos por tanda.`);
     const g = fc.ganancia.value.trim();
     cargaFilas = [...cargaFotos.map((f) => ({ nombre: f.nombre, foto: f.foto, costo: 0, stock: 0 })),
@@ -2053,7 +2079,7 @@ fc.addEventListener("submit", (e) => {
   const sinNombre = cargaFilas.findIndex((f) => !f.nombre);
   if (sinNombre >= 0) { error("Hay productos sin nombre."); return $("#carga-filas").children[sinNombre].querySelector("[name=c-nombre]").focus(); }
   let id = Math.max(0, ...db.productos.map((x) => +x.id || 0));
-  const base = { categoria: categoriaDe(fc), subcategoria: fc.subcategoria.value.trim(), material: fc.material.value.trim(), tamano: "", activo: true };
+  const base = { categoria: categoriaDe(fc), subcategoria: subcategoriaDe(fc), material: fc.material.value.trim(), tamano: "", activo: true };
   for (const f of cargaFilas) db.productos.push({ id: String(++id), ...base, nombre: f.nombre, costo: f.costo, precio: f.precio, stock: f.stock,
     foto: f.foto, ...(f.foto ? { fotoV: 1 } : {}) });
   const n = cargaFilas.length;
