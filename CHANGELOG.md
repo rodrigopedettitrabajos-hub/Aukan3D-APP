@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.22 · 2026-12-01
+- Panel, Productos y precios: al filtrar por una categoría que tiene subcategorías (Crochet), aparece al lado un segundo filtro con sus subcategorías en orden alfabético (Super Mario, Pokémon…). Si la categoría no tiene, no aparece.
+- Con una subcategoría elegida, "Carga rápida" y "Tamaño y material" ya vienen con esa subcategoría puesta.
+
 ## V1.21 · 2026-12-01
 - Panel, nueva pantalla **Proveedores** (en Catálogo): a quién le comprás filamentos e insumos, con WhatsApp, correo, qué vende y una nota. Muestra cuántos materiales le comprás a cada uno.
 - Los proveedores que ya estaban escritos en Materiales aparecen en la lista con el botón "Agregar" para completarles la ficha.

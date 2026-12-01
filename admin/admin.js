@@ -1465,14 +1465,18 @@ function opcionesFiltroCat() {
   s.replaceChildren(el("option", { value: "", textContent: "Todas las categorías" }), ...cats().map((c) => el("option", { value: c, textContent: c })),
     ...(n ? [el("option", { value: SIN_CAT, textContent: `Sin categoría (${n})` })] : []));
   s.value = [...s.options].some((o) => o.value === v) ? v : "";
+  // Subcategoría: solo aparece si la categoría elegida tiene (Crochet por personaje).
+  const ss = $("#prod-sub"), sv = ss.value, subs = s.value === SIN_CAT ? [] : subsDe(s.value);
+  ss.replaceChildren(el("option", { value: "", textContent: "Todas las subcategorías" }), ...subs.map((x) => el("option", { value: x, textContent: x })));
+  ss.value = subs.includes(sv) ? sv : ""; ss.hidden = !subs.length;
 }
-for (const id of ["#prod-q", "#prod-cat", "#prod-stock"]) $(id).addEventListener("input", () => PINTAR.productos());
+for (const id of ["#prod-q", "#prod-cat", "#prod-sub", "#prod-stock"]) $(id).addEventListener("input", () => PINTAR.productos());
 const seleccion = new Set(); // ids marcados en la lista (pueden estar fuera de la página visible)
 let listaProductos = [];
 function filtrarProductos() {
-  const q = normalizar($("#prod-q").value.trim()), cat = $("#prod-cat").value, st = $("#prod-stock").value;
+  const q = normalizar($("#prod-q").value.trim()), cat = $("#prod-cat").value, sub = $("#prod-sub").value, st = $("#prod-stock").value;
   const filtro = { descat: (p) => p.descatalogado, oculto: (p) => !p.activo, faltan: (p) => !(p.tamano && p.material), sincosto: (p) => !p.costo, sinprecio: (p) => !p.precio }[st];
-  return db.productos.filter((p) => !p._borrado && !p.descatalogado === (st !== "descat") && (!cat || (cat === SIN_CAT ? sinCategoria(p) : p.categoria === cat)) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q)) && (!filtro || filtro(p)));
+  return db.productos.filter((p) => !p._borrado && !p.descatalogado === (st !== "descat") && (!cat || (cat === SIN_CAT ? sinCategoria(p) : p.categoria === cat)) && (!sub || p.subcategoria === sub) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q)) && (!filtro || filtro(p)));
 }
 function pintarSeleccion() {
   for (const id of seleccion) if (!db.productos.some((p) => p.id === id && !p._borrado)) seleccion.delete(id);
@@ -1688,7 +1692,7 @@ $("#lote-productos").addEventListener("click", () => {
   fl.reset();
   fl.categoria.replaceChildren(...cats().map((c) => el("option", { value: c, textContent: c })));
   if ($("#prod-cat").value) fl.categoria.value = $("#prod-cat").value;
-  subcatsLote(); contarLote();
+  subcatsLote(); fl.subcategoria.value = $("#prod-sub").value; contarLote();
   $("#d-lote").showModal();
 });
 fl.categoria.addEventListener("change", () => { subcatsLote(); contarLote(); });
@@ -2016,7 +2020,7 @@ function cargaMostrarPaso(n) {
 }
 $("#carga-rapida").addEventListener("click", () => {
   fc.reset(); cargaFotos = []; cargaFilas = [];
-  llenarCategorias(fc, $("#prod-cat").value); llenarSubs(fc);
+  llenarCategorias(fc, $("#prod-cat").value); llenarSubs(fc, $("#prod-sub").value);
   pintarMinis(); cargaMostrarPaso(1);
   $("#d-carga").showModal();
 });
