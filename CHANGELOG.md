@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.24 · 2026-12-01
+- Panel, Stock: igual que en Productos y precios, al filtrar por una categoría con subcategorías (Crochet) aparece el filtro de subcategoría. La planilla de conteo (Excel e impresa) sale con ese filtro.
+- Las subcategorías se listan en orden alfabético en todos lados (Modo feria y Tamaño y material incluidos).
+
 ## V1.23 · 2026-12-01
 - Panel: botón **Borrar** también en cada fila de Productos y precios, Clientes, Distribuidores, Materiales y Proveedores (además del que está dentro de la ficha). En "Descatalogados" el botón dice Reactivar.
 - Todo lo que se borra en el panel ahora **pide confirmación** (también gastos, códigos de descuento y medios de pago). Si ya es parte de un documento, la ventana lo dice: "El producto … ya es parte de un documento (una venta), así que no se borra: se descataloga".
