@@ -141,13 +141,16 @@ async function catalogoCsv(env, url) {
   const campo = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material", "ficha", "portada"];
   const lista = (await docs(env, "productos")).filter((p) => p.activo && !p._borrado).sort((a, b) => (+a.id || 0) - (+b.id || 0));
-  const fotoDe = (p) => fotoPublica(p, url);
+  const fotoDe = (p) => [fotoPublica(p, url), ...masFotosPublicas(p, url)].filter(Boolean).join("|");
   const csv = [cols.join(","), ...lista.map((p) => cols.map((c) =>
     campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : c === "ficha" ? fichaPublica(p) : c === "portada" ? (p.portada ? "SI" : "") : p[c])).join(","))].join("\r\n");
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "public, max-age=60" } });
 }
 // Las fotos subidas desde el panel (data:) se sirven en /api/fotos/<id>.webp; las demás son archivos de la tienda.
 const fotoPublica = (p, url) => (String(p.foto || "").startsWith("data:") ? `${url.origin}/api/fotos/${encodeURIComponent(p.id)}.webp?v=${p.fotoV || 1}` : p.foto || "");
+// Fotos extra (V1.29, campo masFotos): la 2.ª se sirve en /api/fotos/<id>/2.webp, la 3.ª en /3.webp…
+const masFotosPublicas = (p, url) => (Array.isArray(p.masFotos) ? p.masFotos : []).slice(0, 9).map((f, i) => String(f || "").startsWith("data:")
+  ? `${url.origin}/api/fotos/${encodeURIComponent(p.id)}/${i + 2}.webp?v=${p.fotoV || 1}` : /^(https:\/\/|fotos\/)[^|]*$/.test(f || "") ? limpio(f, 300) : "");
 // Ficha técnica para la tienda: solo los datos que el panel marcó como públicos, en texto ("Peso: 120 g | Colores: 3").
 const decimal = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 const FICHA = { gramos: ["Peso", (n) => (n >= 1000 ? `${String(Math.round(n / 10) / 100).replace(".", ",")} kg` : `${Math.round(n)} g`)], metros: ["Filamento usado", (n) => `${decimal(n)} m`],
@@ -161,10 +164,11 @@ export function fichaPublica(p) {
     .map((k) => (k === "colores" && tonos.length ? `Colores: ${listaY(tonos)}` : `${FICHA[k][0]}: ${FICHA[k][1](+f[k])}`)).join(" | ");
 }
 async function foto(env, id) {
-  const [col, clave] = id.startsWith("evento/") ? ["eventos", id.slice(7)] : ["productos", id];
+  const extra = !id.startsWith("evento/") && id.match(/^(.+)\/(\d)$/); // "12/2" = segunda foto del producto 12
+  const [col, clave] = id.startsWith("evento/") ? ["eventos", id.slice(7)] : ["productos", extra ? extra[1] : id];
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = ? AND id = ?").bind(col, decodeURIComponent(clave)).first();
-  const f = r && JSON.parse(r.data).foto;
-  if (!f || !f.startsWith("data:image/webp;base64,")) return new Response("No existe", { status: 404 });
+  const d = r && JSON.parse(r.data), f = extra ? d?.masFotos?.[extra[2] - 2] : d?.foto;
+  if (typeof f !== "string" || !f.startsWith("data:image/webp;base64,")) return new Response("No existe", { status: 404 });
   const bytes = Uint8Array.from(atob(f.slice(23)), (c) => c.charCodeAt(0));
   return new Response(bytes, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400" } });
 }
@@ -845,8 +849,9 @@ const RESPALDOS = 8, PARTE = 1_500_000; // D1 acepta filas de hasta 2 MB
 async function respaldar(env) {
   const db = await tabla(env.DB, "respaldos"), fecha = hoyUy(), filas = [];
   for (const col of COLECCIONES) {
-    const { results } = await db.prepare(`SELECT CASE WHEN col = 'productos' AND json_extract(data, '$.foto') LIKE 'data:%'
-      THEN json_set(data, '$.foto', '(foto subida)') ELSE data END AS data FROM docs WHERE col = ? AND json_extract(data, '$._borrado') IS NULL`).bind(col).all();
+    const { results } = await db.prepare(`SELECT CASE WHEN json_type(d, '$.masFotos') = 'array' THEN json_set(d, '$.masFotos', '(fotos subidas)') ELSE d END AS data
+      FROM (SELECT CASE WHEN col = 'productos' AND json_extract(data, '$.foto') LIKE 'data:%'
+      THEN json_set(data, '$.foto', '(foto subida)') ELSE data END AS d FROM docs WHERE col = ? AND json_extract(data, '$._borrado') IS NULL)`).bind(col).all();
     let parte = [], tam = 0, n = 0;
     const cerrar = () => { if (parte.length) filas.push([col, n++, parte.length, "[" + parte.join(",") + "]"]); parte = []; tam = 0; };
     for (const { data } of results) { if (tam + data.length > PARTE) cerrar(); parte.push(data); tam += data.length; }
@@ -1214,13 +1219,18 @@ async function docsViejos(env, lista) {
   // Las fotos subidas (hasta ~190 KB cada una) no se leen: la base devuelve solo su largo, así no se pasa del tiempo de CPU.
   for (const [col, ids] of porCol) for (let i = 0; i < ids.length; i += 90) {
     const parte = ids.slice(i, i + 90);
-    const { results } = await env.DB.prepare(`SELECT id, CASE WHEN json_extract(data, '$.foto') LIKE 'data:%' THEN json_set(data, '$.foto', length(json_extract(data, '$.foto')))
-      ELSE data END AS data FROM docs WHERE col = ? AND id IN (${parte.map(() => "?").join(",")})`).bind(col, ...parte).all();
+    const { results } = await env.DB.prepare(`SELECT id, CASE WHEN json_type(d, '$.masFotos') = 'array'
+      THEN json_set(d, '$.masFotos', (SELECT coalesce(sum(length(value)), 0) FROM json_each(d, '$.masFotos'))) ELSE d END AS data
+      FROM (SELECT id, CASE WHEN json_extract(data, '$.foto') LIKE 'data:%' THEN json_set(data, '$.foto', length(json_extract(data, '$.foto')))
+      ELSE data END AS d FROM docs WHERE col = ? AND id IN (${parte.map(() => "?").join(",")}))`).bind(col, ...parte).all();
     for (const r of results) m.set(col + "/" + r.id, JSON.parse(r.data));
   }
   return m;
 }
-const largoFoto = (d) => (typeof d?.foto === "string" && d.foto.startsWith("data:") ? { ...d, foto: d.foto.length } : d); // igual que docsViejos
+const largoFoto = (d) => { // igual que docsViejos
+  if (typeof d?.foto === "string" && d.foto.startsWith("data:")) d = { ...d, foto: d.foto.length };
+  return Array.isArray(d?.masFotos) ? { ...d, masFotos: d.masFotos.reduce((s, f) => s + String(f).length, 0) } : d;
+};
 const tituloDoc = (col, id, d) => col === "ventas" ? "N° " + (d?.numero || id) : limpio(d?.nombre || d?.titulo || d?.concepto || d?.texto || id, 60);
 const valorCorto = (k, v) => k === "estado" && Number.isInteger(v) ? ESTADOS[v] || v : v === true ? "sí" : v === false ? "no" : v == null || v === "" ? "vacío"
   : limpio(v, 40);
@@ -1232,7 +1242,7 @@ export function cambiosDoc(col, id, antes, despues) {
   if (nuevo) return ["Creó " + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
   if (!antes.descatalogado !== !despues.descatalogado) return [(despues.descatalogado ? "Descatalogó " : "Reactivó ") + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
   const campos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(despues[k]))
-    .map((k) => k !== "foto" && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k])} → ${valorCorto(k, despues[k])}` : k);
+    .map((k) => k === "masFotos" ? "más fotos" : k !== "foto" && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k])} → ${valorCorto(k, despues[k])}` : k);
   return campos.length ? ["Modificó " + COL_AUDITORIA[col], `${tituloDoc(col, id, despues)} · ${campos.join("; ")}`] : null;
 }
 async function filasLote(env, q, ip, set, del, viejos, ahora) {

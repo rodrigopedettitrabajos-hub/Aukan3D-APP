@@ -1820,10 +1820,18 @@ fl.addEventListener("submit", (e) => {
   avisar(n ? `Listo: actualizamos ${n} productos de ${fl.categoria.value}${fl.subcategoria.value ? " · " + fl.subcategoria.value : ""}.` : "No había productos para cambiar.");
 });
 
-let productoEdit = null, fotoNueva = null;
+// Fotos del producto: la principal en p.foto (la de la tarjeta) y las demás en p.masFotos (carrusel de la ficha en la tienda).
+// Las del sitio pueden venir juntas en p.foto ("a.webp|b.webp"); al guardar quedan separadas igual.
+const MAX_FOTOS = 5; // ~300 KB cada una dentro del producto: 5 entran holgadas en un envío (2 MB) y en una fila de la base
+const fotosDe = (p) => [...String(p?.foto || "").split("|"), ...(p?.masFotos || [])].map((f) => f.trim()).filter(Boolean);
+function ponerFotos(p, lista) {
+  p.foto = lista[0] || "";
+  if (lista.length > 1) p.masFotos = lista.slice(1, MAX_FOTOS); else delete p.masFotos;
+}
+let productoEdit = null, fotosEdit = [];
 const fp = $("#f-producto");
 function abrirProducto(p) {
-  productoEdit = p; fotoNueva = null;
+  productoEdit = p; fotosEdit = fotosDe(p);
   fp.reset();
   for (const k of ["nombre", "tamano", "material"]) fp[k].value = p?.[k] || "";
   llenarCategorias(fp, p?.categoria); llenarSubs(fp, p?.subcategoria);
@@ -1839,9 +1847,7 @@ function abrirProducto(p) {
   $("#producto-materiales").replaceChildren(...(mats.length ? mats.map((m) => el("label", { className: "check" },
     el("input", { type: "checkbox", name: "mat", value: m.id, checked: (ficha.materiales || []).includes(m.id) }), ` ${m.nombre}`))
     : [el("p", { className: "sub chico", textContent: "Cargalos en Catálogo > Materiales para poder elegirlos acá." })]));
-  $("#foto-prev").hidden = !p?.foto; $("#foto-vacia").hidden = !!p?.foto;
-  if (p?.foto) $("#foto-prev").src = foto(p.foto);
-  $("#foto-estado").textContent = "Queda cuadrada de hasta 1000 × 1000 px (recortada al centro, como se ve en la tienda) en WebP.";
+  pintarFotos(`Hasta ${MAX_FOTOS} fotos. Quedan cuadradas de hasta 1000 × 1000 px (recortadas al centro, como se ven en la tienda) en WebP.`);
   $("#d-producto-t").textContent = p ? "Editar producto" : "Nuevo producto";
   botonBorrar($("#borrar-producto"), "productos", p);
   $("#producto-error").textContent = "";
@@ -1923,18 +1929,29 @@ async function sinBordeBlanco(dataUrl) {
   const caja = cajaSinBorde(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
   return caja && aWebp(img, 1000, 220, "cuadrada", caja); // queda del tamaño que tenía la foto adentro del borde
 }
+// La grande es la principal. En la tira: tocar una miniatura la hace principal, × la quita, + suma más.
+function pintarFotos(estado) {
+  const [pri] = fotosEdit;
+  $("#foto-prev").hidden = !pri; $("#foto-vacia").hidden = !!pri;
+  if (pri) $("#foto-prev").src = foto(pri);
+  $("#foto-tira").replaceChildren(...(fotosEdit.length ? [...fotosEdit.map((f, i) => el("figure", { className: i ? "" : "principal" },
+    el("button", { type: "button", className: "mini", ariaLabel: i ? `Usar la foto ${i + 1} como principal` : "Foto principal", title: i ? "Usar como principal" : "Principal",
+      onclick: () => { if (i) { fotosEdit.unshift(...fotosEdit.splice(i, 1)); pintarFotos("Cambiaste la foto principal."); } } }, el("img", { src: foto(f), alt: "" })),
+    el("button", { type: "button", className: "x", textContent: "×", ariaLabel: `Quitar la foto ${i + 1}`, onclick: () => { fotosEdit.splice(i, 1); pintarFotos("Foto quitada."); } }))),
+    ...(fotosEdit.length < MAX_FOTOS ? [el("label", { className: "mas", htmlFor: "foto-input", title: "Sumar fotos", textContent: "+" })] : [])] : []));
+  if (estado) $("#foto-estado").textContent = estado;
+}
 $("#foto-input").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  $("#foto-estado").textContent = "Optimizando…";
-  try {
-    fotoNueva = await optimizarFoto(file);
-    $("#foto-prev").src = fotoNueva; $("#foto-prev").hidden = false; $("#foto-vacia").hidden = true;
-    $("#foto-estado").textContent = `Lista: cuadrada, ${Math.round((fotoNueva.length * 0.75) / 1024)} KB (original ${Math.round(file.size / 1024)} KB).`;
-  } catch {
-    fotoNueva = null;
-    $("#foto-estado").textContent = "No pudimos procesar esa imagen. Probá con JPG, PNG o WebP.";
+  const files = [...e.target.files].slice(0, MAX_FOTOS - fotosEdit.length);
+  e.target.value = "";
+  if (!files.length) return pintarFotos(`Ya tiene ${MAX_FOTOS} fotos: quitá una para sumar otra.`);
+  let malas = 0;
+  for (const [i, file] of files.entries()) {
+    $("#foto-estado").textContent = `Optimizando ${i + 1} de ${files.length}…`;
+    try { fotosEdit.push(await optimizarFoto(file)); } catch { malas++; }
   }
+  pintarFotos(malas ? `${plural(malas, "foto no se pudo", "fotos no se pudieron")} procesar. Probá con JPG, PNG o WebP.`
+    : `${plural(fotosEdit.length, "foto", "fotos")}. Tocá una miniatura para que sea la principal (la de la tarjeta).`);
 });
 const slug = (t) => normalizar(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 fp.addEventListener("submit", (e) => {
@@ -1954,16 +1971,16 @@ fp.addEventListener("submit", (e) => {
     materiales: [...fp.querySelectorAll("[name=mat]:checked")].map((c) => c.value), publica: [...fp.querySelectorAll("[name=pub]:checked")].map((c) => c.value) };
   if (!tonos.length) delete ficha.tonos;
   if (ficha.gramos || ficha.metros || ficha.minutos || ficha.colores || ficha.materiales.length) p.ficha = ficha; else delete p.ficha;
-  if (fotoNueva && API) { p.foto = fotoNueva; p.fotoV = (p.fotoV || 0) + 1; } // el servidor la publica para la tienda
-  else if (fotoNueva) {
-    // Demo: la foto nueva se baja con el nombre que usa el CSV, para subirla a fotos/ del sitio.
-    const nombre = `${p.id}-${slug(p.nombre)}.webp`;
-    el("a", { href: fotoNueva, download: nombre }).click();
-    p.foto = fotoNueva; p.fotoArchivo = "fotos/" + nombre;
+  const nuevas = fotosEdit.filter((f) => f.startsWith("data:") && !fotosDe(p).includes(f));
+  if (JSON.stringify(fotosEdit) !== JSON.stringify(fotosDe(p))) {
+    ponerFotos(p, fotosEdit);
+    if (API) p.fotoV = (p.fotoV || 0) + 1; // el servidor las publica para la tienda (y el ?v= nuevo evita la copia vieja)
+    // Demo: las fotos nuevas se bajan con el nombre que usa el CSV, para subirlas a fotos/ del sitio.
+    else nuevas.forEach((f, i) => el("a", { href: f, download: `${p.id}-${slug(p.nombre)}${i ? "-" + (i + 1) : ""}.webp` }).click());
   }
   if (!productoEdit) db.productos.push(p);
   guardar(); repintar();
-  avisar(fotoNueva && !API ? "Producto guardado. La foto se descargó para subirla a la carpeta fotos." : "Producto guardado.");
+  avisar(nuevas.length && !API ? "Producto guardado. Las fotos se descargaron para subirlas a la carpeta fotos." : "Producto guardado.");
 });
 // --- Carga rápida: muchos productos de una vez, desde fotos o una lista pegada ---
 const fc = $("#f-carga");
@@ -2192,13 +2209,27 @@ function pintarCarga() {
       } }));
   const num = { inputMode: "numeric", autocomplete: "off" };
   $("#carga-filas").replaceChildren(...cargaFilas.map((f, i) => el("tr", {},
-    el("td", { className: "foto" }, f.foto ? el("img", { src: f.foto, alt: "", width: 44, height: 44, className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
+    el("td", { className: "foto" }, f.foto ? el("img", { src: f.foto, alt: "", width: 44, height: 44, className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" }),
+      f.masFotos.length + 1 < MAX_FOTOS || !f.foto ? el("label", { className: "sumar-fotos", title: "Sumar fotos a este producto" },
+        el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", multiple: true, className: "sr", ariaLabel: `Sumar fotos a ${f.nombre || "este producto"}`,
+          onchange: (e) => cargaFotosFila(f, e.target.files) }), f.masFotos.length ? `+${f.masFotos.length}` : "+") : el("span", { className: "sumar-fotos lleno", textContent: `+${f.masFotos.length}` })),
     campo(f, "nombre", "Nombre", { maxLength: 80, required: true, placeholder: "Nombre" }),
     campo(f, "costo", "Costo", { ...num, placeholder: "$" }), campo(f, "ganancia", "Ganancia %", num),
     campo(f, "precio", "Precio", { ...num, placeholder: "Consultar" }), campo(f, "stock", "Stock", num),
     el("td", { className: "quitar" }, el("button", { type: "button", className: "x", textContent: "×", ariaLabel: `Quitar ${f.nombre || "fila"}`,
       onclick: () => { cargaFilas.splice(i, 1); if (!cargaFilas.length) return cargaMostrarPaso(1); pintarCarga(); } })))));
   cargaResumen();
+}
+// Más fotos para un producto de la carga (la primera queda de principal).
+async function cargaFotosFila(f, files) {
+  const lista = [...files].filter((x) => /^image\/(jpeg|png|webp)$/.test(x.type));
+  cargaOcupada = true; $("#carga-ok").disabled = true;
+  for (const x of lista) {
+    if ((f.foto ? 1 : 0) + f.masFotos.length >= MAX_FOTOS) break;
+    try { const w = await optimizarFoto(x); if (f.foto) f.masFotos.push(w); else f.foto = w; } catch { /* esa no se pudo leer */ }
+  }
+  cargaOcupada = false; $("#carga-ok").disabled = false;
+  pintarCarga();
 }
 $("#carga-aplicar").addEventListener("click", () => {
   const g = fc.ganancia.value.trim();
@@ -2218,8 +2249,8 @@ fc.addEventListener("submit", (e) => {
     if (faltaSub(fc)) return error("Poné el nombre de la subcategoría nueva.");
     if (cargaFotos.length + lista.length > MAX_CARGA) return error(`Hasta ${MAX_CARGA} productos por tanda.`);
     const g = fc.ganancia.value.trim();
-    cargaFilas = [...cargaFotos.map((f) => ({ nombre: f.nombre, foto: f.foto, costo: 0, stock: 0 })),
-      ...lista.map(([n, c, s]) => ({ nombre: n.toUpperCase().slice(0, 80), foto: "", costo: numeroLibre(c), stock: numeroLibre(s) }))];
+    cargaFilas = [...cargaFotos.map((f) => ({ nombre: f.nombre, foto: f.foto, masFotos: [], costo: 0, stock: 0 })),
+      ...lista.map(([n, c, s]) => ({ nombre: n.toUpperCase().slice(0, 80), foto: "", masFotos: [], costo: numeroLibre(c), stock: numeroLibre(s) }))];
     for (const f of cargaFilas) { f.ganancia = g; cargaPrecio(f); }
     cargaMostrarPaso(2); pintarCarga();
     return;
@@ -2229,7 +2260,7 @@ fc.addEventListener("submit", (e) => {
   let id = Math.max(0, ...db.productos.map((x) => +x.id || 0));
   const base = { categoria: categoriaDe(fc), subcategoria: subcategoriaDe(fc), material: fc.material.value.trim(), tamano: "", activo: true };
   for (const f of cargaFilas) db.productos.push({ id: String(++id), ...base, nombre: f.nombre, costo: f.costo, precio: f.precio, stock: f.stock,
-    foto: f.foto, ...(f.foto ? { fotoV: 1 } : {}) });
+    foto: f.foto, ...(f.foto ? { fotoV: 1 } : {}), ...(f.masFotos.length ? { masFotos: f.masFotos } : {}) });
   const n = cargaFilas.length;
   $("#d-carga").close(); guardar(); repintar();
   avisar(`Se cargaron ${n} ${n === 1 ? "producto" : "productos"}.`);

@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.29 · 2026-12-01
+- Panel: **varias fotos por producto** (hasta 5). En la ficha del producto se eligen varias de una vez; la grande es la principal (la de la tarjeta de la tienda). Abajo, en la tira de miniaturas, tocar una la hace principal, × la quita y + suma más.
+- Carga rápida: en el paso 2, el botón **+** al lado de cada foto le suma más fotos a ese producto.
+- Tienda: la ficha del producto muestra todas sus fotos en el carrusel (flechas, puntos y deslizar), y la tarjeta dice "3 fotos". Se agrandan tocándolas.
+- Todas pasan por el mismo arreglo de V1.25: cuadradas, hasta 1000 px, sin borde blanco.
+
 ## V1.28 · 2026-12-01
 - Reparto: las flechas para subir y bajar paradas fallaban cuando dos paradas tenían el mismo número de orden (por ejemplo, la primera no bajaba). Ahora, al mover una parada, se renumera toda la ruta. Las flechas que no se pueden usar se ven apagadas.
 
