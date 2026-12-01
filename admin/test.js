@@ -244,3 +244,13 @@ assert.strictEqual(d.dirReparto({ entrega: "Retiro coordinado" }, { zona: "Pocit
 assert.strictEqual(d.rutaMaps(["Av. Italia 1234", "", "Salto, Uruguay"]), "https://www.google.com/maps/dir//Av.%20Italia%201234%2C%20Uruguay/Salto%2C%20Uruguay");
 console.log("reparto ok");
 
+
+// V1.18: borde blanco de las fotos viejas (foto de 300 × 500 centrada en 600 × 600 con 20 px de margen).
+{
+  const w = 600, h = 600, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (let y = 20; y < 580; y++) for (let x = 132; x < 468; x++) px.set([90, 60, 40], (y * w + x) * 4);
+  assert.deepStrictEqual(d.cajaSinBorde(px, w, h), { x: 134, y: 22, w: 332, h: 556 });
+  const llena = new Uint8ClampedArray(w * h * 4).fill(80);
+  assert.strictEqual(d.cajaSinBorde(llena, w, h), null); // sin borde: no se toca
+  assert.strictEqual(d.cajaSinBorde(new Uint8ClampedArray(w * h * 4).fill(255), w, h), null); // toda blanca
+}

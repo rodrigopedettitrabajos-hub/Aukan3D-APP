@@ -521,6 +521,22 @@ const conPais = (d) => (/uruguay/i.test(d) ? d : d + ", Uruguay");
 const rutaMaps = (dirs) => "https://www.google.com/maps/dir//" + dirs.filter(Boolean).slice(0, 10).map((d) => encodeURIComponent(conPais(d))).join("/");
 const mapaDe = (d) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(conPais(d));
 
-if (typeof module !== "undefined") module.exports = { marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
+// Caja de la foto dentro del borde blanco que ponía el panel antes de V1.18 (al menos 20 px de cada lado).
+// null si no hay borde parejo de ~15 px o más en los cuatro lados: no es una de esas fotos, no se toca.
+function cajaSinBorde(px, w, h) {
+  const blanco = (x, y) => { const i = (y * w + x) * 4; return px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238; };
+  const fila = (y) => { for (let x = 0; x < w; x++) if (!blanco(x, y)) return false; return true; };
+  const col = (x) => { for (let y = 0; y < h; y++) if (!blanco(x, y)) return false; return true; };
+  let t = 0, b = h - 1, l = 0, r = w - 1;
+  while (t < b && fila(t)) t++;
+  while (b > t && fila(b)) b--;
+  while (l < r && col(l)) l++;
+  while (r > l && col(r)) r--;
+  if (Math.min(t, l, h - 1 - b, w - 1 - r) < 15) return null;
+  const m = 2; // la compresión deja un filo claro junto a la foto
+  return { x: l + m, y: t + m, w: r - l + 1 - 2 * m, h: b - t + 1 - 2 * m };
+}
+
+if (typeof module !== "undefined") module.exports = { cajaSinBorde, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };
