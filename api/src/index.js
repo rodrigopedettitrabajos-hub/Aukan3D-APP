@@ -518,7 +518,7 @@ function mismo(a, b) { // comparación de tiempo constante
 // - Fijas (secretos del Worker): la del negocio (ADMIN_USUARIO / ADMIN_CLAVE_HASH) y "dev" (DEV_CLAVE_HASH, entra también a pruebas).
 // - Creadas desde el panel (pantalla Accesos): tabla `cuentas` de la base REAL, con permisos por sección y en qué base pueden entrar.
 // Permisos: secciones del panel. "base", "mp" y "accesos" son de administración; el resto, del día a día.
-export const PERMISOS = ["ventas", "feria", "pendientes", "clientes", "productos", "reportes", "usuarios", "medios", "mensajes", "mp", "accesos", "base"];
+export const PERMISOS = ["ventas", "feria", "pendientes", "clientes", "productos", "reportes", "usuarios", "medios", "mensajes", "reparto", "mp", "accesos", "base"];
 // Qué permiso hace falta para escribir cada colección (alcanza con uno de la lista).
 const ESCRIBE = { ventas: ["ventas", "feria", "pendientes"], clientes: ["clientes", "ventas", "feria"], productos: ["productos", "ventas", "feria"],
   gastos: ["reportes"], medios: ["medios"], usuarios: ["usuarios"], cajas: ["feria"], mensajes: ["mensajes"], resenas: ["reportes"], cupones: ["productos"], avisos: ["productos", "ventas"],
@@ -863,11 +863,17 @@ async function datos(env, desde, quien) {
     if ((x.col === "gastos" && !veGastos) || ((x.col === "avisos" || x.col === "suscriptores") && !veClientes && !d?._borrado)) d = null;
     if ((x.col === "productos" || x.col === "materiales") && !veCosto && d) delete d.costo;
     if (x.col === "clientes" && !veClientes && d) d = { id: d.id, nombre: d.nombre, ...(d._borrado ? { _borrado: true } : {}) };
+    // Dirección y WhatsApp del reparto: los ve quien ve clientes y el repartidor de ese pedido.
+    if (x.col === "ventas" && d?.reparto && !veClientes && !deSuRuta(d, quien)) { const { dir: _, tel: __, ...r } = d.reparto; d.reparto = r; }
     if (d && r[x.col] && !d.espera) r[x.col].push(d); // pedidos de la tienda sin pagar: el panel no los ve hasta que se pagan
     hasta = Math.max(hasta, x.actualizado);
   }
   return json({ ok: true, hasta, ...r }); // >= desde: puede repetir algo ya visto; el panel lo reemplaza por id
 }
+const deSuRuta = (v, q) => !!q.usuario && String(v?.reparto?.cuenta || "").toLowerCase() === String(q.usuario).toLowerCase();
+// Entregado: el pedido pasa a "Entregado" (4). Deshacer lo vuelve a "Listo para entregar" (3). Misma cuenta en admin.js.
+export const marcarEntrega = (v, entregado) => ({ ...v, estado: entregado ? 4 : Math.min(v.estado, 3),
+  reparto: { ...v.reparto, entregado: entregado ? v.reparto.entregado || new Date().toISOString() : null } });
 // Cambios del panel en un solo envío: { set: [{col, id, data}], del: [{col, id}] }.
 // Borrar deja una marca { _borrado: true, id } para que los otros dispositivos también lo quiten.
 async function lote(req, env, quien) {
@@ -877,13 +883,31 @@ async function lote(req, env, quien) {
   if (set.length + del.length > 500) return json({ ok: false, error: "muchos" }, 400);
   const valido = (x) => x && COLECCIONES.includes(x.col) && /^[\w.-]{1,60}$/.test(String(x.id));
   if (![...set, ...del].every(valido) || !set.every((x) => x.data && typeof x.data === "object")) return json({ ok: false, error: "datos" }, 400);
-  if (![...set, ...del].every((x) => puedeEscribir(quien, x.col))) return json({ ok: false, error: "permiso" }, 403);
+  // Repartidor sin permiso de Ventas: solo marca entregado (o lo deshace) en los pedidos de su ruta; el resto del pedido sale de la base.
+  const soloReparto = !puedeEscribir(quien, "ventas") && quien.permisos.includes("reparto");
+  if (![...set, ...del].every((x) => puedeEscribir(quien, x.col) || (soloReparto && x.col === "ventas" && set.includes(x)))) return json({ ok: false, error: "permiso" }, 403);
+  const deRuta = soloReparto ? set.filter((x) => x.col === "ventas") : [];
+  if (deRuta.length) {
+    const guardadas = new Map((await docsPorId(env, "ventas", deRuta.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data)]));
+    for (const x of deRuta) {
+      const v = guardadas.get(String(x.id));
+      if (!deSuRuta(v, quien)) return json({ ok: false, error: "permiso" }, 403);
+      const entregado = !!x.data.reparto?.entregado;
+      x.data = entregado === !!v.reparto.entregado ? v : marcarEntrega(v, entregado);
+    }
+  }
   // Quien no ve el costo (feria, ventas) igual guarda productos al mover stock: se conserva el costo guardado.
   const sinCosto = algunoDe(quien, VE_COSTO) ? [] : set.filter((x) => x.col === "productos");
   if (sinCosto.length) {
     const results = await docsPorId(env, "productos", sinCosto.map((x) => String(x.id)));
     const costo = new Map(results.map((r) => [r.id, JSON.parse(r.data).costo]));
     for (const x of sinCosto) { const { costo: _, ...resto } = x.data; x.data = costo.get(String(x.id)) ? { ...resto, costo: costo.get(String(x.id)) } : resto; }
+  }
+  // Quien no ve la dirección ni el WhatsApp del reparto (feria) igual guarda ventas: se conservan los guardados.
+  const sinDir = algunoDe(quien, VE_CLIENTES) ? [] : set.filter((x) => x.col === "ventas" && x.data.reparto && !deSuRuta(x.data, quien));
+  if (sinDir.length) {
+    const prev = new Map((await docsPorId(env, "ventas", sinDir.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).reparto]));
+    for (const x of sinDir) { const r = prev.get(String(x.id)); if (r) x.data = { ...x.data, reparto: { ...x.data.reparto, dir: r.dir, tel: r.tel } }; }
   }
   const ahora = Date.now();
   const ventasSet = set.filter((x) => x.col === "ventas" && Number.isInteger(x.data.estado));

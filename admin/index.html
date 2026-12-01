@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.15">
-  <link rel="stylesheet" href="admin.css?v=1.15">
-  <script src="../tema.js?v=1.15"></script>
+  <link rel="icon" href="../favicon.png?v=1.16">
+  <link rel="stylesheet" href="admin.css?v=1.16">
+  <script src="../tema.js?v=1.16"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -38,6 +38,7 @@
       <button type="button" class="nav-grupo" aria-expanded="false">Ventas</button>
       <a href="#ventas" data-permiso="ventas">Ventas y pedidos</a>
       <a href="#pendientes" data-permiso="pendientes">Cuentas pendientes</a>
+      <a href="#reparto" data-permiso="ventas reparto">Reparto <span class="nav-n" id="reparto-n" hidden></span></a>
       <a href="#clientes" data-permiso="clientes">Clientes</a>
       <a href="#distribuidores" data-permiso="clientes">Distribuidores</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Catálogo</button>
@@ -293,6 +294,17 @@
             <p class="sub chico">Al elegir "Envío por agencia"</p><p id="envios-info" class="previa-tienda"></p>
           </div>
         </form>
+      </section>
+
+      <section id="v-reparto" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Logística</p><h1>Reparto</h1><p class="sub">Pedidos para llevar a cada cliente. Armá la ruta de quien reparte: la ve en su celular, la sigue en Google Maps y marca lo entregado.</p></div></div>
+        <div id="mi-ruta"></div>
+        <div id="armar-ruta" class="grilla reparto-grilla">
+          <div class="caja"><div class="caja-cab"><h2>Ruta de</h2><select id="reparto-quien" aria-label="Quién reparte"></select></div>
+            <div id="reparto-ruta"></div></div>
+          <div class="caja"><h2>Para agregar</h2><p class="sub chico">Pedidos sin entregar. Los listos para entregar van primero.</p>
+            <div id="reparto-libres"></div></div>
+        </div>
       </section>
 
       <section id="v-mp" class="vista" hidden>
@@ -923,11 +935,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.15"></script>
-<script src="../productos.js?v=1.15"></script>
-<script src="../catalogo.js?v=1.15"></script>
-<script src="datos.js?v=1.15"></script>
-<script src="excel.js?v=1.15"></script>
-<script src="admin.js?v=1.15"></script>
+<script src="../config.js?v=1.16"></script>
+<script src="../productos.js?v=1.16"></script>
+<script src="../catalogo.js?v=1.16"></script>
+<script src="datos.js?v=1.16"></script>
+<script src="excel.js?v=1.16"></script>
+<script src="admin.js?v=1.16"></script>
 </body>
 </html>

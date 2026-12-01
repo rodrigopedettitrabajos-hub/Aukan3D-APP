@@ -703,3 +703,25 @@ legend { padding: 0 6px; font-weight: 600; }
   .cat-foto { width: 190px; }
 }
 @media (max-width: 599px) { .cat-fila .acciones-cat { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .cat-foto { grid-column: 1 / -1; max-width: none; width: 100%; } }
+
+/* Reparto: paradas numeradas en orden; en el celular, cada parada ocupa el ancho y el botón queda a mano. */
+.reparto-grilla { align-items: start; }
+.mi-ruta { margin-bottom: 16px; }
+.mi-ruta .caja-cab { align-items: center; gap: 12px; flex-wrap: wrap; }
+.caja-cab a.btn { color: var(--on-brand); font-size: inherit; }
+.paradas { list-style: none; counter-reset: parada; margin: 0; padding: 0; }
+.paradas > li { counter-increment: parada; display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.paradas > li::before { content: counter(parada); flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; }
+.paradas > li > div:first-of-type { flex: 1; min-width: 0; }
+.paradas p { margin: 2px 0; overflow-wrap: anywhere; }
+.paradas a { color: var(--brand-ink); }
+.paradas input { width: 100%; margin: 4px 0; }
+.paradas .botones { display: flex; gap: 4px; flex: none; }
+.cobrar { font-weight: 700; color: var(--warn); }
+.mi-ruta details { margin-top: 12px; }
+.fila-hecha { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
+@media (max-width: 700px) {
+  .reparto-grilla { grid-template-columns: 1fr; }
+  .mi-ruta .paradas > li { flex-wrap: wrap; } .mi-ruta .paradas > li > .btn { flex: 1 0 100%; min-height: 48px; }
+  #reparto-ruta .paradas > li { flex-wrap: wrap; } #reparto-ruta .paradas .botones { width: 100%; justify-content: flex-end; }
+}

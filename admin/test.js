@@ -233,3 +233,14 @@ assert.ok(d.bajoMinimo({ stock: 0.5, minimo: 1 }) && !d.bajoMinimo({ stock: 3, m
 assert.strictEqual(d.datosEjemplo(cat).materiales.filter(d.bajoMinimo).length, 1);
 console.log("admin: ok");
 })();
+// Reparto: entregado pasa a 4 y deshacer vuelve a 3; dirección y link de la ruta.
+const vr = { numero: "9", estado: 3, entrega: "Envío por agencia · Av. Italia 1234", reparto: { cuenta: "jhoan", orden: 1, entregado: null } };
+const ve = d.marcarEntrega(vr, true);
+assert.ok(ve.estado === 4 && ve.reparto.entregado && vr.reparto.entregado === null);
+assert.strictEqual(d.marcarEntrega(ve, false).estado, 3);
+assert.strictEqual(d.marcarEntrega({ ...vr, estado: 1 }, false).estado, 1);
+assert.strictEqual(d.dirReparto(vr, { zona: "Pocitos" }), "Av. Italia 1234");
+assert.strictEqual(d.dirReparto({ entrega: "Retiro coordinado" }, { zona: "Pocitos" }), "Pocitos");
+assert.strictEqual(d.rutaMaps(["Av. Italia 1234", "", "Salto, Uruguay"]), "https://www.google.com/maps/dir//Av.%20Italia%201234%2C%20Uruguay/Salto%2C%20Uruguay");
+console.log("reparto ok");
+
