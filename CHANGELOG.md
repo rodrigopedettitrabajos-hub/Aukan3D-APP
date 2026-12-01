@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.25 · 2026-12-01
+- Fotos de productos más nítidas: al subir quedan de hasta 1000 × 1000 px (antes 600) y con más calidad, achicadas con el modo de mejor calidad del navegador. Una foto más chica que eso queda de su tamaño, sin agrandarla.
+- "Quitar borde blanco" ya no agranda la foto vieja: la deja del tamaño que tenía adentro del borde, para no empastarla. Las fotos ya recortadas no recuperan nitidez; para eso, volver a subir la original.
+- Al guardar muchas fotos juntas (carga rápida), el panel las manda al servidor en tandas de hasta ~1,8 MB, así no se rechaza un envío grande.
+
 ## V1.24 · 2026-12-01
 - Panel, Stock: igual que en Productos y precios, al filtrar por una categoría con subcategorías (Crochet) aparece el filtro de subcategoría. La planilla de conteo (Excel e impresa) sale con ese filtro.
 - Las subcategorías se listan en orden alfabético en todos lados (Modo feria y Tamaño y material incluidos).
