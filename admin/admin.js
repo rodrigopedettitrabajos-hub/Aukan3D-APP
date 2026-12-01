@@ -131,6 +131,7 @@ db.avisos ||= []; // antes de V0.75
 db.cajas ||= []; // datos guardados antes del modo feria
 db.tareas ||= []; // antes de V0.84
 db.materiales ||= []; // antes de V0.85
+db.proveedores ||= []; // antes de V1.21
 db.suscriptores ||= []; db.novedades ||= []; // antes de V0.89
 db.eventos ||= []; // antes de V0.90
 // Demo: los que se anotaron a novedades en la tienda de este navegador.
@@ -248,7 +249,7 @@ function avisar(t, deshacer) {
 }
 
 // --- Navegación ---
-const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
+const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", proveedores: "Proveedores", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto" };
 const PINTAR = {};
@@ -278,7 +279,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classL
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" || v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "respaldos" || v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -1179,7 +1180,8 @@ PINTAR.pendientes = () => {
 
 // --- Borrar: si ya está en una venta, no se borra: se descataloga (queda oculto en listas y tienda, con su historial). ---
 // Lo mismo hace el servidor si le llega el borrado. Los descatalogados se ven con el filtro "Descatalogados" y se reactivan desde Editar.
-const QUE = { productos: ["producto", "Productos y precios"], clientes: ["cliente", "Clientes"] };
+const QUE = { productos: [(x) => productoUsado(db, x.id), "tiene ventas", "Productos y precios"], clientes: [(x) => clienteUsado(db, x.id), "tiene ventas", "Clientes"],
+  proveedores: [(x) => proveedorUsado(db, x.nombre), "tiene materiales cargados", "Proveedores"] };
 function botonBorrar(b, col, x) {
   b.hidden = !x;
   if (!x) return;
@@ -1189,16 +1191,16 @@ function botonBorrar(b, col, x) {
 }
 function borrarODescatalogar(col, x) {
   const lista = db[col], i = lista.indexOf(x), activo = x.activo;
-  const usado = col === "productos" ? productoUsado(db, x.id) : clienteUsado(db, x.id);
+  const usado = QUE[col][0](x);
   if (usado) { x.descatalogado = hoy(); if (col === "productos") x.activo = false; } else lista.splice(i, 1);
   guardar(); repintar();
-  avisar(usado ? `${x.nombre} tiene ventas, así que lo descatalogamos: no aparece más, pero su historial queda. Lo ves en ${QUE[col][1]} > Descatalogados.` : `Borramos ${x.nombre}.`,
+  avisar(usado ? `${x.nombre} ${QUE[col][1]}, así que lo descatalogamos: no aparece más, pero su historial queda. Lo ves en ${QUE[col][2]} > Descatalogados.` : `Borramos ${x.nombre}.`,
     () => { if (!usado) return lista.splice(i, 0, x); delete x.descatalogado; if (col === "productos") x.activo = activo; });
 }
 function reactivar(col, x) {
   delete x.descatalogado;
   guardar(); repintar();
-  avisar(col === "productos" ? `${x.nombre} volvió al catálogo, oculto en la tienda. Para venderlo, editalo y marcá "Se muestra en la tienda".` : `${x.nombre} volvió a la lista de clientes.`,
+  avisar(col === "productos" ? `${x.nombre} volvió al catálogo, oculto en la tienda. Para venderlo, editalo y marcá "Se muestra en la tienda".` : `${x.nombre} volvió a la lista de ${QUE[col][2].toLowerCase()}.`,
     () => { x.descatalogado = hoy(); });
 }
 
@@ -2122,7 +2124,7 @@ $("#materiales-filtro").addEventListener("input", () => PINTAR.materiales());
 PINTAR.materiales = () => {
   const f = $("#materiales-filtro").value;
   const lista = db.materiales.filter((m) => !m._borrado && (!f || (f === "bajo" ? bajoMinimo(m) : m.tipo === f))).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre));
-  $("#materiales-lista").replaceChildren(tabla(["Material", "Distribuidor", "#Costo", "#Stock", ""], lista.map((m) => el("tr", {},
+  $("#materiales-lista").replaceChildren(tabla(["Material", "Proveedor", "#Costo", "#Stock", ""], lista.map((m) => el("tr", {},
     td(el("span", {}, el("b", { textContent: m.nombre }), el("small", { textContent: [m.tipo, m.material, m.color].filter(Boolean).join(" · ") }))),
     td(m.proveedor || "—"), td(m.costo ? `${plata(m.costo)} / ${m.unidad === "unidad" ? "u." : m.unidad}` : "—", "num"),
     td(el("span", {}, cantidad(m.stock, m.unidad), bajoMinimo(m) ? el("small", { className: "rojo", textContent: "Por agotarse", title: `Mínimo: ${cantidad(m.minimo, m.unidad)}` }) : ""), "num"),
@@ -2136,7 +2138,7 @@ function abrirMaterial(m) {
   f.reset();
   for (const k of ["tipo", "nombre", "material", "color", "proveedor", "unidad"]) if (m?.[k]) f[k].value = m[k];
   for (const k of ["costo", "stock", "minimo"]) f[k].value = m?.[k] || "";
-  $("#lista-proveedores").replaceChildren(...[...new Set(db.materiales.map((x) => x.proveedor).filter(Boolean))].map((p) => el("option", { value: p })));
+  $("#lista-proveedores").replaceChildren(...nombresProveedores().map((p) => el("option", { value: p })));
   $("#d-material-t").textContent = m ? "Editar material" : "Nuevo material";
   $("#borrar-material").hidden = !m;
   $("#material-error").textContent = "";
@@ -2160,6 +2162,52 @@ $("#f-material").addEventListener("submit", (e) => {
   if (!materialEdit) db.materiales.push(m);
   guardar(); PINTAR.materiales();
   avisar(`${m.nombre} guardado.`);
+});
+
+// --- Proveedores: a quién se le compran los materiales. El material guarda el nombre; al renombrar, se cambia también ahí. ---
+// Los nombres escritos en Materiales que todavía no tienen ficha aparecen al final para agregarlos.
+const nombresProveedores = () => [...new Set([...db.proveedores.filter(vivo).map((p) => p.nombre), ...db.materiales.filter((m) => !m._borrado && !db.proveedores.some((p) => p.nombre === m.proveedor && p.descatalogado)).map((m) => m.proveedor)].filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+$("#proveedores-ver").addEventListener("input", () => PINTAR.proveedores());
+PINTAR.proveedores = () => {
+  const descat = $("#proveedores-ver").value === "descat";
+  const usados = (nombre) => db.materiales.filter((m) => !m._borrado && m.proveedor === nombre);
+  const fila = (p, nombre) => el("tr", {},
+    td(el("span", {}, el("b", { textContent: nombre }), el("small", { textContent: p ? p.vende || "" : "Sin ficha: está escrito en Materiales" }))),
+    td(p?.whatsapp ? el("a", { href: `https://wa.me/${waDe(p.whatsapp)}`, target: "_blank", rel: "noopener", textContent: p.whatsapp }) : "—"),
+    td(String(usados(nombre).length), "num"),
+    td(el("button", { type: "button", className: "btn sec chico", textContent: p ? "Editar" : "Agregar", ariaLabel: `${p ? "Editar" : "Agregar"} ${nombre}`, onclick: () => abrirProveedor(p, nombre) }), "num"));
+  const lista = db.proveedores.filter((p) => !p._borrado && !p.descatalogado === !descat).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const sueltos = descat ? [] : nombresProveedores().filter((n) => !db.proveedores.some((p) => !p._borrado && p.nombre === n));
+  $("#proveedores-lista").replaceChildren(tabla(["Proveedor", "WhatsApp", "#Materiales", ""], [...lista.map((p) => fila(p, p.nombre)), ...sueltos.map((n) => fila(null, n))],
+    descat ? "No hay proveedores descatalogados." : "Todavía no hay proveedores. Cargá el primero con \"+ Proveedor\".", "t-proveedores"));
+};
+let proveedorEdit = null;
+const fpv = $("#f-proveedor");
+function abrirProveedor(p, nombre = "") {
+  proveedorEdit = p;
+  fpv.reset();
+  for (const k of ["nombre", "whatsapp", "email", "vende", "nota"]) fpv[k].value = p?.[k] || "";
+  if (!p) fpv.nombre.value = nombre;
+  $("#d-proveedor-t").textContent = p ? "Editar proveedor" : "Nuevo proveedor";
+  botonBorrar($("#borrar-proveedor"), "proveedores", p);
+  $("#proveedor-error").textContent = "";
+  $("#d-proveedor").showModal();
+}
+$("#nuevo-proveedor").addEventListener("click", () => abrirProveedor(null));
+fpv.addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const error = (t) => { e.preventDefault(); $("#proveedor-error").textContent = t; };
+  const d = Object.fromEntries(["nombre", "whatsapp", "email", "vende", "nota"].map((k) => [k, fpv[k].value.trim()]));
+  if (!d.nombre) return error("Poné el nombre.");
+  if (db.proveedores.some((p) => p !== proveedorEdit && !p._borrado && normalizar(p.nombre) === normalizar(d.nombre))) return error("Ya hay un proveedor con ese nombre.");
+  if (d.whatsapp && !/^\+?[0-9 ]{8,20}$/.test(d.whatsapp)) return error("El WhatsApp tiene que tener solo números (ej. 099 123 456).");
+  if (d.email && !fpv.email.checkValidity()) return error("Revisá el correo.");
+  const p = proveedorEdit || { id: "pv" + Date.now().toString(36) };
+  if (proveedorEdit && p.nombre !== d.nombre) for (const m of db.materiales) if (m.proveedor === p.nombre) m.proveedor = d.nombre;
+  Object.assign(p, d);
+  if (!proveedorEdit) db.proveedores.push(p);
+  guardar(); PINTAR.proveedores();
+  avisar(`${p.nombre} guardado.`);
 });
 
 // --- Eventos: se ven en la tienda (inicio y "Eventos"). Al pasar el último día, o marcados como pasados, van a "Eventos pasados". ---
@@ -2583,7 +2631,7 @@ $("#f-usuario").addEventListener("submit", (e) => {
 
 // --- Base de datos (solo dev) ---
 const MB = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)).toLocaleString("es-UY") + " KB" : (b / 1048576).toLocaleString("es-UY", { maximumFractionDigits: 1 }) + " MB");
-const NOMBRE_COL = { eventos: "Eventos", tareas: "Tareas", materiales: "Materiales", productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
+const NOMBRE_COL = { eventos: "Eventos", tareas: "Tareas", materiales: "Materiales", proveedores: "Proveedores", productos: "Productos", clientes: "Clientes", ventas: "Ventas", gastos: "Gastos", medios: "Medios de pago", usuarios: "Usuarios", cajas: "Cajas de feria" };
 PINTAR.base = async () => {
   const caja = $("#base-estado");
   try {

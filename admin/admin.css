@@ -392,7 +392,7 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-eventos th:nth-child(2), .t-eventos td:nth-child(2) { display: none; }
   .t-eventos td, .t-eventos th { padding-inline: 8px; }
   .t-eventos .fechas-cel { display: block; color: var(--ink); }
-  .t-materiales th:nth-child(2), .t-materiales td:nth-child(2), .t-materiales th:nth-child(3), .t-materiales td:nth-child(3) { display: none; }
+  .t-proveedores th:nth-child(2), .t-proveedores td:nth-child(2), .t-materiales th:nth-child(2), .t-materiales td:nth-child(2), .t-materiales th:nth-child(3), .t-materiales td:nth-child(3) { display: none; }
   .saldo-mini { display: block; }
   .t-ventas td, .t-ventas th { padding-inline: 8px; }
   .caja .t-ventas td, .caja .t-ventas th { padding-inline: 5px; }

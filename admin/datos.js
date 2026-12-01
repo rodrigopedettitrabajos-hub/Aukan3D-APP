@@ -12,6 +12,7 @@ const mesDe = (fecha) => (fecha.length > 10 ? diaLocal(new Date(fecha)) : fecha)
 const vivo = (x) => !x._borrado && !x.descatalogado;
 const productoUsado = (db, id) => db.ventas.some((v) => !v._borrado && (v.items || []).some((i) => String(i.id) === String(id)));
 const clienteUsado = (db, id) => db.ventas.some((v) => !v._borrado && v.cliente === id);
+const proveedorUsado = (db, nombre) => (db.materiales || []).some((m) => !m._borrado && m.proveedor === nombre); // el material guarda el nombre
 const DESCUENTO = "descuento"; // renglón de descuento (código) dentro de los items: el total ya lo resta; no es un producto
 // Stock bajo: el producto tiene un mínimo (lo que querés tener hecho) y hay menos que eso.
 const bajoMinimo = (p) => vivo(p) && p.minimo > 0 && (p.stock || 0) < p.minimo; // productos y materiales
@@ -446,7 +447,7 @@ function resumenVisitas(filas, productos = []) {
     .map(([id, n]) => ({ id, n, nombre: productos.find((p) => String(p.id) === id)?.nombre || `Producto ${id}` }));
   return r;
 }
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades", "eventos"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades", "eventos", "proveedores"];
 const idDoc = (col, d) => String(col === "ventas" ? d.numero : d.id);
 const dbVacia = () => ({ version: 1, ultimo: 0, ...Object.fromEntries(COLECCIONES.map((c) => [c, []])) });
 // Lo cambiado desde el último envío. enviado: Map "col id" -> JSON tal como lo tiene el servidor.
@@ -541,6 +542,6 @@ function cajaSinBorde(px, w, h) {
   return { x: l + m, y: t + m, w: r - l + 1 - 2 * m, h: b - t + 1 - 2 * m };
 }
 
-if (typeof module !== "undefined") module.exports = { cajaSinBorde, vivo, productoUsado, clienteUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { cajaSinBorde, vivo, productoUsado, clienteUsado, proveedorUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

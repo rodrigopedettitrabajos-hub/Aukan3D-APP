@@ -260,4 +260,6 @@ assert.ok(d.productoUsado(dbB, "7") && !d.productoUsado(dbB, "8"));
 assert.ok(d.clienteUsado(dbB, "c1") && !d.clienteUsado(dbB, "c2"));
 assert.ok(d.vivo({}) && !d.vivo({ descatalogado: "2026-12-01" }) && !d.vivo({ _borrado: true }));
 assert.ok(!d.bajoMinimo({ descatalogado: "2026-12-01", minimo: 3, stock: 0 }));
+assert.ok(d.proveedorUsado({ materiales: [{ proveedor: "Filamentos UY" }, { _borrado: true, proveedor: "Otro" }] }, "Filamentos UY"));
+assert.ok(!d.proveedorUsado({ materiales: [{ _borrado: true, proveedor: "Otro" }] }, "Otro"));
 console.log("borrar ok");
