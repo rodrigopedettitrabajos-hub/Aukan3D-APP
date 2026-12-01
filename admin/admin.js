@@ -302,7 +302,7 @@ function mostrarVista() {
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
 const repintar = () => { const v = location.hash.slice(1);
-  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria"].includes(v) && !document.activeElement?.matches("#v-reparto input")) PINTAR[v in VISTAS ? v : "panel"]();
+  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria"].includes(v) && !document.activeElement?.matches("#v-reparto input, .en-linea")) PINTAR[v in VISTAS ? v : "panel"]();
   pintarCampana(); pintarTareasN(); pintarRepartoN(); };
 
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
@@ -1521,21 +1521,93 @@ function pintarSeleccion() {
   if (todos) { const n = listaProductos.filter((p) => seleccion.has(p.id)).length; todos.checked = n > 0 && n === listaProductos.length; todos.indeterminate = n > 0 && n < listaProductos.length; }
 }
 $("#sel-limpiar").addEventListener("click", () => { seleccion.clear(); PINTAR.productos(); });
+const gan = (p) => { const g = gananciaPct(p); return g == null ? "—" : g + " %"; };
+// Modo edición: nombre, foto, categoría, subcategoría, costo, precio y visible se cambian en la misma tabla, sin abrir la ficha.
+// Cada campo se guarda al salir de él (queda en la Auditoría como cualquier cambio) y se puede deshacer.
+let editando = false;
+$("#modo-edicion").addEventListener("click", (e) => {
+  editando = !editando;
+  Object.assign(e.currentTarget, { ariaPressed: String(editando), textContent: editando ? "Terminar edición" : "Modo edición" });
+  PINTAR.productos();
+});
+// Se busca por id: si el panel se actualizó del servidor mientras editabas, el objeto de la fila ya no es el de la base.
+function cambiarEnLinea(id, datos, alCambiar) {
+  const p = productoDe(id);
+  if (!p) return;
+  const antes = Object.fromEntries(Object.keys(datos).map((k) => [k, p[k]]));
+  if (Object.keys(datos).every((k) => datos[k] === p[k])) return;
+  Object.assign(p, datos); guardar(); alCambiar?.(p);
+  avisar(`Guardado: ${p.nombre}.`, () => Object.assign(p, antes));
+}
+const enLinea = ({ tag = "input", ...props }, ...hijos) => el(tag, { className: "en-linea", ...props }, ...hijos);
+const numEnLinea = (p, k, fila) => enLinea({ type: "number", min: 0, step: 1, inputMode: "numeric", className: "en-linea num", value: p[k] || "", placeholder: k === "precio" ? "Consultar" : "—",
+  ariaLabel: `${k === "costo" ? "Costo" : "Precio"} de ${p.nombre}`, onchange: (e) => cambiarEnLinea(p.id, { [k]: Math.max(Math.round(+e.target.value || 0), 0) }, (q) => { fila.ganancia.textContent = gan(q); }) });
+// Subcategoría: las de la categoría en orden alfabético; "+ Nueva…" la deja escribir y se normaliza igual que en la ficha ("pokemon" = "Pokémon").
+function subEnLinea(p, caja) {
+  const subs = subsDe(p.categoria);
+  if (p.subcategoria && !subs.includes(p.subcategoria)) subs.push(p.subcategoria), subs.sort((a, b) => a.localeCompare(b, "es"));
+  const poner = (sub) => cambiarEnLinea(p.id, { subcategoria: sub }, (q) => subEnLinea(q, caja));
+  const sel = enLinea({ tag: "select", ariaLabel: `Subcategoría de ${p.nombre}`, onchange: (e) => {
+    if (e.target.value !== "+") return poner(e.target.value);
+    const nueva = enLinea({ type: "text", placeholder: "Subcategoría nueva", ariaLabel: `Subcategoría nueva de ${p.nombre}`, onchange: (ev) => {
+      const t = capital(ev.target.value.replace(/\s+/g, " ").trim());
+      if (!t) return subEnLinea(productoDe(p.id) || p, caja);
+      poner(subsDe(p.categoria).find((s) => normalizar(s) === normalizar(t)) || t);
+    } });
+    caja.replaceChildren(nueva); nueva.focus();
+  } }, el("option", { value: "", textContent: "Sin subcategoría" }), ...subs.map((x) => el("option", { value: x, textContent: x })), el("option", { value: "+", textContent: "+ Nueva subcategoría…" }));
+  sel.value = p.subcategoria || "";
+  caja.replaceChildren(sel);
+}
+const fotoLinea = el("input", { type: "file", accept: "image/*", className: "sr", tabIndex: -1, ariaHidden: "true" });
+document.body.append(fotoLinea);
+let fotoDe = null; // [id, <img>] de la fila que pidió la foto
+fotoLinea.addEventListener("change", async () => {
+  const file = fotoLinea.files[0], [id, img] = fotoDe || [];
+  fotoLinea.value = "";
+  if (!file || !id) return;
+  try { const f = await optimizarFoto(file); cambiarEnLinea(id, { foto: f, fotoV: (productoDe(id)?.fotoV || 0) + 1 }, () => { img.replaceWith(el("img", { src: f, alt: "", width: 44, height: 44, className: "mini-foto" })); }); }
+  catch { avisar("No pudimos procesar esa imagen. Probá con JPG, PNG o WebP."); }
+});
+const marcaFila = (p) => td(el("input", { type: "checkbox", checked: seleccion.has(p.id), ariaLabel: `Marcar ${p.nombre}`, onchange: (e) => { e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); e.target.closest("tr").classList.toggle("marcado", e.target.checked); pintarSeleccion(); } }), "marca");
+function filaEditable(p) {
+  const fila = { ganancia: td(gan(p), "num") }, subCaja = el("span", { className: "sub-linea" });
+  const nombre = enLinea({ type: "text", value: p.nombre, required: true, ariaLabel: "Nombre", onchange: (e) => {
+    const t = e.target.value.replace(/\s+/g, " ").trim();
+    if (!t) { e.target.value = productoDe(p.id)?.nombre || p.nombre; return avisar("El nombre no puede quedar vacío."); }
+    e.target.value = t; cambiarEnLinea(p.id, { nombre: t });
+  } });
+  const cs = cats(), cat = enLinea({ tag: "select", ariaLabel: `Categoría de ${p.nombre}`, onchange: (e) => {
+    const c = e.target.value, q = productoDe(p.id);
+    cambiarEnLinea(p.id, { categoria: c, subcategoria: q && subsDe(c).includes(q.subcategoria) ? q.subcategoria : "" }, (x) => subEnLinea(x, subCaja));
+  } }, ...(p.categoria ? [] : [el("option", { value: "", textContent: "Sin categoría", disabled: true })]), ...cs.map((c) => el("option", { value: c, textContent: c })));
+  cat.value = p.categoria || "";
+  subEnLinea(p, subCaja);
+  const img = p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" });
+  return el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
+    marcaFila(p),
+    td(el("button", { type: "button", className: "foto-linea", title: "Cambiar la foto", ariaLabel: `Cambiar la foto de ${p.nombre}`, onclick: (e) => { fotoDe = [p.id, e.currentTarget.firstChild]; fotoLinea.click(); } }, img)),
+    td(nombre), td(el("span", { className: "cat-linea" }, cat, subCaja)),
+    td(numEnLinea(p, "costo", fila), "num"), td(numEnLinea(p, "precio", fila), "num"), fila.ganancia,
+    td(p.descatalogado ? el("span", { className: "pill e0", textContent: "Descatalogado" }) : el("label", { className: "check" },
+      el("input", { type: "checkbox", className: "en-linea", checked: !!p.activo, ariaLabel: `Visible en la tienda: ${p.nombre}`, onchange: (e) => cambiarEnLinea(p.id, { activo: e.target.checked }) }), "Visible")),
+    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ficha", onclick: () => abrirProducto(p) }), borrarFila("productos", p))));
+}
 PINTAR.productos = () => {
   opcionesFiltroCat();
   const lista = listaProductos = filtrarProductos();
   const mostrar = lista.slice(0, 60); // shortcut: muestra 60 por vez; paginar si el catálogo pasa de unos cientos
   const todos = el("input", { type: "checkbox", id: "sel-todos", ariaLabel: `Marcar los ${lista.length} productos de este filtro`, title: "Marcar todos los del filtro",
     onchange: (e) => { for (const p of lista) e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); PINTAR.productos(); } });
-  const gan = (p) => { const g = gananciaPct(p); return g == null ? "—" : g + " %"; };
-  $("#prod-lista").replaceChildren(tabla([todos, "", "Producto", "Categoría", "#Costo", "#Precio", "#Ganancia", "Tienda", ""], mostrar.map((p) => el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
-    td(el("input", { type: "checkbox", checked: seleccion.has(p.id), ariaLabel: `Marcar ${p.nombre}`, onchange: (e) => { e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); e.target.closest("tr").classList.toggle("marcado", e.target.checked); pintarSeleccion(); } }), "marca"),
+  $("#prod-lista").replaceChildren(editando ? el("p", { className: "sub chico", textContent: "Modo edición: cada cambio se guarda solo al salir del campo y queda en la Auditoría. Tocá la foto para cambiarla." }) : "",
+    tabla([todos, "", "Producto", "Categoría", "#Costo", "#Precio", "#Ganancia", "Tienda", ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
+    marcaFila(p),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
     td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
     td(p.costo ? plata(p.costo) : "—", "num"), td(p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"),
     td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto" })),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) }), borrarFila("productos", p))))),
-  "No hay productos con esos filtros.", "t-productos"), lista.length > mostrar.length ? el("p", { className: "sub", textContent: `Se muestran 60 de ${lista.length}. Buscá para encontrar el resto (marcar todos incluye los ${lista.length}).` }) : "");
+  "No hay productos con esos filtros.", "t-productos" + (editando ? " editando" : "")), lista.length > mostrar.length ? el("p", { className: "sub", textContent: `Se muestran 60 de ${lista.length}. Buscá para encontrar el resto (marcar todos incluye los ${lista.length}).` }) : "");
   pintarSeleccion();
 };
 
