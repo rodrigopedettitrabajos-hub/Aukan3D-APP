@@ -1,0 +1,7 @@
+{
+  "name": "aukan3d-puente-impresora",
+  "private": true,
+  "type": "module",
+  "scripts": { "probar": "node puente.mjs --probar", "start": "node puente.mjs" },
+  "dependencies": { "mqtt": "^5.10.1" }
+}

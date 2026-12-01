@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.30 · 2026-12-01 (prototipo, sin publicar)
+- Tienda, Mis pedidos: el pedido **En impresión** muestra la impresora en vivo: foto de la cámara, % de avance, cuánto falta y a qué hora termina, capa y temperaturas. Se actualiza cada 5 s sin tocar el resto de la tarjeta. Por ahora solo con "Ver con pedidos de ejemplo" (datos simulados).
+- Nueva carpeta `puente-impresora/`: programita para una compu del taller que lee la Bambu Lab A1 por la red local (MQTT y cámara). `npm run probar` muestra los datos en pantalla; falta la ruta de la API y la marca en el panel (ver su LEEME.md).
+
 ## V1.29 · 2026-12-01
 - Panel: **varias fotos por producto** (hasta 5). En la ficha del producto se eligen varias de una vez; la grande es la principal (la de la tarjeta de la tienda). Abajo, en la tira de miniaturas, tocar una la hace principal, × la quita y + suma más.
 - Carga rápida: en el paso 2, el botón **+** al lado de cada foto le suma más fotos a ese producto.

@@ -613,3 +613,32 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .legal-fecha, .legal-volver { color: var(--muted); font-size: 14px; margin: 0; }
 .legal-volver a { text-decoration: none; }
 .pie a.pie-legal { color: inherit; }
+
+/* Impresora en vivo (V1.30): avance de la Bambu Lab A1 en el pedido "En impresión" */
+.vivo { margin: 0 0 12px; padding: 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); display: grid; gap: 10px; }
+.vivo-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.vivo-cab strong { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.vivo-cab small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.vivo-punto { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.vivo-punto::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: wa-pulso 1.6s ease-out infinite; }
+.vivo.pausa .vivo-punto, .vivo.pausa .vivo-punto::after { background: #c98a00; animation: none; }
+.vivo-cam { position: relative; margin: 0; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0b0c0d; }
+.vivo-cam img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.85) contrast(1.05); }
+.vivo-cam figcaption { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; color: #fff; background: rgb(0 0 0 / .55); }
+.vivo-avance { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.vivo-pct { font-size: 26px; font-weight: 700; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.vivo-barra { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.vivo-barra span { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width .6s ease; }
+.vivo.pausa .vivo-barra span { background: #c98a00; }
+.vivo-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.vivo-datos div { padding: 6px 8px; border-radius: 8px; background: var(--soft); }
+.vivo-datos dt { font-size: 11px; color: var(--muted); }
+.vivo-datos dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (min-width: 700px) {
+  .vivo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; column-gap: 16px; }
+  .vivo-cab { grid-column: 1 / -1; }
+  .vivo-cam { grid-row: 2 / span 3; }
+  .vivo-avance { align-self: end; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .vivo-pct { font-size: 40px; }
+  .vivo-datos { align-self: start; }
+}

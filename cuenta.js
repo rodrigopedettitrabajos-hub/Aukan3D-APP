@@ -56,6 +56,7 @@ function tarjetaPedido(p) {
     entregado ? "" : el("ol", { className: "pasos", ariaLabel: `Estado: ${pasos[p.estado]}` },
       ...pasos.map((t, i) => el("li", { textContent: t, className: i < p.estado ? "hecho" : i === p.estado ? "actual" : "",
         ariaCurrent: i === p.estado ? "step" : null }))),
+    p.estado === 2 && vivos[p.numero] ? bloqueVivo(p.numero) : "",
     infoPago(p),
     entregado ? bloqueResena(p) : "",
     el("div", { className: "pedido-pie" },
@@ -64,6 +65,55 @@ function tarjetaPedido(p) {
         el("button", { className: "secundario chico", type: "button", textContent: "Comprobante", ariaLabel: `Descargar comprobante del pedido ${p.numero}`, onclick: () => comprobante(p) }),
         entregado ? el("button", { className: "secundario chico", type: "button", textContent: "Repetir pedido", onclick: () => repetir(p) }) : "")));
 }
+// ---------- Impresora en vivo (prototipo V1.30) ----------
+// Mientras el pedido está "En impresión", el puente del taller (puente-impresora/) manda a la API el avance de la
+// Bambu Lab A1 y una foto de la cámara. Acá queda en memoria, no en el celular: es un dato que vence en minutos.
+// vivos[numero] = { pct, resta (min), capa, capas, boquilla, cama, pausa, foto, al (ms) }
+const vivos = {};
+const duracion = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min` : `${min} min`);
+const haceCuanto = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `hace ${s} s` : `hace ${Math.round(s / 60)} min`; };
+function bloqueVivo(numero) {
+  const v = vivos[numero];
+  const fin = new Date(v.al + v.resta * 60_000).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const dato = (t, d) => el("div", {}, el("dt", { textContent: t }), el("dd", { textContent: d }));
+  return el("section", { className: "vivo" + (v.pausa ? " pausa" : ""), dataset: { numero }, ariaLabel: "Tu pedido en la impresora" },
+    el("div", { className: "vivo-cab" },
+      el("strong", {}, el("span", { className: "vivo-punto", ariaHidden: "true" }), v.pausa ? "Impresión en pausa" : "Imprimiéndose ahora"),
+      el("small", { textContent: `Actualizado ${haceCuanto(v.al)}` })),
+    el("figure", { className: "vivo-cam" },
+      el("img", { src: v.foto, alt: "Foto de la cámara de la impresora con tu pedido", loading: "lazy" }),
+      el("figcaption", { textContent: v.ejemplo ? "Cámara del taller · foto de ejemplo" : "Cámara del taller" })),
+    el("div", { className: "vivo-avance" },
+      el("span", { className: "vivo-pct", textContent: `${v.pct} %` }),
+      el("span", { textContent: v.pausa ? "La retomamos en un rato" : `Faltan ${duracion(v.resta)} · termina cerca de las ${fin}` })),
+    el("div", { className: "vivo-barra", role: "progressbar", ariaValueNow: v.pct, ariaValueMin: 0, ariaValueMax: 100, ariaLabel: "Avance de la impresión" },
+      el("span", { style: `width:${v.pct}%` })),
+    el("dl", { className: "vivo-datos" },
+      dato("Capa", `${v.capa} de ${v.capas}`), dato("Boquilla", `${v.boquilla} °C`), dato("Cama", `${v.cama} °C`)));
+}
+// Ejemplo: una impresión de 2 h que va por la mitad y avanza rápido para ver que se mueve.
+function simularVivo(numero, foto) {
+  const t0 = Date.now(), total = 120, capas = 310;
+  const paso = () => {
+    const hecho = Math.min(total, 58 + (Date.now() - t0) / 5000); // 1 min de impresión cada 5 s
+    const pct = Math.round((hecho / total) * 100);
+    vivos[numero] = { ejemplo: true, foto, pct, resta: Math.round(total - hecho), capa: Math.round((capas * hecho) / total), capas,
+      boquilla: 218 + Math.round(Math.random() * 4), cama: 65, pausa: false, al: Date.now() - 4000 };
+  };
+  paso();
+  return paso;
+}
+// Cada 5 s se repinta solo el bloque (no toda la tarjeta, así no se pierde lo que el cliente esté escribiendo).
+let simulaciones = {};
+setInterval(() => {
+  if (document.hidden) return;
+  for (const b of document.querySelectorAll(".vivo[data-numero]")) {
+    const n = b.dataset.numero;
+    simulaciones[n]?.();
+    if (vivos[n]) b.replaceWith(bloqueVivo(n));
+  }
+}, 5000);
+
 // Reseña de un pedido entregado: estrellas y comentario. Va al servidor con el número y el WhatsApp del pedido.
 function bloqueResena(p) {
   const estrellas = (n) => "★".repeat(n) + "☆".repeat(5 - n);
@@ -112,6 +162,8 @@ function repetir(p) {
 function pintarPedidos() {
   const lista = leerPedidos();
   const fin = ESTADOS.length - 1;
+  for (const p of lista) if (p.ejemplo && p.estado === 2 && !simulaciones[p.numero])
+    simulaciones[p.numero] = simularVivo(p.numero, productos.find((x) => x.id === p.items[0]?.id)?.fotos?.[0] || "");
   const curso = lista.filter((p) => p.estado < fin), hist = lista.filter((p) => p.estado >= fin);
   $("#pedidos-curso").replaceChildren(...(curso.length ? curso.map(tarjetaPedido) : [el("p", { className: "vacio", textContent: "No tenés pedidos en curso." })]));
   $("#pedidos-historial").replaceChildren(...(hist.length ? hist.map(tarjetaPedido) : [el("p", { className: "vacio", textContent: "Todavía no hay pedidos entregados." })]));
@@ -227,7 +279,7 @@ async function suscribirPush() {
 if (cfg.pedidosUrl) for (const n of document.querySelectorAll(".nota-estado"))
   n.textContent = "Tus pedidos se guardan en este dispositivo. El estado se actualiza solo cuando Aukan3D lo cambia.";
 $("#pedidos-ejemplo").addEventListener("click", () => {
-  if (leerPedidos().some((p) => p.ejemplo)) { guardarPedidos(leerPedidos().filter((p) => !p.ejemplo)); return pintarPedidos(); }
+  if (leerPedidos().some((p) => p.ejemplo)) { guardarPedidos(leerPedidos().filter((p) => !p.ejemplo)); simulaciones = {}; return pintarPedidos(); }
   const item = (id, cant) => { const x = productos.find((p) => p.id === id) || {}; return { id, cant, nombre: x.nombre || "Figura", precio: x.precio || 0 }; };
   const pedido = (numero, dias, estado, sena, items) => ({ numero, fecha: new Date(Date.now() - dias * 864e5).toISOString(), estado, sena, ejemplo: true,
     items, total: items.reduce((s, i) => s + i.precio * i.cant, 0) });
