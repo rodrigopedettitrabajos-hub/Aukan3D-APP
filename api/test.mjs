@@ -270,6 +270,7 @@ assert.ok(!(await pedir("/api/admin/cuentas", { token })).j.cuentas.some((c) => 
 const usF = "fer" + unico.slice(-5), altaF = (await cu({ nueva: true, usuario: usF, nombre: "Feria", entorno: "real", permisos: ["feria"] })).j;
 const lf = (await pedir("/api/login", { body: { usuario: usF, clave: altaF.clave }, ip: ipP })).j;
 const df = (await pedir("/api/admin/datos", { token: lf.token })).j;
+assert.deepStrictEqual(df.permisos, ["feria"]); // el panel toma los permisos al día sin volver a entrar
 assert.ok(df.clientes.length > 0 && df.clientes.every((c) => !c.whatsapp && !c.email) && df.gastos.length === 0, JSON.stringify(df.clientes[0]));
 assert.ok((await pedir("/api/admin/datos", { token })).j.clientes.some((c) => c.whatsapp));
 // Costo de productos: la feria no lo ve, y al mover stock no lo borra. La tienda no lo publica.

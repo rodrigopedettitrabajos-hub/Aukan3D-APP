@@ -174,6 +174,12 @@ async function traerServidor() {
   const primera = !hasta, antes = pagosMp(), tareasAntes = new Set(db.tareas.map((t) => t.id));
   const n = aplicarServidor(db, r, enviado);
   hasta = r.hasta; servidorMensajes = "mensajes" in r; // servidor anterior a V0.51: no guarda mensajes
+  // Permisos al día: si cambiaron (permiso nuevo en una versión o en Accesos) sin volver a entrar, se toman sin cerrar la sesión.
+  const c = cuentaActual();
+  if (Array.isArray(r.permisos) && r.permisos.join() !== (c.permisos || []).join()) {
+    try { sessionStorage.setItem(CUENTA, JSON.stringify({ ...c, permisos: r.permisos })); } catch { /* sin almacenamiento */ }
+    if (!primera) mostrarApp();
+  }
   if (primera && ["#mensajes", "#envios"].includes(location.hash)) PINTAR[location.hash.slice(1)](); // no se repinta solo: borraría lo que se está escribiendo
 
   if (!primera) { avisoTareas(tareasAntes); avisoPedidos(n); avisoPagosMp(antes); } // el pago va último: si llegan juntos, es el aviso que queda a la vista
