@@ -1113,7 +1113,7 @@ $("#f-tarea").addEventListener("submit", (e) => {
 const miCuenta = () => (cuentaActual().usuario || "").toLowerCase();
 const repartidores = () => db.usuarios.filter((u) => u.cuenta && !u._borrado);
 const enRuta = (cuenta) => db.ventas.filter((v) => !v._borrado && v.reparto?.cuenta === cuenta && !v.reparto.entregado && v.estado < 4)
-  .sort((a, b) => a.reparto.orden - b.reparto.orden);
+  .sort((a, b) => (a.reparto.orden || 0) - (b.reparto.orden || 0) || String(a.numero).localeCompare(String(b.numero)));
 const entregadosHoy = (cuenta) => db.ventas.filter((v) => !v._borrado && v.reparto?.cuenta === cuenta && v.reparto.entregado && diaLocal(new Date(v.reparto.entregado)) === hoy());
 function pintarRepartoN() { const n = enRuta(miCuenta()).length; $("#reparto-n").hidden = !n; $("#reparto-n").textContent = String(n); }
 function entregar(v, si) {
@@ -1147,7 +1147,8 @@ PINTAR.reparto = () => {
   sel.replaceChildren(...lista.map((u) => el("option", { value: u.cuenta, textContent: u.nombre })));
   sel.value = lista.some((u) => u.cuenta === antes) ? antes : lista.find((u) => /jhoan/i.test(u.nombre))?.cuenta || lista[0]?.cuenta || "";
   const quien = sel.value, ruta = enRuta(quien), hoyHechos = entregadosHoy(quien);
-  const mover = (i, d) => { const a = ruta[i], b = ruta[i + d]; [a.reparto.orden, b.reparto.orden] = [b.reparto.orden, a.reparto.orden]; guardar(); PINTAR.reparto(); };
+  // Mover renumera toda la ruta 1, 2, 3…: si dos paradas quedaron con el mismo número, cambiarlas no las movía.
+  const mover = (i, d) => { const l = [...ruta]; [l[i], l[i + d]] = [l[i + d], l[i]]; l.forEach((v, n) => { v.reparto.orden = n + 1; }); guardar(); PINTAR.reparto(); };
   const flecha = (i, d, t) => el("button", { type: "button", className: "btn sec chico", textContent: t, disabled: !ruta[i + d], ariaLabel: d < 0 ? "Subir" : "Bajar", onclick: () => mover(i, d) });
   $("#reparto-ruta").replaceChildren(!quien ? el("p", { className: "vacio", textContent: "Nadie reparte todavía. En Usuarios y comisiones, poné la cuenta del panel de quien reparte (y dale el permiso Reparto en Accesos)." })
     : ruta.length ? el("ol", { className: "paradas" }, ...ruta.map((v, i) => el("li", {},
