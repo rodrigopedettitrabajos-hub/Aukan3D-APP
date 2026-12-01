@@ -737,3 +737,16 @@ legend { padding: 0 6px; font-weight: 600; }
   .mi-ruta .paradas > li { flex-wrap: wrap; } .mi-ruta .paradas > li > .btn { flex: 1 0 100%; min-height: 48px; }
   #reparto-ruta .paradas > li { flex-wrap: wrap; } #reparto-ruta .paradas .botones { width: 100%; justify-content: flex-end; }
 }
+/* Modo edición de Productos (V1.27): los campos van en la misma tabla */
+.btn.sec[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand-ink); color: var(--brand-ink); font-weight: 600; }
+.tabla .en-linea:not([type="checkbox"]) { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); padding: 4px 8px; font: inherit; width: 100%; min-width: 140px; }
+.t-productos.editando th, .t-productos.editando td { padding-left: 8px; padding-right: 8px; }
+.tabla .en-linea.num { width: 84px; min-width: 0; text-align: right; }
+.tabla .en-linea:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
+.tabla td > span.cat-linea { display: grid; gap: 6px; }
+.tabla .foto-linea { display: block; padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; position: relative; }
+.tabla .foto-linea::after { content: "✎"; position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--brand-ink); color: var(--on-brand); }
+.tabla .foto-linea:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+@media (max-width: 700px) {
+  .t-productos.editando th:nth-child(n), .t-productos.editando td:nth-child(n) { display: table-cell; } /* editando se ve todo, con scroll de costado */
+}
