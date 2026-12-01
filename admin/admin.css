@@ -729,6 +729,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .paradas a { color: var(--brand-ink); }
 .paradas input { width: 100%; margin: 4px 0; }
 .paradas .botones { display: flex; gap: 4px; flex: none; }
+.paradas .btn:disabled { opacity: .35; cursor: default; }
 .cobrar { font-weight: 700; color: var(--warn); }
 .mi-ruta details { margin-top: 12px; }
 .fila-hecha { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }

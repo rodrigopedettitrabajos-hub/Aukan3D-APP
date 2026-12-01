@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.28 · 2026-12-01
+- Reparto: las flechas para subir y bajar paradas fallaban cuando dos paradas tenían el mismo número de orden (por ejemplo, la primera no bajaba). Ahora, al mover una parada, se renumera toda la ruta. Las flechas que no se pueden usar se ven apagadas.
+
 ## V1.27 · 2026-12-01
 - Panel, Productos y precios: botón **Modo edición**. Al activarlo, la tabla deja cambiar ahí mismo nombre, foto (se toca la foto), categoría, subcategoría, costo, precio y si se ve en la tienda, sin abrir cada ficha. Cada campo se guarda solo al salir de él, se puede deshacer y queda en la Auditoría. La ganancia se recalcula al cambiar costo o precio.
 - Las subcategorías se eligen de la lista de la categoría en orden alfabético, o se escribe una nueva ("+ Nueva subcategoría…"): si ya existe parecida ("pokemon"), se usa la que está ("Pokémon"). Al cambiar de categoría, la subcategoría se borra si la nueva categoría no la tiene.
