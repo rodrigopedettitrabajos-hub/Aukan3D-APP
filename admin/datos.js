@@ -509,6 +509,18 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-if (typeof module !== "undefined") module.exports = { resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
+// --- Reparto: pedidos a domicilio asignados a un repartidor (v.reparto = { cuenta, orden, dir, tel, entregado }) ---
+// Entregado: el pedido pasa a "Entregado" (4). Deshacer lo vuelve a "Listo para entregar" (3). La misma cuenta está en api/src/index.js.
+const marcarEntrega = (v, entregado) => ({ ...v, estado: entregado ? 4 : Math.min(v.estado, 3),
+  reparto: { ...v.reparto, entregado: entregado ? v.reparto.entregado || new Date().toISOString() : null } });
+// Dirección de entrega: lo que escribió en la tienda ("Envío por agencia · Av. Italia 1234") o el barrio del cliente.
+const dirReparto = (v, c) => (v.entrega || "").split(" · ").slice(1).join(" · ").trim() || c?.zona || "";
+const conPais = (d) => (/uruguay/i.test(d) ? d : d + ", Uruguay");
+// Ruta en Google Maps desde donde está el celular, parada por parada en el orden dado.
+// shortcut: Google Maps toma unas 10 paradas por link; con rutas más largas, abrir la ruta en dos tandas.
+const rutaMaps = (dirs) => "https://www.google.com/maps/dir//" + dirs.filter(Boolean).slice(0, 10).map((d) => encodeURIComponent(conPais(d))).join("/");
+const mapaDe = (d) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(conPais(d));
+
+if (typeof module !== "undefined") module.exports = { marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

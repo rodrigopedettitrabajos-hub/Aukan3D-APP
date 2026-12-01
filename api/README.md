@@ -23,6 +23,7 @@ Plan gratis: alcanza de sobra para la tienda.
 - Eventos: colección `eventos` (permiso Mensajes). `GET /api/tienda` los suma (de los ocultos, solo el nombre) y el afiche subido se sirve en `GET /api/fotos/evento/<id>.webp`.
 - `POST /api/admin/push/alta`: el panel recibe avisos push de tareas nuevas que cargó otra cuenta.
 - Permisos: cada pedido relee la cuenta; desactivarla corta la sesión al instante. Escribir una colección pide su permiso (ver `ESCRIBE` en src/index.js); Mercado Pago, Base de datos y Accesos piden el suyo. Las cuentas fijas (ADMIN_USUARIO y dev) siguen con los secretos.
+- Reparto: `ventas.reparto = { cuenta, orden, dir, tel, entregado }`. Con el permiso `reparto` y sin el de Ventas, `/api/admin/lote` solo acepta marcar o desmarcar entregado en pedidos con `reparto.cuenta` = esa cuenta (el resto del pedido sale de la base). `dir` y `tel` solo los ve quien ve clientes o el repartidor del pedido.
 - `POST /api/mp/aviso`: aviso de Mercado Pago (webhook). Va en cada link de pago como `notification_url`, no hace falta configurarlo en Mercado Pago. Pide el pago a Mercado Pago y, si está aprobado, lo anota una sola vez en el pedido `AUKAN-N°`.
 - Pruebas locales de Mercado Pago: `MP_API=http://localhost:8799` en `.dev.vars` (test.mjs levanta un Mercado Pago de mentira ahí).
 

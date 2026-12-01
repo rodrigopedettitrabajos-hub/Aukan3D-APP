@@ -38,7 +38,7 @@ function cambiarEntorno(pruebas) {
 }
 const leerSesion = () => { try { return sessionStorage.getItem(SESION) || ""; } catch { return ""; } };
 // Cuenta que entró (nombre, permisos y en qué bases puede entrar). Sin servidor (demo): todo menos Base de datos.
-const TODOS = ["ventas", "feria", "pendientes", "clientes", "productos", "reportes", "usuarios", "medios", "mensajes", "mp", "accesos", "base"];
+const TODOS = ["ventas", "feria", "pendientes", "clientes", "productos", "reportes", "usuarios", "medios", "mensajes", "reparto", "mp", "accesos", "base"];
 function cuentaActual() {
   if (!API) return { nombre: "Administrador", permisos: TODOS.filter((x) => !["base", "mp", "accesos"].includes(x)), real: true, pruebas: false };
   let c = null, u = "";
@@ -48,7 +48,7 @@ function cuentaActual() {
   const dev = (c?.usuario || u) === "dev";
   return { usuario: c?.usuario || u, nombre: dev ? "Dev" : "Administrador", permisos: dev ? TODOS : TODOS.filter((x) => x !== "base"), real: true, pruebas: dev };
 }
-const puede = (x) => !x || cuentaActual().permisos?.includes(x);
+const puede = (x) => !x || x.split(" ").some((p) => cuentaActual().permisos?.includes(p)); // "ventas reparto": alcanza con uno
 // Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta del panel): sus ventas quedan a su nombre.
 // shortcut: lo fija el panel, no el servidor; quien tenga permiso de Ventas puede editar ventas igual que antes.
 const miVendedor = () => { const u = (cuentaActual().usuario || "").toLowerCase(); return u ? db.usuarios.find((x) => x.cuenta === u) : null; };
@@ -250,7 +250,7 @@ function avisar(t, deshacer) {
 // --- Navegación ---
 const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
-  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes" };
+  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto" };
 const PINTAR = {};
 // Grupos del menú: plegados de entrada; se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
 const ABIERTOS = "aukan_menu_abierto";
@@ -277,17 +277,20 @@ $("#nav").addEventListener("click", (e) => { if (e.target.closest("a")) menuMovi
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classList.contains("menu-abierto")) { menuMovil(false); $("#menu-movil").focus(); } });
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
+  if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" ? "productos" : v === "respaldos" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
   $("#crumb").textContent = VISTAS[v];
   document.title = `${VISTAS[v]} · Aukan3D Gestión`;
   PINTAR[v]();
-  pintarCampana(); pintarTareasN();
+  pintarCampana(); pintarTareasN(); pintarRepartoN();
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
-const repintar = () => { const v = location.hash.slice(1); if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos"].includes(v)) PINTAR[v in VISTAS ? v : "panel"](); pintarCampana(); pintarTareasN(); };
+const repintar = () => { const v = location.hash.slice(1);
+  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos"].includes(v) && !document.activeElement?.matches("#v-reparto input")) PINTAR[v in VISTAS ? v : "panel"]();
+  pintarCampana(); pintarTareasN(); pintarRepartoN(); };
 
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
 const VISTOS = PRUEBAS ? "aukan_vistos_pruebas" : "aukan_vistos"; // los números se repiten entre la base real y la de pruebas
@@ -1092,6 +1095,70 @@ $("#f-tarea").addEventListener("submit", (e) => {
   guardar(); PINTAR.tareas();
   avisar("Tarea guardada. Al resto del equipo le llega el aviso.");
 });
+
+// --- Reparto: rutas de entrega por repartidor (usuario con cuenta del panel) ---
+const miCuenta = () => (cuentaActual().usuario || "").toLowerCase();
+const repartidores = () => db.usuarios.filter((u) => u.cuenta && !u._borrado);
+const enRuta = (cuenta) => db.ventas.filter((v) => !v._borrado && v.reparto?.cuenta === cuenta && !v.reparto.entregado && v.estado < 4)
+  .sort((a, b) => a.reparto.orden - b.reparto.orden);
+const entregadosHoy = (cuenta) => db.ventas.filter((v) => !v._borrado && v.reparto?.cuenta === cuenta && v.reparto.entregado && diaLocal(new Date(v.reparto.entregado)) === hoy());
+function pintarRepartoN() { const n = enRuta(miCuenta()).length; $("#reparto-n").hidden = !n; $("#reparto-n").textContent = String(n); }
+function entregar(v, si) {
+  Object.assign(v, marcarEntrega(v, si)); guardar(); PINTAR.reparto();
+  avisar(si ? `Pedido N° ${v.numero} entregado.` : `Pedido N° ${v.numero} volvió a la ruta.`, si ? () => entregar(v, false) : null);
+}
+const linkMapa = (d) => (d ? el("a", { href: mapaDe(d), target: "_blank", rel: "noopener", textContent: d }) : el("span", { className: "sub", textContent: "Sin dirección" }));
+const linkWa = (tel) => (tel ? el("a", { href: `https://wa.me/${waDe(tel)}`, target: "_blank", rel: "noopener", textContent: `WhatsApp ${tel}` }) : "");
+const botonMaps = (lista) => el("a", { className: "btn", href: rutaMaps(lista.map((v) => v.reparto.dir)), target: "_blank", rel: "noopener", textContent: "Abrir ruta en Google Maps" });
+const productosDe = (v) => v.items.filter((i) => i.id !== DESCUENTO).map((i) => `${i.cant} x ${i.nombre}`).join(", ");
+PINTAR.reparto = () => {
+  // Mi ruta: lo que tengo que entregar yo, en orden, con lo que hay que cobrar.
+  const yo = miCuenta(), mia = enRuta(yo), hechos = entregadosHoy(yo), muestro = puede("reparto") && (mia.length || hechos.length || !puede("ventas"));
+  $("#mi-ruta").replaceChildren(...(muestro ? [el("div", { className: "caja mi-ruta" },
+    el("div", { className: "caja-cab" }, el("h2", { textContent: mia.length ? `Mi ruta · ${plural(mia.length, "entrega", "entregas")}` : "Mi ruta" }), mia.length ? botonMaps(mia) : ""),
+    mia.length ? el("ol", { className: "paradas" }, ...mia.map((v) => el("li", {},
+      el("div", {}, el("b", { textContent: `${cliente(v.cliente).nombre} · N° ${v.numero}` }),
+        el("p", {}, linkMapa(v.reparto.dir)), el("p", {}, linkWa(v.reparto.tel)),
+        el("p", { className: "sub chico", textContent: productosDe(v) }), v.nota ? el("p", { className: "sub chico", textContent: `Nota: ${v.nota}` }) : "",
+        saldo(v) ? el("p", { className: "cobrar", textContent: `Cobrar ${plata(saldo(v), v.moneda)}` }) : el("p", { className: "sub chico", textContent: "Ya está pago" })),
+      el("button", { type: "button", className: "btn", textContent: "Entregado", ariaLabel: `Entregado: pedido N° ${v.numero}`, onclick: () => entregar(v, true) }))))
+      : el("p", { className: "vacio", textContent: hechos.length ? "¡Terminaste la ruta de hoy!" : "No tenés entregas asignadas." }),
+    hechos.length ? el("details", {}, el("summary", { textContent: `Entregados hoy (${hechos.length})` }), ...hechos.map((v) => el("p", { className: "fila-hecha" },
+      el("span", { textContent: `${cliente(v.cliente).nombre} · N° ${v.numero}` }),
+      el("button", { type: "button", className: "btn sec chico", textContent: "Deshacer", onclick: () => entregar(v, false) })))) : "")] : []));
+  pintarRepartoN();
+  $("#armar-ruta").hidden = !puede("ventas");
+  if (!puede("ventas")) return;
+  // Armar rutas: quién reparte, su lista en orden (con flechas) y los pedidos sin asignar.
+  const sel = $("#reparto-quien"), lista = repartidores(), antes = sel.value;
+  sel.replaceChildren(...lista.map((u) => el("option", { value: u.cuenta, textContent: u.nombre })));
+  sel.value = lista.some((u) => u.cuenta === antes) ? antes : lista.find((u) => /jhoan/i.test(u.nombre))?.cuenta || lista[0]?.cuenta || "";
+  const quien = sel.value, ruta = enRuta(quien), hoyHechos = entregadosHoy(quien);
+  const mover = (i, d) => { const a = ruta[i], b = ruta[i + d]; [a.reparto.orden, b.reparto.orden] = [b.reparto.orden, a.reparto.orden]; guardar(); PINTAR.reparto(); };
+  const flecha = (i, d, t) => el("button", { type: "button", className: "btn sec chico", textContent: t, disabled: !ruta[i + d], ariaLabel: d < 0 ? "Subir" : "Bajar", onclick: () => mover(i, d) });
+  $("#reparto-ruta").replaceChildren(!quien ? el("p", { className: "vacio", textContent: "Nadie reparte todavía. En Usuarios y comisiones, poné la cuenta del panel de quien reparte (y dale el permiso Reparto en Accesos)." })
+    : ruta.length ? el("ol", { className: "paradas" }, ...ruta.map((v, i) => el("li", {},
+      el("div", {}, el("b", { textContent: `${cliente(v.cliente).nombre} · N° ${v.numero}` }),
+        el("input", { value: v.reparto.dir || "", placeholder: "Dirección", ariaLabel: `Dirección del pedido N° ${v.numero}`, maxLength: 160,
+          onchange: (e) => { v.reparto.dir = e.target.value.trim(); guardar(); } }),
+        el("p", { className: "sub chico", textContent: `${nombreEstado(v)}${saldo(v) ? ` · Cobrar ${plata(saldo(v), v.moneda)}` : ""}` })),
+      el("div", { className: "botones" }, flecha(i, -1, "↑"), flecha(i, 1, "↓"),
+        el("button", { type: "button", className: "btn sec chico", textContent: "Quitar", ariaLabel: `Quitar de la ruta: pedido N° ${v.numero}`,
+          onclick: () => { delete v.reparto; guardar(); PINTAR.reparto(); } })))))
+    : el("p", { className: "vacio", textContent: "La ruta está vacía. Agregá pedidos de la lista." }),
+    ruta.length ? el("p", { className: "acciones-form" }, botonMaps(ruta)) : "",
+    hoyHechos.length ? el("p", { className: "sub chico", textContent: `Entregó hoy: ${hoyHechos.map((v) => "N° " + v.numero).join(", ")}` }) : "");
+  const libres = db.ventas.filter((v) => !v._borrado && v.estado < 4 && !v.reparto && v.origen !== "feria")
+    .sort((a, b) => (b.estado === 3) - (a.estado === 3) || a.fecha.localeCompare(b.fecha));
+  $("#reparto-libres").replaceChildren(tabla(["Pedido", "Entrega", ""], libres.map((v) => el("tr", {},
+    td(el("span", {}, el("b", { textContent: `N° ${v.numero} · ${cliente(v.cliente).nombre}` }), el("small", { textContent: nombreEstado(v) }))),
+    td(v.entrega || "—"),
+    td(el("button", { type: "button", className: "btn sec chico", textContent: "Agregar", disabled: !quien, ariaLabel: `Agregar a la ruta: pedido N° ${v.numero}`,
+      onclick: () => { const c = cliente(v.cliente);
+        v.reparto = { cuenta: quien, orden: Math.max(0, ...ruta.map((x) => x.reparto.orden)) + 1, dir: dirReparto(v, c), tel: c.whatsapp || "", entregado: null };
+        guardar(); PINTAR.reparto(); } }), "num"))), "No hay pedidos sin entregar.", "t-reparto"));
+};
+$("#reparto-quien").addEventListener("change", () => PINTAR.reparto());
 
 // --- Cuentas pendientes ---
 PINTAR.pendientes = () => {
@@ -2651,7 +2718,7 @@ $("#reiniciar").addEventListener("click", () => {
 
 // --- Accesos: cuentas para entrar al panel (las crea quien tiene el permiso "accesos") ---
 const NOMBRE_PERMISO = { ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", productos: "Productos y stock",
-  reportes: "Estadísticas", usuarios: "Usuarios y comisiones", medios: "Medios de pago", mensajes: "Mensajes y envíos", mp: "Mercado Pago", accesos: "Accesos al panel", base: "Base de datos" };
+  reportes: "Estadísticas", usuarios: "Usuarios y comisiones", medios: "Medios de pago", mensajes: "Mensajes y envíos", reparto: "Reparto (su ruta)", mp: "Mercado Pago", accesos: "Accesos al panel", base: "Base de datos" };
 // Plantilla para quienes prueban la app y dan feedback: todo el día a día, sin Mercado Pago, Base de datos ni Accesos, y solo en la base de pruebas.
 const PROBADOR = ["ventas", "feria", "pendientes", "clientes", "productos", "reportes", "usuarios", "medios", "mensajes"];
 const ENTORNO_TXT = { pruebas: "Solo pruebas", real: "Solo real", ambos: "Real y pruebas" };

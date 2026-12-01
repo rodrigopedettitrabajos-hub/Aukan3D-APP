@@ -250,6 +250,26 @@ assert.ok((await pedir("/api/admin/lote", { token: lf.token, body: { set: [{ col
 const pa = (await pedir("/api/admin/datos", { token })).j.productos.find((p) => p.id === pid);
 assert.ok(pa.costo === 120 && pa.stock === 0, JSON.stringify(pa));
 assert.ok(!(await (await fetch(API + "/api/productos.csv")).text()).split("\n")[0].includes("costo"));
+// Reparto: quien solo tiene Reparto marca entregado sus pedidos (el resto del pedido no lo toca) y ve dirección y WhatsApp solo de los suyos.
+const usR = "rep" + unico.slice(-5), altaR = (await cu({ nueva: true, usuario: usR, nombre: "Reparto", entorno: "real", permisos: ["reparto"] })).j;
+const lr = (await pedir("/api/login", { body: { usuario: usR, clave: altaR.clave }, ip: ipP })).j;
+const vR = (n, cuenta) => ({ numero: n, fecha: "2026-12-01T12:00:00Z", origen: "local", cliente: "x", moneda: "UYU", items: [{ id: "1", nombre: "Gato", precio: 500, cant: 1 }], pagos: [], estado: 3,
+  reparto: { cuenta, orden: 1, dir: "Av. Italia 1234", tel: "099 111 222", entregado: null } });
+const nR = "r" + unico, nO = "o" + unico;
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "ventas", id: nR, data: vR(nR, usR) }, { col: "ventas", id: nO, data: vR(nO, "otro") }] } })).j.ok);
+const dr = (await pedir("/api/admin/datos", { token: lr.token })).j.ventas;
+assert.ok(dr.find((v) => v.numero === nR).reparto.tel && !dr.find((v) => v.numero === nO).reparto.tel, "solo ve el WhatsApp de su ruta");
+const entrega = (n, extra = {}) => pedir("/api/admin/lote", { token: lr.token, body: { set: [{ col: "ventas", id: n, data: { ...vR(n, usR), items: [], ...extra, reparto: { cuenta: usR, entregado: "2026-12-01" } } }] } });
+assert.ok((await entrega(nR, { pagos: [{ monto: 9999 }] })).j.ok);
+const vE = (await pedir("/api/admin/datos", { token })).j.ventas.find((v) => v.numero === nR);
+assert.ok(vE.estado === 4 && vE.reparto.entregado && vE.items.length === 1 && !vE.pagos.length && vE.reparto.dir === "Av. Italia 1234", JSON.stringify(vE));
+assert.strictEqual((await entrega(nO)).j.error, "permiso"); // pedido de otra ruta
+// La feria no ve dirección ni WhatsApp del reparto, pero al guardar el pedido no los borra.
+const vF = (await pedir("/api/admin/datos", { token: lf.token })).j.ventas.find((v) => v.numero === nO);
+assert.ok(!vF.reparto.tel && (await pedir("/api/admin/lote", { token: lf.token, body: { set: [{ col: "ventas", id: nO, data: { ...vF, nota: "x" } }] } })).j.ok);
+assert.strictEqual((await pedir("/api/admin/datos", { token })).j.ventas.find((v) => v.numero === nO).reparto.tel, "099 111 222");
+assert.strictEqual((await pedir("/api/admin/lote", { token: lr.token, body: { del: [{ col: "ventas", id: nR }] } })).j.error, "permiso");
+assert.strictEqual((await pedir("/api/admin/lote", { token: lr.token, body: { set: [{ col: "gastos", id: "g" + unico, data: { id: "g" + unico } }] } })).j.error, "permiso");
 // Mensajes de WhatsApp: los guarda quien tiene el permiso.
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "listo", data: { id: "listo", texto: "Listo {nombre}", activo: true } }] } })).j.ok);
 assert.ok((await pedir("/api/admin/datos", { token })).j.mensajes.some((m) => m.id === "listo"));
