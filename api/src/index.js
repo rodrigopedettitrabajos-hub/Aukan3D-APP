@@ -3,7 +3,7 @@
 // - Panel de gestión: ingreso con usuario y contraseña, y lectura/escritura de sus datos.
 // Cada registro del panel se guarda como JSON en la tabla docs (col, id); ver schema.sql.
 
-const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades", "eventos"];
+const COLECCIONES = ["productos", "clientes", "ventas", "gastos", "medios", "usuarios", "cajas", "mensajes", "resenas", "cupones", "avisos", "tareas", "materiales", "suscriptores", "novedades", "eventos", "proveedores"];
 const MAX_ITEMS = 50, MAX_CANT = 99;
 
 export default {
@@ -536,7 +536,7 @@ export const PERMISOS = ["ventas", "feria", "pendientes", "clientes", "productos
 // Qué permiso hace falta para escribir cada colección (alcanza con uno de la lista).
 const ESCRIBE = { ventas: ["ventas", "feria", "pendientes"], clientes: ["clientes", "ventas", "feria"], productos: ["productos", "ventas", "feria"],
   gastos: ["reportes"], medios: ["medios"], usuarios: ["usuarios"], cajas: ["feria"], mensajes: ["mensajes"], resenas: ["reportes"], cupones: ["productos"], avisos: ["productos", "ventas"],
-  tareas: ["ventas", "feria", "pendientes", "productos"], materiales: ["productos"], suscriptores: ["mensajes"], novedades: ["mensajes"], eventos: ["mensajes"] };
+  tareas: ["ventas", "feria", "pendientes", "productos"], materiales: ["productos"], suscriptores: ["mensajes"], novedades: ["mensajes"], eventos: ["mensajes"], proveedores: ["productos"] };
 const puedeEscribir = (q, col) => (ESCRIBE[col] || []).some((x) => q.permisos.includes(x));
 // Lectura: sin estos permisos, los clientes llegan solo con id y nombre (sin WhatsApp ni correo) y los gastos no llegan.
 const VE_CLIENTES = ["ventas", "pendientes", "clientes", "reportes"];
@@ -929,8 +929,8 @@ async function lote(req, env, quien, ip) {
     const prev = new Map((await docsPorId(env, "ventas", sinDir.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).reparto]));
     for (const x of sinDir) { const r = prev.get(String(x.id)); if (r) x.data = { ...x.data, reparto: { ...x.data.reparto, dir: r.dir, tel: r.tel } }; }
   }
-  // Borrar un producto o cliente que ya está en una venta no lo borra: lo descataloga (queda oculto, con su historial).
-  const usados = await usadosEnVentas(env, del);
+  // Borrar un producto o cliente que ya está en una venta (o un proveedor con materiales) no lo borra: lo descataloga (queda oculto, con su historial).
+  const usados = await usadosDe(env, del);
   for (const r of usados) set.push({ col: r.col, id: r.id, data: descatalogar(r.col, JSON.parse(r.data)) });
   del = del.filter((x) => !usados.some((r) => r.col === x.col && r.id === String(x.id)));
   const viejos = await docsViejos(env, [...set, ...del]);
@@ -956,17 +956,18 @@ async function lote(req, env, quien, ip) {
 }
 
 export const descatalogar = (col, d) => ({ ...d, descatalogado: d.descatalogado || new Date().toISOString().slice(0, 10), ...(col === "productos" ? { activo: false } : {}) });
-// De a 90 ids (D1 acepta hasta 100 valores por consulta).
-const USO_VENTAS = { productos: "SELECT CAST(json_extract(i.value, '$.id') AS TEXT) FROM docs v, json_each(v.data, '$.items') i WHERE v.col = 'ventas' AND json_extract(v.data, '$._borrado') IS NULL",
-  clientes: "SELECT CAST(json_extract(data, '$.cliente') AS TEXT) FROM docs WHERE col = 'ventas' AND json_extract(data, '$._borrado') IS NULL" };
-async function usadosEnVentas(env, del) {
+// Cuándo está "usado" cada cosa. De a 90 ids (D1 acepta hasta 100 valores por consulta). Igual que admin/datos.js.
+const USADO = { productos: "id IN (SELECT CAST(json_extract(i.value, '$.id') AS TEXT) FROM docs v, json_each(v.data, '$.items') i WHERE v.col = 'ventas' AND json_extract(v.data, '$._borrado') IS NULL)",
+  clientes: "id IN (SELECT CAST(json_extract(data, '$.cliente') AS TEXT) FROM docs WHERE col = 'ventas' AND json_extract(data, '$._borrado') IS NULL)",
+  proveedores: "json_extract(data, '$.nombre') IN (SELECT json_extract(data, '$.proveedor') FROM docs WHERE col = 'materiales' AND json_extract(data, '$._borrado') IS NULL)" };
+async function usadosDe(env, del) {
   const r = [];
-  for (const col in USO_VENTAS) {
+  for (const col in USADO) {
     const ids = del.filter((x) => x.col === col).map((x) => String(x.id));
     for (let i = 0; i < ids.length; i += 90) {
       const parte = ids.slice(i, i + 90);
       const { results } = await env.DB.prepare(`SELECT col, id, data FROM docs WHERE col = ? AND id IN (${parte.map(() => "?").join(",")})
-        AND json_extract(data, '$._borrado') IS NULL AND id IN (${USO_VENTAS[col]})`).bind(col, ...parte).all();
+        AND json_extract(data, '$._borrado') IS NULL AND ${USADO[col]}`).bind(col, ...parte).all();
       r.push(...results);
     }
   }
@@ -1201,7 +1202,7 @@ const ACCIONES = {
 };
 // Cambios del lote: una fila por registro creado, modificado o borrado, con los campos que cambiaron.
 const COL_AUDITORIA = { productos: "producto", clientes: "cliente", ventas: "pedido", gastos: "gasto", medios: "medio de pago", usuarios: "usuario", cajas: "caja",
-  mensajes: "mensaje", resenas: "reseña", cupones: "código de descuento", avisos: "aviso de stock", tareas: "tarea", materiales: "material", suscriptores: "suscriptor", novedades: "novedad", eventos: "evento" };
+  mensajes: "mensaje", resenas: "reseña", cupones: "código de descuento", avisos: "aviso de stock", tareas: "tarea", materiales: "material", suscriptores: "suscriptor", novedades: "novedad", eventos: "evento", proveedores: "proveedor" };
 const ESTADOS = ["Recibido", "Seña pagada", "En impresión", "Listo para entregar", "Entregado"]; // igual que admin/datos.js
 const LOTE_DETALLE = 60; // más que esto (un Excel grande) se anota resumido, sin leer lo anterior
 async function docsViejos(env, lista) {

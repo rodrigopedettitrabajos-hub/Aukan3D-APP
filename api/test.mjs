@@ -110,6 +110,15 @@ assert.ok(!(await pedir("/api/productos.csv")).t.includes(pU));
 assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "ventas", id: nU }] } })).j.ok);
 assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "productos", id: pU }, { col: "clientes", id: cU }] } })).j.ok);
 assert.strictEqual((await pedir("/api/admin/datos?desde=" + desdeB, { token })).j.productos.find((p) => p.id === pU)._borrado, true); // sin la venta, ya se borra
+// Proveedor: con materiales cargados se descataloga; sin materiales, se borra.
+const pvU = "pv" + unico, mU = "mt" + unico;
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "proveedores", id: pvU, data: { id: pvU, nombre: "Prov " + unico } },
+  { col: "materiales", id: mU, data: { id: mU, nombre: "PLA", proveedor: "Prov " + unico } }], del: [] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "proveedores", id: pvU }] } })).j.ok);
+assert.ok((await pedir("/api/admin/datos?desde=" + desdeB, { token })).j.proveedores.find((p) => p.id === pvU).descatalogado);
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "materiales", id: mU }] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "proveedores", id: pvU }] } })).j.ok);
+assert.strictEqual((await pedir("/api/admin/datos?desde=" + desdeB, { token })).j.proveedores.find((p) => p.id === pvU)._borrado, true);
 assert.strictEqual((await pedir("/api/admin/lote", { token, body: { set: [{ col: "secreta", id: "1", data: {} }] } })).r.status, 400);
 assert.strictEqual((await pedir("/api/admin/lote", { token, body: { set: [{ col: "gastos", id: "../x", data: {} }] } })).r.status, 400);
 

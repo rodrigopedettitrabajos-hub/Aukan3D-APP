@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.20">
-  <link rel="stylesheet" href="admin.css?v=1.20">
-  <script src="../tema.js?v=1.20"></script>
+  <link rel="icon" href="../favicon.png?v=1.21">
+  <link rel="stylesheet" href="admin.css?v=1.21">
+  <script src="../tema.js?v=1.21"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -49,6 +49,7 @@
       <a href="#productos" data-permiso="productos">Productos y precios</a>
       <a href="#stock" data-permiso="productos">Stock</a>
       <a href="#materiales" data-permiso="productos">Materiales</a>
+      <a href="#proveedores" data-permiso="productos">Proveedores</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Promociones</button>
       <a href="#cupones" data-permiso="productos">Códigos de descuento</a>
       <a href="#eventos" data-permiso="mensajes">Eventos</a>
@@ -236,6 +237,13 @@
           <button class="btn" type="button" id="nuevo-material">+ Material</button></div>
         <div class="filtros"><select id="materiales-filtro" aria-label="Mostrar"><option value="">Todos</option><option value="Filamento">Filamentos</option><option value="Otro insumo">Otros insumos</option><option value="bajo">Por agotarse</option></select></div>
         <div id="materiales-lista"></div>
+      </section>
+
+      <section id="v-proveedores" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Proveedores</h1><p class="sub">A quién le comprás filamentos e insumos: contacto, qué vende y cuántos materiales le comprás.</p></div>
+          <button class="btn" type="button" id="nuevo-proveedor">+ Proveedor</button></div>
+        <div class="filtros"><select id="proveedores-ver" aria-label="Mostrar"><option value="">Proveedores activos</option><option value="descat">Descatalogados</option></select></div>
+        <div id="proveedores-lista"></div>
       </section>
 
       <section id="v-medios" class="vista" hidden>
@@ -558,6 +566,21 @@
   </form>
 </dialog>
 
+<dialog id="d-proveedor" class="ventana" aria-labelledby="d-proveedor-t">
+  <form method="dialog" id="f-proveedor" novalidate>
+    <header><h2 id="d-proveedor-t">Proveedor</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos">
+      <label>Nombre <input name="nombre" required maxlength="60" autocomplete="off" placeholder="Ej. Filamentos UY"></label>
+      <label>WhatsApp <input name="whatsapp" inputmode="tel" maxlength="20" placeholder="099 123 456"></label>
+      <label>Correo <input name="email" type="email" maxlength="120"></label>
+      <label>Qué vende <input name="vende" maxlength="80" placeholder="Ej. PLA y PETG, envío en el día"></label>
+      <label>Nota <input name="nota" maxlength="200" placeholder="Ej. pedir con 2 días de anticipación"></label>
+    </div>
+    <p class="error" id="proveedor-error" aria-live="polite"></p>
+    <footer><button class="btn sec borrar" type="button" id="borrar-proveedor" hidden>Borrar</button><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+  </form>
+</dialog>
+
 <dialog id="d-material" class="ventana" aria-labelledby="d-material-t">
   <form method="dialog" id="f-material" novalidate>
     <header><h2 id="d-material-t">Material</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
@@ -566,7 +589,7 @@
       <label>Nombre <input name="nombre" required maxlength="60" placeholder="Ej. PLA negro o Pegamento"></label>
       <label>Material <input name="material" maxlength="30" list="lista-materiales" placeholder="Ej. PLA, PETG"></label>
       <label>Color <input name="color" maxlength="30" placeholder="Ej. Negro"></label>
-      <label class="todo">Distribuidor donde se compró <input name="proveedor" maxlength="60" list="lista-proveedores" placeholder="Ej. Filamentos UY"></label>
+      <label class="todo">Proveedor <input name="proveedor" maxlength="60" list="lista-proveedores" placeholder="Ej. Filamentos UY"></label>
       <datalist id="lista-proveedores"></datalist>
       <label>Costo de compra ($) <input name="costo" type="number" min="0" step="1" inputmode="numeric" placeholder="Por unidad de medida"></label>
       <label>Se mide en <select name="unidad"><option value="kg">Kilos (kg)</option><option value="g">Gramos (g)</option><option value="m">Metros (m)</option><option value="ml">Mililitros (ml)</option><option value="unidad">Unidades</option></select></label>
@@ -956,11 +979,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.20"></script>
-<script src="../productos.js?v=1.20"></script>
-<script src="../catalogo.js?v=1.20"></script>
-<script src="datos.js?v=1.20"></script>
-<script src="excel.js?v=1.20"></script>
-<script src="admin.js?v=1.20"></script>
+<script src="../config.js?v=1.21"></script>
+<script src="../productos.js?v=1.21"></script>
+<script src="../catalogo.js?v=1.21"></script>
+<script src="datos.js?v=1.21"></script>
+<script src="excel.js?v=1.21"></script>
+<script src="admin.js?v=1.21"></script>
 </body>
 </html>

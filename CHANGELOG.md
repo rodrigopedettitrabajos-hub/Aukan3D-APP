@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.21 · 2026-12-01
+- Panel, nueva pantalla **Proveedores** (en Catálogo): a quién le comprás filamentos e insumos, con WhatsApp, correo, qué vende y una nota. Muestra cuántos materiales le comprás a cada uno.
+- Los proveedores que ya estaban escritos en Materiales aparecen en la lista con el botón "Agregar" para completarles la ficha.
+- En Materiales, el campo se llama "Proveedor" y sugiere los de la lista. Si cambiás el nombre de un proveedor, se cambia también en sus materiales.
+- Borrar un proveedor sigue la regla de V1.20: si tiene materiales cargados, se descataloga (filtro "Descatalogados", botón Reactivar); si no, se borra. El servidor hace el mismo control y queda en la Auditoría.
+
 ## V1.20 · 2026-12-01
 - Panel: botón **Borrar** al editar un producto, un cliente o un distribuidor. Si nunca se usó en una venta, se borra. Si ya tiene ventas, no se borra: se **descataloga**. Desaparece de las listas, de la tienda, de Modo feria, de Stock y de las ventas nuevas, pero sus ventas, reportes y comisiones quedan como estaban.
 - Los descatalogados se ven con el filtro "Descatalogados" (en Productos y precios y en Clientes). Al editarlos, el botón dice **Reactivar**. Un producto reactivado vuelve oculto en la tienda hasta que se marque "Se muestra en la tienda".
