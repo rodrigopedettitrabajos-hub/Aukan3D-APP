@@ -338,8 +338,9 @@ async function nuevoPedido(req, env) {
   const tel = digitos(whatsapp);
   let cli = (await docs(env, "clientes")).find((x) => !x._borrado && digitos(x.whatsapp) === tel);
   const ahora = Date.now();
-  if (!cli) {
-    cli = { id: "c" + ahora.toString(36) + Math.random().toString(36).slice(2, 6), nombre, whatsapp, email: limpio(c.email, 120), zona: limpio(c.envio, 80) };
+  if (!cli || cli.descatalogado) { // descatalogado que vuelve a comprar: vuelve a la lista
+    if (cli) delete cli.descatalogado;
+    else cli = { id: "c" + ahora.toString(36) + Math.random().toString(36).slice(2, 6), nombre, whatsapp, email: limpio(c.email, 120), zona: limpio(c.envio, 80) };
     await guardarDoc(env, "clientes", cli.id, cli, ahora).run();
   }
   const numero = await contador(env);
@@ -683,7 +684,7 @@ async function sesionDist(req, env) {
   if (!c || !(env.PRUEBAS ? c.pruebas : c.real)) return null;
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'clientes' AND id = ?").bind(String(c.distribuidor)).first();
   const cli = r && JSON.parse(r.data);
-  return cli && !cli._borrado && cli.dist ? { cuenta: c, cliente: cli } : null; // si deja de ser distribuidor, no entra más
+  return cli && !cli._borrado && !cli.descatalogado && cli.dist ? { cuenta: c, cliente: cli } : null; // si deja de ser distribuidor, no entra más
 }
 async function portal(req, env, url, p, m) {
   if (m === "POST" && p === "/api/dist/login") return login(req, env, true);
@@ -744,7 +745,7 @@ async function accesoDist(req, env) {
   const id = limpio(b.cliente, 60);
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'clientes' AND id = ?").bind(id).first();
   const cli = r && JSON.parse(r.data);
-  if (!cli || cli._borrado || !cli.dist) return json({ ok: false, error: "cliente" }, 400);
+  if (!cli || cli._borrado || cli.descatalogado || !cli.dist) return json({ ok: false, error: "cliente" }, 400);
   let c = (await cuentasDist(env)).find((x) => x.distribuidor === id);
   if (!c) {
     const usuario = limpio(b.usuario, 30).toLowerCase();
@@ -768,7 +769,7 @@ async function invitacionesDist(env) {
 async function clienteDist(env, id) {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'clientes' AND id = ?").bind(String(id)).first();
   const cli = r && JSON.parse(r.data);
-  return cli && !cli._borrado && cli.dist ? cli : null;
+  return cli && !cli._borrado && !cli.descatalogado && cli.dist ? cli : null;
 }
 async function invitarDist(req, env) {
   let b;
@@ -880,7 +881,7 @@ async function datos(env, desde, quien) {
     let d = JSON.parse(x.data);
     if ((x.col === "gastos" && !veGastos) || ((x.col === "avisos" || x.col === "suscriptores") && !veClientes && !d?._borrado)) d = null;
     if ((x.col === "productos" || x.col === "materiales") && !veCosto && d) delete d.costo;
-    if (x.col === "clientes" && !veClientes && d) d = { id: d.id, nombre: d.nombre, ...(d._borrado ? { _borrado: true } : {}) };
+    if (x.col === "clientes" && !veClientes && d) d = { id: d.id, nombre: d.nombre, ...(d._borrado ? { _borrado: true } : {}), ...(d.descatalogado ? { descatalogado: d.descatalogado } : {}) };
     // Dirección y WhatsApp del reparto: los ve quien ve clientes y el repartidor de ese pedido.
     if (x.col === "ventas" && d?.reparto && !veClientes && !deSuRuta(d, quien)) { const { dir: _, tel: __, ...r } = d.reparto; d.reparto = r; }
     if (d && r[x.col] && !d.espera) r[x.col].push(d); // pedidos de la tienda sin pagar: el panel no los ve hasta que se pagan
@@ -897,7 +898,8 @@ export const marcarEntrega = (v, entregado) => ({ ...v, estado: entregado ? 4 : 
 async function lote(req, env, quien, ip) {
   let b;
   try { b = await leerJson(req); } catch { return json({ ok: false, error: "invalido" }, 400); }
-  const set = Array.isArray(b.set) ? b.set : [], del = Array.isArray(b.del) ? b.del : [];
+  const set = Array.isArray(b.set) ? b.set : [];
+  let del = Array.isArray(b.del) ? b.del : [];
   if (set.length + del.length > 500) return json({ ok: false, error: "muchos" }, 400);
   const valido = (x) => x && COLECCIONES.includes(x.col) && /^[\w.-]{1,60}$/.test(String(x.id));
   if (![...set, ...del].every(valido) || !set.every((x) => x.data && typeof x.data === "object")) return json({ ok: false, error: "datos" }, 400);
@@ -927,6 +929,10 @@ async function lote(req, env, quien, ip) {
     const prev = new Map((await docsPorId(env, "ventas", sinDir.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).reparto]));
     for (const x of sinDir) { const r = prev.get(String(x.id)); if (r) x.data = { ...x.data, reparto: { ...x.data.reparto, dir: r.dir, tel: r.tel } }; }
   }
+  // Borrar un producto o cliente que ya está en una venta no lo borra: lo descataloga (queda oculto, con su historial).
+  const usados = await usadosEnVentas(env, del);
+  for (const r of usados) set.push({ col: r.col, id: r.id, data: descatalogar(r.col, JSON.parse(r.data)) });
+  del = del.filter((x) => !usados.some((r) => r.col === x.col && r.id === String(x.id)));
   const viejos = await docsViejos(env, [...set, ...del]);
   const ahora = Date.now();
   const ventasSet = set.filter((x) => x.col === "ventas" && Number.isInteger(x.data.estado));
@@ -947,6 +953,24 @@ async function lote(req, env, quien, ip) {
   if (nuevas.length) enSegundoPlano(env, Promise.all(nuevas.map((x) => enviarPush(env, "numero LIKE 'panel:%' AND numero <> ?", ["panel:" + quien.usuario],
     { titulo: "Aukan3D · Tarea nueva", texto: `${limpio(x.data.creadaPor, 40) || "Alguien"} cargó: ${limpio(x.data.titulo, 100)}`, url: "admin/#tareas", tag: "tarea-" + x.id }))));
   return json({ ok: true, hasta: ahora });
+}
+
+export const descatalogar = (col, d) => ({ ...d, descatalogado: d.descatalogado || new Date().toISOString().slice(0, 10), ...(col === "productos" ? { activo: false } : {}) });
+// De a 90 ids (D1 acepta hasta 100 valores por consulta).
+const USO_VENTAS = { productos: "SELECT CAST(json_extract(i.value, '$.id') AS TEXT) FROM docs v, json_each(v.data, '$.items') i WHERE v.col = 'ventas' AND json_extract(v.data, '$._borrado') IS NULL",
+  clientes: "SELECT CAST(json_extract(data, '$.cliente') AS TEXT) FROM docs WHERE col = 'ventas' AND json_extract(data, '$._borrado') IS NULL" };
+async function usadosEnVentas(env, del) {
+  const r = [];
+  for (const col in USO_VENTAS) {
+    const ids = del.filter((x) => x.col === col).map((x) => String(x.id));
+    for (let i = 0; i < ids.length; i += 90) {
+      const parte = ids.slice(i, i + 90);
+      const { results } = await env.DB.prepare(`SELECT col, id, data FROM docs WHERE col = ? AND id IN (${parte.map(() => "?").join(",")})
+        AND json_extract(data, '$._borrado') IS NULL AND id IN (${USO_VENTAS[col]})`).bind(col, ...parte).all();
+      r.push(...results);
+    }
+  }
+  return r;
 }
 
 // ---------- avisos push al cliente (tienda instalada o abierta en el navegador) ----------
@@ -1204,6 +1228,7 @@ export function cambiosDoc(col, id, antes, despues) {
   if (borrado && nuevo) return null;
   if (borrado) return ["Borró " + COL_AUDITORIA[col], tituloDoc(col, id, antes)];
   if (nuevo) return ["Creó " + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
+  if (!antes.descatalogado !== !despues.descatalogado) return [(despues.descatalogado ? "Descatalogó " : "Reactivó ") + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
   const campos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(despues[k]))
     .map((k) => k !== "foto" && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k])} → ${valorCorto(k, despues[k])}` : k);
   return campos.length ? ["Modificó " + COL_AUDITORIA[col], `${tituloDoc(col, id, despues)} · ${campos.join("; ")}`] : null;

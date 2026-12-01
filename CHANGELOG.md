@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.20 · 2026-12-01
+- Panel: botón **Borrar** al editar un producto, un cliente o un distribuidor. Si nunca se usó en una venta, se borra. Si ya tiene ventas, no se borra: se **descataloga**. Desaparece de las listas, de la tienda, de Modo feria, de Stock y de las ventas nuevas, pero sus ventas, reportes y comisiones quedan como estaban.
+- Los descatalogados se ven con el filtro "Descatalogados" (en Productos y precios y en Clientes). Al editarlos, el botón dice **Reactivar**. Un producto reactivado vuelve oculto en la tienda hasta que se marque "Se muestra en la tienda".
+- Un cliente descatalogado que vuelve a comprar en la tienda vuelve solo a la lista. Un distribuidor descatalogado no puede entrar al portal.
+- El servidor hace el mismo control: aunque le llegue un borrado, si el producto o cliente está en una venta lo descataloga. En la Auditoría queda como "Descatalogó" o "Reactivó".
+
 ## V1.19 · 2026-12-01
 - Fotos de productos sin borde blanco: al subir una foto (una sola o con la carga rápida) ahora queda cuadrada recortada al centro, igual a como se ve en la tarjeta de la tienda, en vez de achicarse sobre un fondo blanco.
 - Para las fotos ya cargadas con borde: en Productos, marcar los productos y tocar **Quitar borde blanco**. Recorta lo blanco y la deja cuadrada; solo toca las fotos que tienen ese borde en los cuatro lados. Se puede deshacer en el momento.

@@ -8,9 +8,13 @@ const diaLocal = (d = new Date()) => d.toLocaleDateString("sv"); // "2026-11-27"
 const hoy = () => diaLocal();
 const mesDe = (fecha) => (fecha.length > 10 ? diaLocal(new Date(fecha)) : fecha).slice(0, 7); // fecha y hora ISO o "AAAA-MM-DD"
 
+// Descatalogado: se borró pero tenía ventas, así que queda oculto con su historial (productos y clientes). Igual que el servidor.
+const vivo = (x) => !x._borrado && !x.descatalogado;
+const productoUsado = (db, id) => db.ventas.some((v) => !v._borrado && (v.items || []).some((i) => String(i.id) === String(id)));
+const clienteUsado = (db, id) => db.ventas.some((v) => !v._borrado && v.cliente === id);
 const DESCUENTO = "descuento"; // renglón de descuento (código) dentro de los items: el total ya lo resta; no es un producto
 // Stock bajo: el producto tiene un mínimo (lo que querés tener hecho) y hay menos que eso.
-const bajoMinimo = (p) => !p._borrado && p.minimo > 0 && (p.stock || 0) < p.minimo; // productos y materiales
+const bajoMinimo = (p) => vivo(p) && p.minimo > 0 && (p.stock || 0) < p.minimo; // productos y materiales
 const ORIGEN = { web: "Tienda web", local: "En persona", feria: "Feria" };
 // De dónde vino el cliente (Instagram, WhatsApp…): si se anotó, manda sobre el tipo.
 const tipoVenta = (v) => v.canal || ORIGEN[v.origen] || "En persona";
@@ -73,7 +77,7 @@ const precioDistribuidor = (precio, dist, unidades) => Math.round(precio * (1 - 
 const proximoTramo = (dist, unidades) => ((dist && dist.escala) || []).filter((e) => e.desde > unidades && +e.desc > descCantidad(dist, unidades)).sort((a, b) => a.desde - b.desde)[0] || null;
 const unidadesDe = (items) => suma(items.filter((i) => i.id !== DESCUENTO), (i) => i.cant);
 function resumenDistribuidores(db, desde = "", hasta = "") {
-  return db.clientes.filter((c) => c.dist && !c._borrado).map((c) => {
+  return db.clientes.filter((c) => c.dist && vivo(c)).map((c) => {
     const ventas = db.ventas.filter((v) => v.cliente === c.id && !v._borrado && enRango(v.fecha, desde, hasta));
     const m = margenes(ventas, db.productos).total;
     return { cliente: c, pedidos: ventas.length, unidades: suma(ventas, (v) => unidadesDe(v.items)), vendido: suma(ventas.filter((v) => v.moneda === "UYU"), totalVenta),
@@ -537,6 +541,6 @@ function cajaSinBorde(px, w, h) {
   return { x: l + m, y: t + m, w: r - l + 1 - 2 * m, h: b - t + 1 - 2 * m };
 }
 
-if (typeof module !== "undefined") module.exports = { cajaSinBorde, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { cajaSinBorde, vivo, productoUsado, clienteUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

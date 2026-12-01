@@ -254,3 +254,10 @@ console.log("reparto ok");
   assert.strictEqual(d.cajaSinBorde(llena, w, h), null); // sin borde: no se toca
   assert.strictEqual(d.cajaSinBorde(new Uint8ClampedArray(w * h * 4).fill(255), w, h), null); // toda blanca
 }
+// Borrar: con ventas se descataloga (ventas borradas no cuentan); los ids de producto pueden venir como número.
+const dbB = { ventas: [{ numero: "1", cliente: "c1", items: [{ id: 7, cant: 1 }] }, { _borrado: true, numero: "2", cliente: "c2" }] };
+assert.ok(d.productoUsado(dbB, "7") && !d.productoUsado(dbB, "8"));
+assert.ok(d.clienteUsado(dbB, "c1") && !d.clienteUsado(dbB, "c2"));
+assert.ok(d.vivo({}) && !d.vivo({ descatalogado: "2026-12-01" }) && !d.vivo({ _borrado: true }));
+assert.ok(!d.bajoMinimo({ descatalogado: "2026-12-01", minimo: 3, stock: 0 }));
+console.log("borrar ok");

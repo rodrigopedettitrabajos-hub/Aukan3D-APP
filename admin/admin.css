@@ -213,6 +213,7 @@ tr.clic:focus-visible { outline-offset: -3px; }
 .ventana header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ventana header h2 { margin: 0; font-size: 22px; }
 .ventana footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; position: sticky; bottom: 0; z-index: 1; background: var(--card); padding: 12px 0 20px; margin-bottom: -20px; border-top: 1px solid var(--line); }
+.ventana footer .borrar { margin-right: auto; } /* lo que no se deshace, lejos de Guardar */
 .ventana form > * { min-width: 0; }
 .campos { display: grid; gap: 12px; }
 .campos.dos { grid-template-columns: 1fr 1fr; }
