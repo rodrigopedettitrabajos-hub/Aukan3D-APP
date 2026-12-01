@@ -1186,27 +1186,47 @@ PINTAR.pendientes = () => {
 
 // --- Borrar: si ya está en una venta, no se borra: se descataloga (queda oculto en listas y tienda, con su historial). ---
 // Lo mismo hace el servidor si le llega el borrado. Los descatalogados se ven con el filtro "Descatalogados" y se reactivan desde Editar.
-const QUE = { productos: [(x) => productoUsado(db, x.id), "tiene ventas", "Productos y precios"], clientes: [(x) => clienteUsado(db, x.id), "tiene ventas", "Clientes"],
-  proveedores: [(x) => proveedorUsado(db, x.nombre), "tiene materiales cargados", "Proveedores"] };
+// [está usado, cómo se llama, en qué documento, pantalla]
+const QUE = { productos: [(x) => productoUsado(db, x.id), "El producto", "una venta", "Productos y precios"], clientes: [(x) => clienteUsado(db, x.id), "El cliente", "una venta", "Clientes"],
+  proveedores: [(x) => proveedorUsado(db, x.nombre), "El proveedor", "un material", "Proveedores"], materiales: [(x) => materialUsado(db, x.id), "El material", "la ficha de un producto", "Materiales"] };
+const yaEnDocumento = (col, x) => `${QUE[col][1]} "${x.nombre}" ya es parte de un documento (${QUE[col][2]}), así que no se borra: se descataloga.`;
 function botonBorrar(b, col, x) {
   b.hidden = !x;
   if (!x) return;
   b.textContent = x.descatalogado ? "Reactivar" : "Borrar";
   b.classList.toggle("peligro", !x.descatalogado);
-  b.onclick = () => { b.closest("dialog").close(); x.descatalogado ? reactivar(col, x) : borrarODescatalogar(col, x); };
+  b.onclick = () => { b.closest("dialog").close(); x.descatalogado ? reactivar(col, x) : pedirBorrar(col, x); };
+}
+// En cada fila de la lista: Borrar (con confirmación) o, si está descatalogado, Reactivar.
+const borrarFila = (col, x) => el("button", { type: "button", className: "btn sec chico" + (x.descatalogado ? "" : " peligro"), textContent: x.descatalogado ? "Reactivar" : "Borrar",
+  ariaLabel: `${x.descatalogado ? "Reactivar" : "Borrar"} ${x.nombre}`, onclick: () => (x.descatalogado ? reactivar(col, x) : pedirBorrar(col, x)) });
+// Todo lo que se borra en el panel pregunta antes. Si ya está en un documento, avisa que se va a descatalogar.
+let alConfirmar = null;
+function confirmar(titulo, texto, ok, accion) {
+  alConfirmar = accion;
+  $("#d-borrar-t").textContent = titulo; $("#borrar-texto").textContent = texto; $("#borrar-ok").textContent = ok;
+  $("#d-borrar").showModal();
+}
+$("#f-borrar").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") alConfirmar?.(); alConfirmar = null; });
+function pedirBorrar(col, x) {
+  const usado = QUE[col][0](x);
+  confirmar(usado ? `¿Descatalogar ${x.nombre}?` : `¿Borrar ${x.nombre}?`,
+    usado ? `${yaEnDocumento(col, x)} Deja de aparecer en las listas${col === "productos" ? " y en la tienda" : ""}, pero su historial queda. Lo podés reactivar desde "Descatalogados".`
+      : "No es parte de ningún documento, así que se borra. Si te arrepentís, tocá Deshacer en el aviso que aparece abajo.",
+    usado ? "Descatalogar" : "Borrar", () => borrarODescatalogar(col, x));
 }
 function borrarODescatalogar(col, x) {
   const lista = db[col], i = lista.indexOf(x), activo = x.activo;
   const usado = QUE[col][0](x);
   if (usado) { x.descatalogado = hoy(); if (col === "productos") x.activo = false; } else lista.splice(i, 1);
   guardar(); repintar();
-  avisar(usado ? `${x.nombre} ${QUE[col][1]}, así que lo descatalogamos: no aparece más, pero su historial queda. Lo ves en ${QUE[col][2]} > Descatalogados.` : `Borramos ${x.nombre}.`,
+  avisar(usado ? `${yaEnDocumento(col, x)} Lo ves en ${QUE[col][3]} > Descatalogados.` : `Borramos ${x.nombre}.`,
     () => { if (!usado) return lista.splice(i, 0, x); delete x.descatalogado; if (col === "productos") x.activo = activo; });
 }
 function reactivar(col, x) {
   delete x.descatalogado;
   guardar(); repintar();
-  avisar(col === "productos" ? `${x.nombre} volvió al catálogo, oculto en la tienda. Para venderlo, editalo y marcá "Se muestra en la tienda".` : `${x.nombre} volvió a la lista de ${QUE[col][2].toLowerCase()}.`,
+  avisar(col === "productos" ? `${x.nombre} volvió al catálogo, oculto en la tienda. Para venderlo, editalo y marcá "Se muestra en la tienda".` : `${x.nombre} volvió a la lista de ${QUE[col][3].toLowerCase()}.`,
     () => { x.descatalogado = hoy(); });
 }
 
@@ -1224,7 +1244,7 @@ PINTAR.clientes = () => {
     td(suma(ventas, saldo) ? dosMonedas(porMoneda(ventas, saldo)) : "—", "num" + (suma(ventas, saldo) ? " ambar" : "")),
     td(ventas[0] ? fecha(ventas[0].fecha) : "—"),
     td(el("span", { className: "acciones" },
-      el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirCliente(c) }),
+      el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirCliente(c) }), borrarFila("clientes", c),
       ventas.length ? el("button", { type: "button", className: "btn sec chico", textContent: "Pedidos", onclick: () => { $("#ventas-q").value = c.nombre; location.hash = "#ventas"; } }) : ""))))
   , descat ? "No hay clientes descatalogados." : "No hay clientes con esa búsqueda."));
 };
@@ -1337,7 +1357,7 @@ PINTAR.distribuidores = () => {
     td(x.ganancia == null ? "—" : el("span", {}, plata(x.ganancia), x.sinCosto ? el("small", { textContent: "Hay productos sin costo" }) : ""), "num"),
     conPortal ? td(celdaPortal(x.cliente)) : "",
     td(el("span", { className: "acciones" },
-      el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar ${x.cliente.nombre}`, onclick: () => abrirDistribuidor(x.cliente) }),
+      el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar ${x.cliente.nombre}`, onclick: () => abrirDistribuidor(x.cliente) }), borrarFila("clientes", x.cliente),
       x.pedidos ? el("button", { type: "button", className: "btn sec chico", textContent: "Pedidos", onclick: () => { $("#ventas-q").value = x.cliente.nombre; location.hash = "#ventas"; } }) : ""), "num"))),
   "Todavía no hay distribuidores. Cargá el primero con \"+ Distribuidor\".", "t-dist"));
 };
@@ -1505,7 +1525,7 @@ PINTAR.productos = () => {
     td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
     td(p.costo ? plata(p.costo) : "—", "num"), td(p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"),
     td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto" })),
-    td(el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) })))),
+    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) }), borrarFila("productos", p))))),
   "No hay productos con esos filtros.", "t-productos"), lista.length > mostrar.length ? el("p", { className: "sub", textContent: `Se muestran 60 de ${lista.length}. Buscá para encontrar el resto (marcar todos incluye los ${lista.length}).` }) : "");
   pintarSeleccion();
 };
@@ -1733,7 +1753,7 @@ function abrirProducto(p) {
   fp.horas.value = ficha.minutos ? Math.floor(ficha.minutos / 60) : ""; fp.minutos.value = ficha.minutos ? ficha.minutos % 60 : "";
   for (const c of fp.querySelectorAll("[name=pub]")) c.checked = (ficha.publica || []).includes(c.value);
   tonos = [...(ficha.tonos || [])]; pintarTonos();
-  const mats = db.materiales.filter((m) => !m._borrado).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const mats = db.materiales.filter((m) => vivo(m) || (ficha.materiales || []).includes(m.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
   $("#producto-materiales").replaceChildren(...(mats.length ? mats.map((m) => el("label", { className: "check" },
     el("input", { type: "checkbox", name: "mat", value: m.id, checked: (ficha.materiales || []).includes(m.id) }), ` ${m.nombre}`))
     : [el("p", { className: "sub chico", textContent: "Cargalos en Catálogo > Materiales para poder elegirlos acá." })]));
@@ -2137,13 +2157,13 @@ const cantidad = (n, unidad) => `${(+n || 0).toLocaleString("es-UY", { maximumFr
 $("#materiales-filtro").addEventListener("input", () => PINTAR.materiales());
 PINTAR.materiales = () => {
   const f = $("#materiales-filtro").value;
-  const lista = db.materiales.filter((m) => !m._borrado && (!f || (f === "bajo" ? bajoMinimo(m) : m.tipo === f))).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre));
+  const lista = db.materiales.filter((m) => !m._borrado && !m.descatalogado === (f !== "descat") && (!f || f === "descat" || (f === "bajo" ? bajoMinimo(m) : m.tipo === f))).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.nombre.localeCompare(b.nombre));
   $("#materiales-lista").replaceChildren(tabla(["Material", "Proveedor", "#Costo", "#Stock", ""], lista.map((m) => el("tr", {},
     td(el("span", {}, el("b", { textContent: m.nombre }), el("small", { textContent: [m.tipo, m.material, m.color].filter(Boolean).join(" · ") }))),
     td(m.proveedor || "—"), td(m.costo ? `${plata(m.costo)} / ${m.unidad === "unidad" ? "u." : m.unidad}` : "—", "num"),
     td(el("span", {}, cantidad(m.stock, m.unidad), bajoMinimo(m) ? el("small", { className: "rojo", textContent: "Por agotarse", title: `Mínimo: ${cantidad(m.minimo, m.unidad)}` }) : ""), "num"),
-    td(el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar ${m.nombre}`, onclick: () => abrirMaterial(m) }), "num"))),
-  f === "bajo" ? "No hay materiales por agotarse." : "Todavía no hay materiales. Cargá el primero con \"+ Material\".", "t-materiales"));
+    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar ${m.nombre}`, onclick: () => abrirMaterial(m) }), borrarFila("materiales", m)), "num"))),
+  f === "bajo" ? "No hay materiales por agotarse." : f === "descat" ? "No hay materiales descatalogados." : "Todavía no hay materiales. Cargá el primero con \"+ Material\".", "t-materiales"));
 };
 let materialEdit = null;
 function abrirMaterial(m) {
@@ -2154,17 +2174,11 @@ function abrirMaterial(m) {
   for (const k of ["costo", "stock", "minimo"]) f[k].value = m?.[k] || "";
   $("#lista-proveedores").replaceChildren(...nombresProveedores().map((p) => el("option", { value: p })));
   $("#d-material-t").textContent = m ? "Editar material" : "Nuevo material";
-  $("#borrar-material").hidden = !m;
+  botonBorrar($("#borrar-material"), "materiales", m);
   $("#material-error").textContent = "";
   $("#d-material").showModal();
 }
 $("#nuevo-material").addEventListener("click", () => abrirMaterial(null));
-$("#borrar-material").addEventListener("click", () => {
-  const m = materialEdit;
-  db.materiales = db.materiales.filter((x) => x !== m);
-  guardar(); $("#d-material").close(); PINTAR.materiales();
-  avisar(`Borramos ${m.nombre}.`, () => { db.materiales.push(m); guardar(); PINTAR.materiales(); });
-});
 $("#f-material").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const f = e.target, num = (k) => Math.max(+f[k].value || 0, 0);
@@ -2189,7 +2203,7 @@ PINTAR.proveedores = () => {
     td(el("span", {}, el("b", { textContent: nombre }), el("small", { textContent: p ? p.vende || "" : "Sin ficha: está escrito en Materiales" }))),
     td(p?.whatsapp ? el("a", { href: `https://wa.me/${waDe(p.whatsapp)}`, target: "_blank", rel: "noopener", textContent: p.whatsapp }) : "—"),
     td(String(usados(nombre).length), "num"),
-    td(el("button", { type: "button", className: "btn sec chico", textContent: p ? "Editar" : "Agregar", ariaLabel: `${p ? "Editar" : "Agregar"} ${nombre}`, onclick: () => abrirProveedor(p, nombre) }), "num"));
+    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: p ? "Editar" : "Agregar", ariaLabel: `${p ? "Editar" : "Agregar"} ${nombre}`, onclick: () => abrirProveedor(p, nombre) }), p ? borrarFila("proveedores", p) : ""), "num"));
   const lista = db.proveedores.filter((p) => !p._borrado && !p.descatalogado === !descat).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const sueltos = descat ? [] : nombresProveedores().filter((n) => !db.proveedores.some((p) => !p._borrado && p.nombre === n));
   $("#proveedores-lista").replaceChildren(tabla(["Proveedor", "WhatsApp", "#Materiales", ""], [...lista.map((p) => fila(p, p.nombre)), ...sueltos.map((n) => fila(null, n))],
@@ -2325,7 +2339,7 @@ PINTAR.cupones = () => {
         el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirCupon(c) }),
         el("button", { type: "button", className: "btn sec chico", textContent: c.activo ? "Pausar" : "Activar", onclick: () => { c.activo = !c.activo; guardar(); PINTAR.cupones(); } }),
         u ? "" : el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar ${c.id}`,
-          onclick: () => { db.cupones = db.cupones.filter((x) => x !== c); guardar(); PINTAR.cupones(); avisar(`Borramos ${c.id}.`); } }))));
+          onclick: () => confirmar(`¿Borrar ${c.id}?`, "No se usó en ningún pedido, así que se borra.", "Borrar", () => { db.cupones = db.cupones.filter((x) => x !== c); guardar(); PINTAR.cupones(); avisar(`Borramos ${c.id}.`); }) }))));
   }), "Todavía no hay códigos. Creá uno con \"+ Código\"."));
 };
 let cuponEdit = null;
@@ -2454,7 +2468,7 @@ PINTAR.medios = () => {
       el("p", { className: "sub chico", textContent: `Usado en ${plural(usos(m.id), "venta")}` }),
       el("span", { className: "acciones" },
         el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirMedio(m) }),
-        usos(m.id) ? "" : el("button", { type: "button", className: "btn sec chico peligro", textContent: "Quitar", onclick: () => { db.medios = db.medios.filter((x) => x !== m); guardar(); PINTAR.medios(); avisar(`Quitamos ${m.nombre}.`); } }))))));
+        usos(m.id) ? "" : el("button", { type: "button", className: "btn sec chico peligro", textContent: "Quitar", onclick: () => confirmar(`¿Quitar ${m.nombre}?`, "No se usó en ninguna venta, así que se borra.", "Quitar", () => { db.medios = db.medios.filter((x) => x !== m); guardar(); PINTAR.medios(); avisar(`Quitamos ${m.nombre}.`); }) }))))));
 };
 let medioEdit = null;
 function abrirMedio(m) {
@@ -2877,7 +2891,7 @@ PINTAR.reportes = () => {
   $("#resenas-lista").replaceChildren(...(rr.lista.length ? rr.lista.map((x) => tarjetaResena(x, true)) : [el("p", { className: "vacio", textContent: "Todavía no hay reseñas en este período." })]));
   $("#gastos-lista").replaceChildren(tabla(["Fecha", "Concepto", "#Monto", ""], [...r.gastos].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((g) => el("tr", {},
     td(fecha(g.fecha + "T12:00")), td(el("span", {}, g.concepto, el("small", { className: "fecha-movil", textContent: fecha(g.fecha + "T12:00") }))), td(plata(g.monto, g.moneda), "num"),
-    td(el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar gasto ${g.concepto}`, onclick: () => borrarGasto(g) })))),
+    td(el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar gasto ${g.concepto}`, onclick: () => confirmar(`¿Borrar el gasto "${g.concepto}"?`, `${plata(g.monto, g.moneda)} del ${fecha(g.fecha + "T12:00")}. Si te arrepentís, tocá Deshacer en el aviso.`, "Borrar", () => borrarGasto(g)) })))),
   "No hay gastos cargados en este período.", "t-gastos"));
 };
 function borrarGasto(g) {
