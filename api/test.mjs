@@ -474,4 +474,41 @@ assert.ok(ci.nombre === "Tienda Dist SRL" && ci.whatsapp === "099 222 333" && ci
 assert.strictEqual((await pedir("/api/admin/distribuidores/invitar", { token, body: { cliente: idDist } })).j.error, "existe");
 assert.ok((await pedir("/api/dist/login", { body: { usuario: usuI, clave: "clave-elegida-1" }, ip: ipD })).j.ok);
 
+// Auditoría: cada acción queda con fecha, cuenta y detalle; solo la ve quien tiene Accesos; lo de pruebas va marcado.
+const aud = async (q = "", tok = token) => (await pedir("/api/admin/auditoria" + q, { token: tok })).j;
+const idA = "aud" + unico;
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "materiales", id: idA, data: { id: idA, nombre: "PLA rojo", stock: 2 } }] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "materiales", id: idA, data: { id: idA, nombre: "PLA rojo", stock: 5 } }] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "materiales", id: idA, data: { id: idA, nombre: "PLA rojo", stock: 5 } }] } })).j.ok); // sin cambios: no se anota
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "materiales", id: idA }] } })).j.ok);
+// Foto subida: el servidor no la lee entera; solo anota que cambió.
+const idF = "audf" + unico, prodF = (foto, precio) => pedir("/api/admin/lote", { token, body: { set: [{ col: "productos", id: idF, data: { id: idF, nombre: "Gato foto", precio, foto } }] } });
+await prodF("data:image/webp;base64," + "A".repeat(5000), 100);
+await prodF("data:image/webp;base64," + "B".repeat(6000), 120);
+await prodF("data:image/webp;base64," + "B".repeat(6000), 120); // misma foto: nada
+assert.deepStrictEqual((await aud("?q=Gato foto")).filas.map((f) => f.detalle), ["Gato foto · precio: 100 → 120; foto", "Gato foto"]);
+const a1 = await aud("?q=PLA rojo");
+assert.ok(a1.ok && a1.usuarios.some((u) => u.usuario === "admin"), JSON.stringify(a1).slice(0, 300));
+assert.deepStrictEqual(a1.filas.slice(0, 3).map((f) => [f.accion, f.detalle, f.usuario, f.base]),
+  [["Borró material", "PLA rojo", "admin", "real"], ["Modificó material", "PLA rojo · stock: 2 → 5", "admin", "real"], ["Creó material", "PLA rojo", "admin", "real"]]);
+assert.ok(a1.filas[0].fecha > Date.now() - 60_000 && a1.filas[0].nombre === "Administrador");
+const a2 = await aud("?usuario=" + usu);
+assert.ok(a2.filas.some((f) => f.accion === "Entró al panel") && a2.filas.some((f) => f.accion === "Cambió su contraseña" && f.base === "pruebas"), JSON.stringify(a2.filas.slice(0, 5)));
+await pedir("/api/login", { body: { usuario: "noexiste-MiClave123", clave: "x" }, ip: "10.9.9.9" });
+assert.ok((await aud("?q=Ingreso fallido")).filas.some((f) => f.usuario === "admin"));
+assert.ok(!JSON.stringify((await aud("?q=Ingreso fallido")).filas).includes("noexiste") && (await aud("?q=Usuario que no existe")).filas.length > 0, "no guarda lo escrito si el usuario no existe");
+const a3 = (await aud("?q=Creó una cuenta")).filas.find((f) => f.detalle.startsWith(usu));
+assert.ok(a3 && a3.detalle.includes("base pruebas") && !JSON.stringify(a3).includes(alta.clave), JSON.stringify(a3));
+assert.ok(!JSON.stringify((await aud("?q=Mercado Pago")).filas).includes("TEST-")); // nunca la credencial
+assert.ok((await pedir("/api/admin/respaldos", { token, body: {} })).j.ok);
+const fechaR = (await pedir("/api/admin/respaldos", { token })).j.respaldos[0].fecha;
+assert.ok((await pedir("/api/admin/respaldos/" + fechaR, { token })).j.ok);
+assert.strictEqual((await aud("?q=Bajó un respaldo")).filas[0].detalle, fechaR);
+const pag = await aud("?antes=" + a1.filas[0].id);
+assert.ok(pag.filas.length && pag.filas.every((f) => f.id < a1.filas[0].id)); // "Ver más" sigue desde la última
+assert.strictEqual((await aud("?desde=" + (Date.now() + 3600_000))).filas.length, 0);
+const usuV = "vend" + unico.slice(-5), altaV = (await cu({ nueva: true, usuario: usuV, nombre: "Vendedora", entorno: "real", permisos: ["ventas"] })).j;
+const lv = (await pedir("/api/login", { body: { usuario: usuV, clave: altaV.clave }, ip: "10.8." + (unico % 250) + ".1" })).j;
+assert.strictEqual((await aud("", lv.token)).error, "permiso"); // sin Accesos no la ve
+
 console.log("api ok");

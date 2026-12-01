@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.16">
-  <link rel="stylesheet" href="admin.css?v=1.16">
-  <script src="../tema.js?v=1.16"></script>
+  <link rel="icon" href="../favicon.png?v=1.17">
+  <link rel="stylesheet" href="admin.css?v=1.17">
+  <script src="../tema.js?v=1.17"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -56,6 +56,7 @@
       <a href="#envios" data-permiso="mensajes">Entregas y envíos</a>
       <a href="#accesos" data-permiso="accesos" data-solo-servidor hidden>Accesos al panel</a>
       <a href="#respaldos" data-permiso="accesos" data-solo-servidor hidden>Respaldos</a>
+      <a href="#auditoria" data-permiso="accesos" data-solo-servidor hidden>Auditoría</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Panel Developers</button>
       <a href="#mp" data-permiso="mp" data-solo-servidor hidden>Mercado Pago</a>
       <a href="#base" data-permiso="base" data-solo-servidor hidden>Base de datos</a>
@@ -347,6 +348,21 @@
           <button class="btn sec" type="button" id="respaldo-ahora">Hacer un respaldo ahora</button></div>
         <div id="respaldos-lista"></div>
         <p class="sub chico">El Excel trae una hoja por cada parte de la base: ventas, clientes, productos, gastos, cajas y demás. Las fotos subidas no van (pesan mucho); las contraseñas y la credencial de Mercado Pago tampoco.</p>
+      </section>
+
+      <section id="v-auditoria" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Seguridad</p><h1>Auditoría</h1><p class="sub">Todo lo que se hace en el panel, con fecha, hora y quién lo hizo. Nadie puede editarlo ni borrarlo; se guarda un año.</p></div></div>
+        <div class="filtros">
+          <input id="aud-q" type="search" placeholder="Buscar acción, pedido, producto…" aria-label="Buscar en la auditoría">
+          <select id="aud-usuario" aria-label="Usuario"><option value="">Todos los usuarios</option></select>
+        </div>
+        <div class="filtros">
+          <label class="fecha-filtro">Desde <input id="aud-desde" type="date"></label>
+          <label class="fecha-filtro">Hasta <input id="aud-hasta" type="date"></label>
+          <button class="btn sec" type="button" id="aud-excel">Exportar Excel</button>
+        </div>
+        <div id="auditoria-lista"><p class="vacio">Cargando…</p></div>
+        <p class="acciones-form"><button class="btn sec" type="button" id="aud-mas" hidden>Ver más</button></p>
       </section>
 
       <section id="v-accesos" class="vista" hidden>
@@ -935,11 +951,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.16"></script>
-<script src="../productos.js?v=1.16"></script>
-<script src="../catalogo.js?v=1.16"></script>
-<script src="datos.js?v=1.16"></script>
-<script src="excel.js?v=1.16"></script>
-<script src="admin.js?v=1.16"></script>
+<script src="../config.js?v=1.17"></script>
+<script src="../productos.js?v=1.17"></script>
+<script src="../catalogo.js?v=1.17"></script>
+<script src="datos.js?v=1.17"></script>
+<script src="excel.js?v=1.17"></script>
+<script src="admin.js?v=1.17"></script>
 </body>
 </html>
