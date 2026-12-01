@@ -959,6 +959,7 @@ export const descatalogar = (col, d) => ({ ...d, descatalogado: d.descatalogado 
 // Cuándo está "usado" cada cosa. De a 90 ids (D1 acepta hasta 100 valores por consulta). Igual que admin/datos.js.
 const USADO = { productos: "id IN (SELECT CAST(json_extract(i.value, '$.id') AS TEXT) FROM docs v, json_each(v.data, '$.items') i WHERE v.col = 'ventas' AND json_extract(v.data, '$._borrado') IS NULL)",
   clientes: "id IN (SELECT CAST(json_extract(data, '$.cliente') AS TEXT) FROM docs WHERE col = 'ventas' AND json_extract(data, '$._borrado') IS NULL)",
+  materiales: "id IN (SELECT j.value FROM docs p, json_each(p.data, '$.ficha.materiales') j WHERE p.col = 'productos' AND json_extract(p.data, '$._borrado') IS NULL)",
   proveedores: "json_extract(data, '$.nombre') IN (SELECT json_extract(data, '$.proveedor') FROM docs WHERE col = 'materiales' AND json_extract(data, '$._borrado') IS NULL)" };
 async function usadosDe(env, del) {
   const r = [];

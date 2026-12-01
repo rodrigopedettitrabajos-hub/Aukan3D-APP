@@ -262,4 +262,5 @@ assert.ok(d.vivo({}) && !d.vivo({ descatalogado: "2026-12-01" }) && !d.vivo({ _b
 assert.ok(!d.bajoMinimo({ descatalogado: "2026-12-01", minimo: 3, stock: 0 }));
 assert.ok(d.proveedorUsado({ materiales: [{ proveedor: "Filamentos UY" }, { _borrado: true, proveedor: "Otro" }] }, "Filamentos UY"));
 assert.ok(!d.proveedorUsado({ materiales: [{ _borrado: true, proveedor: "Otro" }] }, "Otro"));
+assert.ok(d.materialUsado({ productos: [{ id: "1", ficha: { materiales: ["m1"] } }] }, "m1") && !d.materialUsado({ productos: [{ _borrado: true, ficha: { materiales: ["m2"] } }] }, "m2"));
 console.log("borrar ok");

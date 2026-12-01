@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.23 · 2026-12-01
+- Panel: botón **Borrar** también en cada fila de Productos y precios, Clientes, Distribuidores, Materiales y Proveedores (además del que está dentro de la ficha). En "Descatalogados" el botón dice Reactivar.
+- Todo lo que se borra en el panel ahora **pide confirmación** (también gastos, códigos de descuento y medios de pago). Si ya es parte de un documento, la ventana lo dice: "El producto … ya es parte de un documento (una venta), así que no se borra: se descataloga".
+- Materiales: si el material está en la ficha de un producto, se descataloga en vez de borrarse (filtro "Descatalogados" en Materiales). El servidor hace el mismo control.
+
 ## V1.22 · 2026-12-01
 - Panel, Productos y precios: al filtrar por una categoría que tiene subcategorías (Crochet), aparece al lado un segundo filtro con sus subcategorías en orden alfabético (Super Mario, Pokémon…). Si la categoría no tiene, no aparece.
 - Con una subcategoría elegida, "Carga rápida" y "Tamaño y material" ya vienen con esa subcategoría puesta.
