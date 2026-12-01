@@ -183,8 +183,14 @@ function sincronizar() {
   if (enviando) { otraVez = true; return enviando; }
   const todo = cambiosDb(db, enviado);
   if (!todo.set.length && !todo.del.length) return Promise.resolve();
-  // El servidor acepta hasta 500 cambios por envío (ej. un Excel grande): el resto sale en el envío siguiente.
-  const cam = { set: todo.set.slice(0, 400), del: todo.del.slice(0, Math.max(0, 400 - todo.set.length)) };
+  // El servidor acepta hasta 500 cambios y 2 MB por envío (ej. un Excel grande o una carga de fotos): el resto sale en el envío siguiente.
+  const set = [];
+  for (let i = 0, peso = 0; i < todo.set.length && set.length < 400; i++) {
+    peso += JSON.stringify(todo.set[i].data).length + 200;
+    if (set.length && peso > 1_800_000) break;
+    set.push(todo.set[i]);
+  }
+  const cam = { set, del: todo.del.slice(0, Math.max(0, 400 - set.length)) };
   const quedan = cam.set.length + cam.del.length < todo.set.length + todo.del.length;
   enviando = llamar("/api/admin/lote", { set: cam.set.map(({ col, id, data }) => ({ col, id, data })), del: cam.del })
     .then(() => { marcarEnviado(enviado, cam); if (quedan) otraVez = true; })
@@ -1733,7 +1739,7 @@ function abrirProducto(p) {
     : [el("p", { className: "sub chico", textContent: "Cargalos en Catálogo > Materiales para poder elegirlos acá." })]));
   $("#foto-prev").hidden = !p?.foto; $("#foto-vacia").hidden = !!p?.foto;
   if (p?.foto) $("#foto-prev").src = foto(p.foto);
-  $("#foto-estado").textContent = "Queda cuadrada de 600 × 600 px (recortada al centro, como se ve en la tienda) en WebP liviano.";
+  $("#foto-estado").textContent = "Queda cuadrada de hasta 1000 × 1000 px (recortada al centro, como se ve en la tienda) en WebP.";
   $("#d-producto-t").textContent = p ? "Editar producto" : "Nuevo producto";
   botonBorrar($("#borrar-producto"), "productos", p);
   $("#producto-error").textContent = "";
@@ -1778,27 +1784,31 @@ function agregarTono() {
 $("#tono-agregar").addEventListener("click", agregarTono);
 $("#tono-nuevo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarTono(); } });
 
-// Fotos de producto: 600 × 600 recortadas al centro (lo mismo que muestra la tarjeta de la tienda), sin bordes blancos. WebP de hasta ~140 KB.
+// Fotos de producto: cuadradas, recortadas al centro (lo mismo que muestra la tarjeta de la tienda), sin bordes blancos.
+// Hasta 1000 × 1000 y ~220 KB en WebP; nunca se agrandan (una foto chica queda de su tamaño, agrandarla solo la empasta).
 // forma "blanca" (QR): entera, achicada sobre fondo blanco para no cortar el código. "libre" (afiches): sin recortar, el lado más largo mide `lado`.
-async function optimizarFoto(file, lado = 600, maxKb = 140, forma = "cuadrada") {
+async function optimizarFoto(file, lado = 1000, maxKb = 220, forma = "cuadrada") {
   const bmp = await createImageBitmap(file);
   try { return aWebp(bmp, lado, maxKb, forma); } finally { bmp.close?.(); }
 }
 function aWebp(img, lado, maxKb, forma, caja = { x: 0, y: 0, w: img.width, h: img.height }) {
-  const c = document.createElement("canvas"), ctx = c.getContext("2d");
+  const c = document.createElement("canvas");
+  let ctx = c.getContext("2d");
   if (forma === "cuadrada") {
     const s = Math.min(caja.w, caja.h);
-    c.width = c.height = lado;
-    ctx.drawImage(img, caja.x + (caja.w - s) / 2, caja.y + (caja.h - s) / 2, s, s, 0, 0, lado, lado);
+    c.width = c.height = Math.min(lado, Math.round(s));
+    ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high"; // por defecto Chrome achica con calidad baja
+    ctx.drawImage(img, caja.x + (caja.w - s) / 2, caja.y + (caja.h - s) / 2, s, s, 0, 0, c.width, c.height);
   } else {
     const blanca = forma === "blanca", k = blanca ? Math.min((lado - 40) / caja.w, (lado - 40) / caja.h) : Math.min(1, lado / Math.max(caja.w, caja.h));
     const w = Math.round(caja.w * k), h = Math.round(caja.h * k);
     c.width = blanca ? lado : w; c.height = blanca ? lado : h;
+    ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, caja.x, caja.y, caja.w, caja.h, (c.width - w) / 2, (c.height - h) / 2, w, h);
   }
-  let q = 0.82, url = c.toDataURL("image/webp", q);
-  while (url.length * 0.75 > maxKb * 1024 && q > 0.48) url = c.toDataURL("image/webp", (q -= 0.08));
+  let q = 0.9, url = c.toDataURL("image/webp", q);
+  while (url.length * 0.75 > maxKb * 1024 && q > 0.5) url = c.toDataURL("image/webp", (q -= 0.08));
   if (!url.startsWith("data:image/webp")) throw new Error("webp"); // Safari viejo no genera WebP
   return url;
 }
@@ -1809,7 +1819,7 @@ async function sinBordeBlanco(dataUrl) {
   const c = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight }), ctx = c.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0);
   const caja = cajaSinBorde(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-  return caja && aWebp(img, 600, 140, "cuadrada", caja);
+  return caja && aWebp(img, 1000, 220, "cuadrada", caja); // queda del tamaño que tenía la foto adentro del borde
 }
 $("#foto-input").addEventListener("change", async (e) => {
   const file = e.target.files[0];
@@ -1818,7 +1828,7 @@ $("#foto-input").addEventListener("change", async (e) => {
   try {
     fotoNueva = await optimizarFoto(file);
     $("#foto-prev").src = fotoNueva; $("#foto-prev").hidden = false; $("#foto-vacia").hidden = true;
-    $("#foto-estado").textContent = `Lista: 600 × 600 px, ${Math.round((fotoNueva.length * 0.75) / 1024)} KB (original ${Math.round(file.size / 1024)} KB).`;
+    $("#foto-estado").textContent = `Lista: cuadrada, ${Math.round((fotoNueva.length * 0.75) / 1024)} KB (original ${Math.round(file.size / 1024)} KB).`;
   } catch {
     fotoNueva = null;
     $("#foto-estado").textContent = "No pudimos procesar esa imagen. Probá con JPG, PNG o WebP.";
