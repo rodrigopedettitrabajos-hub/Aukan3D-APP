@@ -521,15 +521,17 @@ async function enviar(ev) {
   ev.preventDefault();
   const form = ev.target;
   const cliente = Object.fromEntries(new FormData(form));
-  cliente.envio = [cliente.envio_dir, cliente.envio_depto].filter(Boolean).join(", "); // solo con "Envío por agencia"
-  delete cliente.envio_dir; delete cliente.envio_depto;
+  // Agencia: dirección y departamento. Retiro: el shopping elegido. Los campos ocultos van deshabilitados y no llegan.
+  const agencia = cliente.entrega === "Envío por agencia";
+  cliente.envio = [cliente.envio_dir, cliente.envio_depto, cliente.retiro_punto].filter(Boolean).join(", ");
+  delete cliente.envio_dir; delete cliente.envio_depto; delete cliente.retiro_punto;
   const items = itemsCarrito(), sena = cliente.modo !== "total";
   const desc = descuentoCupon(sumar(items)), suma = sumar(items) - desc;
   const conDescuento = (d) => (d > 0 ? [...items, { id: "descuento", nombre: `Descuento ${cupon.codigo}`, precio: -d, cant: 1 }] : items);
   const perfil = sesion();
-  const direccion = cliente.envio || [...new Set([perfil?.direccion, perfil?.barrio, perfil?.ciudad, perfil?.departamento].filter(Boolean))].join(", ");
+  const direccion = (agencia && cliente.envio) || [...new Set([perfil?.direccion, perfil?.barrio, perfil?.ciudad, perfil?.departamento].filter(Boolean))].join(", ");
   // El pedido guarda sus propios datos (cliente y dirección): el comprobante no mezcla con otra cuenta.
-  const registro = (numero, total = suma) => { ultimoPedido = guardarPedido({ numero, total, sena, entrega: cliente.entrega, direccion,
+  const registro = (numero, total = suma) => { ultimoPedido = guardarPedido({ numero, total, sena, entrega: cliente.entrega + (!agencia && cliente.envio ? " · " + cliente.envio : ""), direccion,
     cliente: { nombre: cliente.nombre, whatsapp: cliente.whatsapp, email: cliente.email },
     items: conDescuento(desc).map(({ id, nombre, precio, cant }) => ({ id, nombre, precio, cant })) }); };
   const texto = resumenPedido(conDescuento(desc), cliente);
@@ -823,12 +825,13 @@ $("#detalle").addEventListener("close", () => { enDetalle = null; });
 for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
 $("#checkout").addEventListener("submit", enviar);
 
-// Envío por agencia: pide departamento y dirección (completados con la cuenta, si hay).
+// Envío por agencia: pide departamento y dirección (completados con la cuenta, si hay). Retiro coordinado: pide el shopping.
 const fc = $("#checkout");
 fc.envio_depto.append(...[...$("#form-datos").departamento.options].map((o) => o.cloneNode(true)));
 function actualizarEnvio() {
   const si = fc.entrega.value === "Envío por agencia", p = sesion();
-  $("#envio").hidden = !si;
+  $("#envio").hidden = !si; $("#retiro").hidden = si;
+  fc.retiro_punto.disabled = si;
   for (const c of [fc.envio_depto, fc.envio_dir]) { c.disabled = !si; c.required = si; }
   if (si && p) {
     if (!fc.envio_depto.value) fc.envio_depto.value = p.departamento || "";

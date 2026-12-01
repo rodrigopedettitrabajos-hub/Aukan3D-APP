@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.30 · 2026-12-01
+- Tienda: al elegir **Retiro coordinado** en el carrito aparece "Punto de retiro" y hay que elegir uno: Shopping Tres Cruces, Shopping Nuevocentro o Montevideo Shopping. El punto queda en el pedido (panel: "Retiro coordinado · Shopping Tres Cruces"), en el mensaje de WhatsApp y en el comprobante.
+
 ## V1.29 · 2026-12-01
 - Panel: **varias fotos por producto** (hasta 5). En la ficha del producto se eligen varias de una vez; la grande es la principal (la de la tarjeta de la tienda). Abajo, en la tira de miniaturas, tocar una la hace principal, × la quita y + suma más.
 - Carga rápida: en el paso 2, el botón **+** al lado de cada foto le suma más fotos a ese producto.

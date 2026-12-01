@@ -17,13 +17,13 @@
   <meta property="og:locale" content="es_UY">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png?v=1.29">
+  <link rel="icon" href="favicon.png?v=1.30">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.29">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.30">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.29">
-  <script src="tema.js?v=1.29"></script>
+  <link rel="stylesheet" href="styles.css?v=1.30">
+  <script src="tema.js?v=1.30"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -306,6 +306,11 @@
         <label class="radio"><input type="radio" name="entrega" value="Retiro coordinado" required checked> Retiro coordinado</label>
         <label class="radio"><input type="radio" name="entrega" value="Envío por agencia"> Envío por agencia</label>
       </fieldset>
+      <div id="retiro" class="envio">
+        <label>Punto de retiro *<select name="retiro_punto" required data-falta="Elegí dónde lo retirás.">
+          <option value="">Elegí un shopping</option><option>Shopping Tres Cruces</option><option>Shopping Nuevocentro</option><option>Montevideo Shopping</option>
+        </select></label>
+      </div>
       <div id="envio" class="envio" hidden>
         <label>Departamento *<select name="envio_depto" data-falta="Elegí el departamento."></select></label>
         <p id="envio-info" class="envio-info" hidden></p>
@@ -319,7 +324,7 @@
       <div class="ayudas">
         <details><summary>¿Qué es la seña?</summary><p>Es el 50 % del total. Con la seña confirmamos el pedido y empezamos a imprimir; el resto se paga al entregar.</p></details>
         <details><summary>¿Cuándo está listo?</summary><p>En 3 días hábiles o más, según la cantidad. Los personalizados se coordinan aparte.</p></details>
-        <details><summary>¿Cómo es la entrega?</summary><p id="ayuda-entrega">Retiro coordinado: nos encontramos en un punto de Montevideo. Envío por agencia: lo mandamos al interior y coordinamos el costo por WhatsApp.</p></details>
+        <details><summary>¿Cómo es la entrega?</summary><p id="ayuda-entrega">Retiro coordinado: nos encontramos en Tres Cruces, Nuevocentro o Montevideo Shopping. Envío por agencia: lo mandamos al interior y coordinamos el costo por WhatsApp.</p></details>
       </div>
       <label>Comentario<textarea name="comentario" rows="2" maxlength="500" placeholder="Colores, tamaño, fecha…"></textarea></label>
       <label class="trampa" aria-hidden="true">No completar<input name="web" tabindex="-1" autocomplete="off"></label>
@@ -453,11 +458,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.29"></script>
-  <script src="catalogo.js?v=1.29"></script>
-  <script src="productos.js?v=1.29"></script>
-  <script src="app.js?v=1.29"></script>
-  <script src="cuenta.js?v=1.29"></script>
-  <script src="novedades.js?v=1.29"></script>
+  <script src="config.js?v=1.30"></script>
+  <script src="catalogo.js?v=1.30"></script>
+  <script src="productos.js?v=1.30"></script>
+  <script src="app.js?v=1.30"></script>
+  <script src="cuenta.js?v=1.30"></script>
+  <script src="novedades.js?v=1.30"></script>
 </body>
 </html>
