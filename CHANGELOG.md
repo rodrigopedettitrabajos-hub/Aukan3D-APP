@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.26 · 2026-12-01
+- Panel: los permisos se actualizan solos sin volver a entrar. Antes, una sesión abierta antes de una versión con un permiso nuevo (por ejemplo "Reparto") no lo tenía, y en Accesos decía "Tu cuenta no tiene este permiso". Lo mismo pasa cuando le cambian los permisos a alguien en Accesos.
+
 ## V1.25 · 2026-12-01
 - Fotos de productos más nítidas: al subir quedan de hasta 1000 × 1000 px (antes 600) y con más calidad, achicadas con el modo de mejor calidad del navegador. Una foto más chica que eso queda de su tamaño, sin agrandarla.
 - "Quitar borde blanco" ya no agranda la foto vieja: la deja del tamaño que tenía adentro del borde, para no empastarla. Las fotos ya recortadas no recuperan nitidez; para eso, volver a subir la original.

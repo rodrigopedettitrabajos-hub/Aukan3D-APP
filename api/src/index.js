@@ -887,7 +887,7 @@ async function datos(env, desde, quien) {
     if (d && r[x.col] && !d.espera) r[x.col].push(d); // pedidos de la tienda sin pagar: el panel no los ve hasta que se pagan
     hasta = Math.max(hasta, x.actualizado);
   }
-  return json({ ok: true, hasta, ...r }); // >= desde: puede repetir algo ya visto; el panel lo reemplaza por id
+  return json({ ok: true, hasta, permisos: quien.permisos, ...r }); // >= desde: puede repetir algo ya visto; el panel lo reemplaza por id
 }
 const deSuRuta = (v, q) => !!q.usuario && String(v?.reparto?.cuenta || "").toLowerCase() === String(q.usuario).toLowerCase();
 // Entregado: el pedido pasa a "Entregado" (4). Deshacer lo vuelve a "Listo para entregar" (3). Misma cuenta en admin.js.
