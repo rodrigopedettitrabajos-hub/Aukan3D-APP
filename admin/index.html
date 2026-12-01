@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.28">
-  <link rel="stylesheet" href="admin.css?v=1.28">
-  <script src="../tema.js?v=1.28"></script>
+  <link rel="icon" href="../favicon.png?v=1.29">
+  <link rel="stylesheet" href="admin.css?v=1.29">
+  <script src="../tema.js?v=1.29"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -770,7 +770,7 @@
   <form method="dialog" id="f-carga" novalidate>
     <header><div><h2 id="d-carga-t">Carga rápida de productos</h2><p class="sub chico" id="carga-paso">Paso 1 de 2</p></div><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
     <div id="carga-1" class="carga-paso">
-      <label class="carga-zona" for="carga-fotos"><strong>Elegí o arrastrá las fotos</strong><span>Una foto = un producto. El nombre sale del archivo (pikachu-gorra.jpg queda PIKACHU GORRA).</span><span class="btn sec">Elegir fotos</span></label>
+      <label class="carga-zona" for="carga-fotos"><strong>Elegí o arrastrá las fotos</strong><span>Una foto = un producto. El nombre sale del archivo (pikachu-gorra.jpg queda PIKACHU GORRA). En el paso 2 le podés sumar más fotos a cada uno.</span><span class="btn sec">Elegir fotos</span></label>
       <input id="carga-fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr">
       <p class="sub chico" id="carga-fotos-n" aria-live="polite"></p>
       <div id="carga-minis" class="carga-minis"></div>
@@ -835,10 +835,11 @@
         </fieldset>
       </div>
       <div class="foto-sube">
-        <p class="etiqueta">Foto</p>
-        <label class="foto-caja" for="foto-input"><img id="foto-prev" alt="" hidden><span id="foto-vacia">+ Elegir foto</span></label>
-        <input id="foto-input" type="file" accept="image/jpeg,image/png,image/webp" class="sr">
-        <p class="sub chico" id="foto-estado">Queda cuadrada de hasta 1000 × 1000 px (recortada al centro, como se ve en la tienda) en WebP.</p>
+        <p class="etiqueta">Fotos</p>
+        <label class="foto-caja" for="foto-input"><img id="foto-prev" alt="" hidden><span id="foto-vacia">+ Elegir fotos</span></label>
+        <input id="foto-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr">
+        <div class="foto-tira" id="foto-tira"></div>
+        <p class="sub chico" id="foto-estado">Hasta 5 fotos. Quedan cuadradas de hasta 1000 × 1000 px (recortadas al centro, como se ven en la tienda) en WebP.</p>
       </div>
     </div>
     <p class="error" id="producto-error" aria-live="polite"></p>
@@ -989,11 +990,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.28"></script>
-<script src="../productos.js?v=1.28"></script>
-<script src="../catalogo.js?v=1.28"></script>
-<script src="datos.js?v=1.28"></script>
-<script src="excel.js?v=1.28"></script>
-<script src="admin.js?v=1.28"></script>
+<script src="../config.js?v=1.29"></script>
+<script src="../productos.js?v=1.29"></script>
+<script src="../catalogo.js?v=1.29"></script>
+<script src="datos.js?v=1.29"></script>
+<script src="excel.js?v=1.29"></script>
+<script src="admin.js?v=1.29"></script>
 </body>
 </html>

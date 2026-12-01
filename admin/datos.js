@@ -336,6 +336,7 @@ function respaldoAHojas(datos) {
     if (k === "vendedor" && typeof v === "string") return vendedor(v);
     if (typeof v === "number") return v;
     if (typeof v === "string" && v.startsWith("data:")) return "(foto subida al panel)"; // Excel corta las celdas en 32.767 letras
+    if (k === "masFotos" && Array.isArray(v)) return v.map((f) => (String(f).startsWith("data:") ? "(foto subida al panel)" : f)).join(" | ");
     if (typeof v === "boolean") return v ? "SI" : "NO";
     if (!Array.isArray(v)) return typeof v === "object" ? JSON.stringify(v) : String(v);
     if (k === "items") return v.map((i) => `${i.cant} x ${i.nombre} ($${i.precio})`).join("; ");

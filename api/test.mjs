@@ -340,6 +340,17 @@ assert.deepStrictEqual(evT.find((e) => e.nombre === "Oculto " + unico), { nombre
 assert.strictEqual(evT.find((e) => e.nombre === "Raro " + unico).foto, "");
 const evFoto = await fetch(evF.foto);
 assert.ok(evFoto.ok && evFoto.headers.get("content-type") === "image/webp");
+// Varias fotos por producto (V1.29): la principal y las de masFotos van juntas en el CSV ("a|b|c") y cada una se sirve aparte.
+const pfId = "mf" + unico;
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "productos", id: pfId, data: { id: pfId, nombre: "Varias " + unico, activo: true, foto: webp, fotoV: 3,
+  masFotos: [webp, "fotos/x.webp", "javascript:alert(1)", "fotos/a|b.webp"] } }] } })).j.ok);
+const filaMf = (await pedir("/api/productos.csv")).t.split("\r\n").find((l) => l.includes("Varias " + unico));
+const fotosMf = filaMf.split(",")[5].split("|");
+assert.deepStrictEqual(fotosMf.map((f) => f.replace(/^https?:\/\/[^/]+/, "")), [`/api/fotos/${pfId}.webp?v=3`, `/api/fotos/${pfId}/2.webp?v=3`, "fotos/x.webp"], filaMf);
+const mf2 = await fetch(fotosMf[1]);
+assert.ok(mf2.ok && mf2.headers.get("content-type") === "image/webp");
+assert.strictEqual((await fetch(fotosMf[1].replace("/2.webp", "/3.webp"))).status, 404); // la 3.ª no es data:, no se sirve desde acá
+assert.ok((await pedir("/api/admin/lote", { token, body: { del: [{ col: "productos", id: pfId }] } })).j.ok); // no queda en el catálogo de la próxima corrida
 
 // Avisos push: alta con el WhatsApp del pedido, y al avanzar el estado el servidor llama al servicio de push con VAPID.
 const recibidos = [];
@@ -518,7 +529,8 @@ const idF = "audf" + unico, prodF = (foto, precio) => pedir("/api/admin/lote", {
 await prodF("data:image/webp;base64," + "A".repeat(5000), 100);
 await prodF("data:image/webp;base64," + "B".repeat(6000), 120);
 await prodF("data:image/webp;base64," + "B".repeat(6000), 120); // misma foto: nada
-assert.deepStrictEqual((await aud("?q=Gato foto")).filas.map((f) => f.detalle), ["Gato foto · precio: 100 → 120; foto", "Gato foto"]);
+await pedir("/api/admin/lote", { token, body: { set: [{ col: "productos", id: idF, data: { id: idF, nombre: "Gato foto", precio: 120, foto: "data:image/webp;base64," + "B".repeat(6000), masFotos: ["data:image/webp;base64," + "C".repeat(5000)] } }] } });
+assert.deepStrictEqual((await aud("?q=Gato foto")).filas.map((f) => f.detalle), ["Gato foto · más fotos", "Gato foto · precio: 100 → 120; foto", "Gato foto"]);
 const a1 = await aud("?q=PLA rojo");
 assert.ok(a1.ok && a1.usuarios.some((u) => u.usuario === "admin"), JSON.stringify(a1).slice(0, 300));
 assert.deepStrictEqual(a1.filas.slice(0, 3).map((f) => [f.accion, f.detalle, f.usuario, f.base]),
