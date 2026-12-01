@@ -1048,7 +1048,7 @@ PINTAR.feria = () => {
     $("#pos-cats").replaceChildren(...[["", "Todo"], ["stock", "Con stock"], ...cats.map((c) => [c, c])].map(([v, t]) =>
       el("button", { type: "button", className: "chip", textContent: t, ariaPressed: String(v === feriaCat), onclick: () => { feriaCat = v; feriaSub = ""; PINTAR.feria(); } })));
     // Familias: las subcategorías de la categoría elegida (Pokémon, Dragon Ball…).
-    const subs = feriaCat && feriaCat !== "stock" ? [...new Set(db.productos.filter((p) => vivo(p) && p.precio > 0 && p.categoria === feriaCat && p.subcategoria).map((p) => p.subcategoria))].sort() : [];
+    const subs = feriaCat && feriaCat !== "stock" ? [...new Set(db.productos.filter((p) => vivo(p) && p.precio > 0 && p.categoria === feriaCat && p.subcategoria).map((p) => p.subcategoria))].sort((a, b) => a.localeCompare(b, "es")) : [];
     $("#pos-subcats").hidden = !subs.length;
     $("#pos-subcats").replaceChildren(...[["", "Todas"], ...subs.map((x) => [x, x])].map(([v, t]) =>
       el("button", { type: "button", className: "chip", textContent: t, ariaPressed: String(v === feriaSub), onclick: () => { feriaSub = v; PINTAR.feria(); } })));
@@ -1491,8 +1491,11 @@ function opcionesFiltroCat() {
   s.replaceChildren(el("option", { value: "", textContent: "Todas las categorías" }), ...cats().map((c) => el("option", { value: c, textContent: c })),
     ...(n ? [el("option", { value: SIN_CAT, textContent: `Sin categoría (${n})` })] : []));
   s.value = [...s.options].some((o) => o.value === v) ? v : "";
-  // Subcategoría: solo aparece si la categoría elegida tiene (Crochet por personaje).
-  const ss = $("#prod-sub"), sv = ss.value, subs = s.value === SIN_CAT ? [] : subsDe(s.value);
+  filtroSubs($("#prod-sub"), s.value === SIN_CAT ? "" : s.value);
+}
+// Filtro de subcategoría al lado del de categoría: solo aparece si la categoría elegida tiene (Crochet por personaje).
+function filtroSubs(ss, cat) {
+  const sv = ss.value, subs = subsDe(cat);
   ss.replaceChildren(el("option", { value: "", textContent: "Todas las subcategorías" }), ...subs.map((x) => el("option", { value: x, textContent: x })));
   ss.value = subs.includes(sv) ? sv : ""; ss.hidden = !subs.length;
 }
@@ -1584,10 +1587,10 @@ fpr.addEventListener("submit", (e) => {
 });
 
 // Stock: lo que hay hecho, valorizado al costo y al precio de venta, con la planilla de conteo.
-for (const id of ["#stock-q", "#stock-cat", "#stock-filtro"]) $(id).addEventListener("input", () => PINTAR.stock());
+for (const id of ["#stock-q", "#stock-cat", "#stock-sub", "#stock-filtro"]) $(id).addEventListener("input", () => PINTAR.stock());
 const productosStock = () => {
-  const q = normalizar($("#stock-q").value.trim()), cat = $("#stock-cat").value, f = $("#stock-filtro").value;
-  return db.productos.filter((p) => vivo(p) && (!cat || p.categoria === cat) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q))
+  const q = normalizar($("#stock-q").value.trim()), cat = $("#stock-cat").value, sub = $("#stock-sub").value, f = $("#stock-filtro").value;
+  return db.productos.filter((p) => vivo(p) && (!cat || p.categoria === cat) && (!sub || p.subcategoria === sub) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q))
     && (f === "" || (f === "con" ? p.stock > 0 : f === "bajo" ? bajoMinimo(p) : !p.stock))).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre));
 };
 // "Avisame cuando esté listo" (tienda): los que esperan un producto; con stock cargado se les avisa por WhatsApp.
@@ -1617,7 +1620,7 @@ PINTAR.stock = () => {
   pintarAvisosStock();
   const sel = $("#stock-cat"), actual = sel.value;
   sel.replaceChildren(el("option", { value: "", textContent: "Todas las categorías" }), ...cats().map((c) => el("option", { value: c, textContent: c })));
-  sel.value = actual;
+  sel.value = actual; filtroSubs($("#stock-sub"), sel.value);
   const t = inventario(db.productos.filter((p) => vivo(p)));
   $("#inv-kpis").replaceChildren(kpi("Unidades", String(t.unidades), plural(db.productos.filter((p) => vivo(p) && p.stock > 0).length, "producto")),
     kpi("Valor al costo", plata(t.costo), t.sinCosto ? `${plural(t.sinCosto, "producto")} sin costo` : "Lo que te costó"),
@@ -1645,7 +1648,7 @@ $("#inv-excel").addEventListener("click", () => {
   avisar("Planilla descargada. Completá la columna Nuevo stock (en amarillo) y subila con \"Importar inventario\".");
 });
 $("#inv-imprimir").addEventListener("click", () => {
-  const lista = productosStock(), cat = $("#stock-cat").value, f = $("#stock-filtro").value;
+  const lista = productosStock(), cat = [$("#stock-cat").value, $("#stock-sub").value].filter(Boolean).join(" · "), f = $("#stock-filtro").value;
   $("#imprimir").className = "";
   $("#imprimir").replaceChildren(
     el("header", {}, el("img", { src: "../logo-comprobante.webp", alt: "" }), el("div", {}, el("h1", { textContent: "Planilla de conteo" }),
@@ -1710,7 +1713,7 @@ function contarLote() {
     : `Se carga${fl.tamano.value.trim() ? ` el tamaño en ${t}` : ""}${t && m ? " y" : ""}${fl.material.value.trim() ? ` el material en ${m}` : ""} de ${lista.length} productos.`;
 }
 function subcatsLote() {
-  const subs = [...new Set(db.productos.filter((p) => p.categoria === fl.categoria.value && p.subcategoria).map((p) => p.subcategoria))].sort();
+  const subs = subsDe(fl.categoria.value);
   fl.subcategoria.replaceChildren(el("option", { value: "", textContent: "Todas" }), ...subs.map((x) => el("option", { value: x, textContent: x })));
   fl.subcategoria.disabled = !subs.length;
 }

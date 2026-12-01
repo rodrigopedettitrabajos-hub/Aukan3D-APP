@@ -7,6 +7,9 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 - "Quitar borde blanco" ya no agranda la foto vieja: la deja del tamaño que tenía adentro del borde, para no empastarla. Las fotos ya recortadas no recuperan nitidez; para eso, volver a subir la original.
 - Al guardar muchas fotos juntas (carga rápida), el panel las manda al servidor en tandas de hasta ~1,8 MB, así no se rechaza un envío grande.
 
+- Panel, Stock: igual que en Productos y precios, al filtrar por una categoría con subcategorías (Crochet) aparece el filtro de subcategoría. La planilla de conteo (Excel e impresa) sale con ese filtro.
+- Las subcategorías se listan en orden alfabético en todos lados (Modo feria y Tamaño y material incluidos).
+
 ## V1.23 · 2026-12-01
 - Panel: botón **Borrar** también en cada fila de Productos y precios, Clientes, Distribuidores, Materiales y Proveedores (además del que está dentro de la ficha). En "Descatalogados" el botón dice Reactivar.
 - Todo lo que se borra en el panel ahora **pide confirmación** (también gastos, códigos de descuento y medios de pago). Si ya es parte de un documento, la ventana lo dice: "El producto … ya es parte de un documento (una venta), así que no se borra: se descataloga".
