@@ -6,6 +6,7 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 - Panel, nueva pantalla **Reparto** (en Ventas): se elige quién reparte, se le agregan pedidos sin entregar y se ordenan con flechas. Cada parada lleva la dirección (sale de lo que el cliente escribió en la tienda o de su barrio, y se puede corregir), su WhatsApp y cuánto cobrar. Botón "Abrir ruta en Google Maps" con todas las paradas en orden.
 - Quien reparte ve "Mi ruta" en el celular: tocar la dirección la abre en Maps, y "Entregado" pasa el pedido a Entregado (al cliente le llega el aviso como siempre). Se puede deshacer.
 - Nuevo permiso de Accesos "Reparto (su ruta)". Una cuenta solo con ese permiso entra directo a su ruta y el servidor solo la deja marcar entregados de sus propios pedidos; la dirección y el WhatsApp los ve únicamente de su ruta.
+- Menú del panel reagrupado por tema: Ventas (ventas, cuentas pendientes, reparto, entregas y envíos), Clientes (clientes, distribuidores, WhatsApp, novedades), Catálogo (productos, stock, materiales), Promociones (códigos de descuento, eventos), Administración (estadísticas, usuarios, medios de pago, accesos, respaldos) y Panel Developers.
 - Para usarlo: en Usuarios y comisiones, a quien reparte ponerle su cuenta del panel; en Accesos, darle el permiso Reparto.
 
 ## V1.15 · 2026-11-30
