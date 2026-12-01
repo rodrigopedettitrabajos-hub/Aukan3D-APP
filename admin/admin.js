@@ -1497,6 +1497,20 @@ function previaPrecios() {
     tabla(["Producto", "#Antes", "#Después"], cambios.slice(0, 8).map(([p, k, n]) => el("tr", {}, td(p.nombre), td(p[k] ? plata(p[k]) : "—", "num"), td(plata(n), "num"))), "No hay cambios con ese valor."),
     cambios.length > 8 ? el("p", { className: "sub chico", textContent: `y ${cambios.length - 8} más.` }) : ""));
 }
+$("#sel-bordes").addEventListener("click", async (e) => {
+  const lista = marcados().filter((p) => String(p.foto || "").startsWith("data:image/")), b = e.currentTarget;
+  if (!lista.length) return avisar("Los productos marcados no tienen fotos subidas desde el panel.");
+  const antes = [];
+  b.disabled = true;
+  for (const [i, p] of lista.entries()) {
+    b.textContent = `Revisando ${i + 1} de ${lista.length}…`;
+    try { const f = await sinBordeBlanco(p.foto); if (f) { antes.push([p, p.foto]); p.foto = f; p.fotoV = (p.fotoV || 0) + 1; } } catch { /* esa foto queda como estaba */ }
+  }
+  b.disabled = false; b.textContent = "Quitar borde blanco";
+  if (!antes.length) return avisar("Esas fotos no tienen borde blanco.");
+  guardar(); repintar();
+  avisar(`Quitamos el borde blanco de ${plural(antes.length, "foto", "fotos")}.`, () => { for (const [p, f] of antes) { p.foto = f; p.fotoV++; } });
+});
 $("#sel-precios").addEventListener("click", () => { fpr.reset(); previaPrecios(); $("#d-precios").showModal(); fpr.valor.focus(); });
 fpr.addEventListener("input", previaPrecios);
 fpr.addEventListener("submit", (e) => {
@@ -1685,7 +1699,7 @@ function abrirProducto(p) {
     : [el("p", { className: "sub chico", textContent: "Cargalos en Catálogo > Materiales para poder elegirlos acá." })]));
   $("#foto-prev").hidden = !p?.foto; $("#foto-vacia").hidden = !!p?.foto;
   if (p?.foto) $("#foto-prev").src = foto(p.foto);
-  $("#foto-estado").textContent = "Se ajusta a 600 × 600 px en WebP liviano, sin recortar.";
+  $("#foto-estado").textContent = "Queda cuadrada de 600 × 600 px (recortada al centro, como se ve en la tienda) en WebP liviano.";
   $("#d-producto-t").textContent = p ? "Editar producto" : "Nuevo producto";
   $("#producto-error").textContent = "";
   $("#d-producto").showModal();
@@ -1729,20 +1743,38 @@ function agregarTono() {
 $("#tono-agregar").addEventListener("click", agregarTono);
 $("#tono-nuevo").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarTono(); } });
 
-// Del prototipo de Rodrigo: 600 × 600, fondo blanco, sin recortar, WebP de hasta ~140 KB.
-// Con cuadrada = false (afiches) se mantiene la forma: el lado más largo mide `lado`, sin bordes blancos.
-async function optimizarFoto(file, lado = 600, maxKb = 140, cuadrada = true) {
+// Fotos de producto: 600 × 600 recortadas al centro (lo mismo que muestra la tarjeta de la tienda), sin bordes blancos. WebP de hasta ~140 KB.
+// forma "blanca" (QR): entera, achicada sobre fondo blanco para no cortar el código. "libre" (afiches): sin recortar, el lado más largo mide `lado`.
+async function optimizarFoto(file, lado = 600, maxKb = 140, forma = "cuadrada") {
   const bmp = await createImageBitmap(file);
-  const k = cuadrada ? Math.min((lado - 40) / bmp.width, (lado - 40) / bmp.height) : Math.min(1, lado / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k), cw = cuadrada ? lado : w, ch = cuadrada ? lado : h;
-  const c = Object.assign(document.createElement("canvas"), { width: cw, height: ch }), ctx = c.getContext("2d");
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cw, ch);
-  ctx.drawImage(bmp, (cw - w) / 2, (ch - h) / 2, w, h);
-  bmp.close?.();
+  try { return aWebp(bmp, lado, maxKb, forma); } finally { bmp.close?.(); }
+}
+function aWebp(img, lado, maxKb, forma, caja = { x: 0, y: 0, w: img.width, h: img.height }) {
+  const c = document.createElement("canvas"), ctx = c.getContext("2d");
+  if (forma === "cuadrada") {
+    const s = Math.min(caja.w, caja.h);
+    c.width = c.height = lado;
+    ctx.drawImage(img, caja.x + (caja.w - s) / 2, caja.y + (caja.h - s) / 2, s, s, 0, 0, lado, lado);
+  } else {
+    const blanca = forma === "blanca", k = blanca ? Math.min((lado - 40) / caja.w, (lado - 40) / caja.h) : Math.min(1, lado / Math.max(caja.w, caja.h));
+    const w = Math.round(caja.w * k), h = Math.round(caja.h * k);
+    c.width = blanca ? lado : w; c.height = blanca ? lado : h;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, caja.x, caja.y, caja.w, caja.h, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  }
   let q = 0.82, url = c.toDataURL("image/webp", q);
   while (url.length * 0.75 > maxKb * 1024 && q > 0.48) url = c.toDataURL("image/webp", (q -= 0.08));
   if (!url.startsWith("data:image/webp")) throw new Error("webp"); // Safari viejo no genera WebP
   return url;
+}
+// Fotos subidas antes de V1.18 (con borde blanco): se recorta lo blanco y queda cuadrada como las nuevas. null si no tenía borde.
+async function sinBordeBlanco(dataUrl) {
+  const img = new Image();
+  img.src = dataUrl; await img.decode();
+  const c = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight }), ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const caja = cajaSinBorde(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  return caja && aWebp(img, 600, 140, "cuadrada", caja);
 }
 $("#foto-input").addEventListener("change", async (e) => {
   const file = e.target.files[0];
@@ -2145,7 +2177,7 @@ $("#afiche-input").addEventListener("change", async (e) => {
   if (!file) return;
   $("#afiche-estado").textContent = "Optimizando…";
   try {
-    afiche = await optimizarFoto(file, 1000, 220, false);
+    afiche = await optimizarFoto(file, 1000, 220, "libre");
     $("#afiche-prev").src = afiche; $("#afiche-prev").hidden = false; $("#afiche-vacio").hidden = true;
     $("#afiche-estado").textContent = `Listo: ${Math.round((afiche.length * 0.75) / 1024)} KB (original ${Math.round(file.size / 1024)} KB).`;
   } catch {
@@ -2349,7 +2381,7 @@ $("#f-medio").addEventListener("submit", async (e) => {
   if (!f.nombre.value.trim()) { $("#medio-error").textContent = "Poné un nombre."; return; }
   let qr = medioEdit?.qr || "";
   if (f.qr.files[0]) {
-    try { qr = await optimizarFoto(f.qr.files[0], 360, 60); }
+    try { qr = await optimizarFoto(f.qr.files[0], 360, 60, "blanca"); }
     catch { $("#medio-error").textContent = "No pudimos leer esa imagen del QR."; return; }
   }
   const m = medioEdit || { id: "m" + Date.now().toString(36) };
