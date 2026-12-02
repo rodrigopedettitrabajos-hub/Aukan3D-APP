@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.37 · 2026-12-02
+- Panel, **Tareas pendientes**: la columna **Para** dice a quién del equipo le toca (la lista de Usuarios y comisiones). Si está vacía muestra el botón **Asignar tarea**; al tocarlo se elige la persona y se guarda sola. Tocando el nombre se cambia o se deja sin asignar.
+- Sirve para las tareas y para los pedidos para imprimir. La fecha "Para cuándo" de una tarea se ve abajo del nombre (en rojo si ya pasó).
+
 ## V1.36 · 2026-12-02
 - Panel, **Tareas pendientes**: cada pedido pagado (con seña o total) aparece solo como **"Imprimir pedido N° …"**, arriba de todo, con el cliente y los productos. No hay que cargar la tarea a mano.
 - Botones: **Empezar** pasa el pedido a "En impresión" e **Impreso** a "Listo para entregar" (y ofrece avisarle al cliente por WhatsApp). Ahí sale de Tareas. **Ver pedido** abre el detalle.

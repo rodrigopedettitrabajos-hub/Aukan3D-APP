@@ -1158,6 +1158,25 @@ const porHacer = () => db.tareas.filter((t) => !t._borrado && !t.hecha);
 // "Empezar" lo pasa a En impresión e "Impreso" a Listo para entregar.
 const paraImprimir = () => db.ventas.filter((v) => !v._borrado && v.origen !== "feria" && v.estado < 3 && cobrado(v) > 0)
   .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+// V1.37: "Para" = a quién del equipo le toca (Usuarios y comisiones). Vacío: botón "Asignar tarea" que se vuelve una lista.
+// Sirve para tareas (t.asignado) y pedidos para imprimir (v.asignado); se guarda solo, así queda en la Auditoría.
+const equipo = () => db.usuarios.filter((u) => !u._borrado).sort((a, b) => a.nombre.localeCompare(b.nombre));
+function celdaPara(x, puedo, fechaTxt = "", rojo = false) {
+  const quien = usuario(x.asignado)?.nombre || "";
+  const fechaEl = fechaTxt ? el("small", { className: rojo ? "rojo" : "", textContent: fechaTxt }) : "";
+  if (!puedo) return td(el("span", {}, quien || "—", fechaEl));
+  const abrir = (e) => {
+    const sel = el("select", { className: "en-linea", ariaLabel: "A quién le toca" }, el("option", { value: "", textContent: "Sin asignar" }),
+      ...equipo().map((u) => el("option", { value: u.id, textContent: u.nombre })));
+    sel.value = x.asignado || "";
+    sel.addEventListener("change", () => { const antes = x.asignado || ""; x.asignado = sel.value; sel.blur(); guardar(); PINTAR.tareas();
+      avisar(sel.value ? `Asignada a ${usuario(sel.value).nombre}.` : "Quedó sin asignar.", () => { x.asignado = antes; }); });
+    sel.addEventListener("blur", () => setTimeout(() => PINTAR.tareas(), 0));
+    e.currentTarget.replaceWith(sel); sel.focus(); try { sel.showPicker?.(); } catch { /* algunos navegadores no lo dejan */ }
+  };
+  return td(el("span", { className: "para" }, quien ? el("button", { type: "button", className: "link", textContent: quien, title: "Cambiar a quién le toca", onclick: abrir })
+    : el("button", { type: "button", className: "btn sec chico", textContent: "Asignar tarea", onclick: abrir }), fechaEl));
+}
 function pintarTareasN() { const n = porHacer().length + paraImprimir().length; $("#tareas-n").hidden = !n; $("#tareas-n").textContent = String(n); }
 $("#tareas-filtro").addEventListener("input", () => PINTAR.tareas());
 PINTAR.tareas = () => {
@@ -1169,14 +1188,14 @@ PINTAR.tareas = () => {
   const pedidos = hechas ? [] : paraImprimir().map((v) => el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
       el("small", { textContent: productosDe(v) }))), td(v.estado === 2 ? "En impresión" : "Impresión"),
-    td("—"), td(el("span", {}, tipoVenta(v), el("small", { textContent: fecha(v.fecha) }))),
+    celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fecha(v.fecha) }))),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: "btn sec chico", textContent: v.estado < 2 ? "Empezar" : "Impreso",
         ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : ""), "num")));
   $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Cargó", ""], [...pedidos, ...lista.map((t) => el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
-    td(t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "—", vencida(t) && !hechas ? "rojo" : ""),
+    celdaPara(t, puedo && !hechas, t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "", vencida(t) && !hechas),
     td(el("span", {}, t.creadaPor || "—", el("small", { textContent: hechas ? `Hecha por ${t.hechaPor || "—"} el ${fecha(t.hecha)}` : fecha(t.creada) }))),
     td(puedo ? el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar: ${t.titulo}`, onclick: () => abrirTarea(t) }),
       el("button", { type: "button", className: "btn sec chico", textContent: hechas ? "Volver a abrir" : "Hecha",
