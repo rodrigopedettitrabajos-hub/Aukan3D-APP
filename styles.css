@@ -11,13 +11,14 @@
   --shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px -12px rgb(0 0 0 / .18);
   --error: #c62828;
   --ok: #1b7f45;
+  --especial: #b35c00;   /* Ideas personalizadas en el menú (V1.33) */
   color-scheme: light dark;
 }
 /* Oscuro: sigue al sistema salvo que el usuario elija con el botón (data-theme en <html>). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; }
+  :root:not([data-theme="light"]) { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; --especial: #ffa94d; }
 }
-:root[data-theme="dark"] { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; color-scheme: dark; }
+:root[data-theme="dark"] { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; --especial: #ffa94d; color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -565,6 +566,10 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .mega-cat small { font: 400 12px "Open Sans", sans-serif; color: var(--muted); }
 .mega-cat:hover, .mega-cat.activa { background: var(--soft); }
 .mega-cat.activa, .mega-cat.activa small, .mega-cat[aria-pressed="true"] { color: var(--brand-ink); }
+/* Ideas personalizadas: al final, separada por una línea y en otro color (V1.33) */
+.mega-cat.especial { margin-top: 7px; position: relative; color: var(--especial); }
+.mega-cat.especial::before { content: ""; position: absolute; left: 14px; right: 14px; top: -5px; border-top: 1px solid var(--line); }
+.mega-cat.especial small, .mega-cat.especial.activa, .mega-cat.especial[aria-pressed="true"] { color: var(--especial); }
 .mega-sub { display: inline-block; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: 400 14px "Open Sans", sans-serif; cursor: pointer; text-align: left; }
 .mega-sub:hover { border-color: var(--brand-ink); }
 .mega-sub[aria-pressed="true"] { background: var(--brand-ink); border-color: var(--brand-ink); color: var(--on-brand); }

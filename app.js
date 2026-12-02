@@ -82,7 +82,10 @@ function cerrarMenu() {
 
 // Menú de categorías arriba; las que tienen subcategorías (Crochet) se despliegan por personaje.
 const porNombre = (a, b) => a.localeCompare(b, "es");
-const categorias = () => [...new Set(productos.map((p) => p.categoria))].sort(porNombre);
+// Ideas personalizadas va al final del menú, separada y en otro color (V1.33).
+const ESPECIAL = "Ideas personalizadas";
+const esEspecial = (c) => porNombre(c, ESPECIAL) === 0 || c.toLowerCase() === ESPECIAL.toLowerCase();
+const categorias = () => [...new Set(productos.map((p) => p.categoria))].sort((a, b) => esEspecial(a) - esEspecial(b) || porNombre(a, b));
 const subcategorias = (c) => [...new Set(productos.filter((p) => p.categoria === c && p.subcategoria).map((p) => p.subcategoria))].sort(porNombre);
 
 function pintarFiltros() {
@@ -128,7 +131,7 @@ function llenarMega(panel, cats) {
     ...subs.map((s) => opcionA(s, filtro.cat === megaActiva && filtro.sub === s, () => elegirCat(megaActiva, s))));
   const fila = (c) => {
     const tiene = subcategorias(c).length > 0, activa = c === megaActiva;
-    const b = el("button", { className: "mega-cat" + (activa ? " activa" : ""), type: "button", ariaPressed: String(filtro.cat === c),
+    const b = el("button", { className: "mega-cat" + (activa ? " activa" : "") + (esEspecial(c) ? " especial" : ""), type: "button", ariaPressed: String(filtro.cat === c),
       ariaExpanded: tiene ? String(activa) : null,
       onclick: () => { if (!tiene || conHover()) return elegirCat(c); megaActiva = activa ? "" : c; llenarMega(panel, cats); [...panel.querySelectorAll(".mega-cat")].find((x) => x.dataset.cat === c)?.focus(); },
       onmouseenter: () => conHover() && marcar(c), onfocus: () => conHover() && marcar(c) },

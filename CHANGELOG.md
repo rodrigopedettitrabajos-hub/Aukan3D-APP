@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.33 · 2026-12-02
+- Tienda, menú de categorías: **Ideas personalizadas** va al final, separada por una línea y en color naranja (en modo claro y oscuro).
+
 ## V1.32 · 2026-12-02
 - Tienda: los productos sin precio (**Ideas personalizadas**) tienen el botón **Pedir**. Abre un formulario corto (qué querés, cantidad, nombre y WhatsApp) y la solicitud llega al panel **sin pago**. Al terminar, un botón manda la foto de referencia por WhatsApp. No pasan por el carrito, así no se mezclan con productos que se pagan en el momento.
 - Panel: esas solicitudes se ven como **A cotizar**. En el detalle del pedido se carga el precio acordado (por unidad) y después se cobra como cualquier pedido (Registrar pago o Cobrar con QR).
