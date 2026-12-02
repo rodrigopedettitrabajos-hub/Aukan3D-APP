@@ -754,6 +754,8 @@ legend { padding: 0 6px; font-weight: 600; }
 }
 /* Modo edición de Productos (V1.27): los campos van en la misma tabla */
 .btn.sec[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand-ink); color: var(--brand-ink); font-weight: 600; }
+#modo-edicion { border: 2px solid var(--ink); } /* se distingue de los otros botones (blanco en modo oscuro) */
+#modo-edicion[aria-pressed="true"] { border-color: var(--brand-ink); }
 .tabla .en-linea:not([type="checkbox"]) { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); padding: 4px 8px; font: inherit; width: 100%; min-width: 140px; }
 .t-productos.editando th, .t-productos.editando td { padding-left: 8px; padding-right: 8px; }
 .tabla .en-linea.num { width: 84px; min-width: 0; text-align: right; }
