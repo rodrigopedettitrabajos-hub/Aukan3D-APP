@@ -216,6 +216,8 @@ setInterval(actualizar, 20000);
 addEventListener("visibilitychange", actualizar); // al volver a la pestaña, sin esperar los 20 s
 
 function guardar() {
+  // Oferta: nunca más unidades en oferta que stock (si se restó a mano); en 0 se apaga y vuelve el precio normal.
+  for (const p of db.productos) if (p.oferta && !(p.oferta.n = Math.min(p.oferta.n || 0, p.stock || 0))) delete p.oferta;
   if (API) return void sincronizar();
   try { localStorage.setItem(CLAVE_DB, JSON.stringify(db)); }
   catch { avisar("No se pudo guardar: el navegador no tiene más lugar. Probá con fotos más livianas."); }
@@ -239,6 +241,9 @@ function numeroVenta() {
   reservarNumero();
   return n;
 }
+// Lo vendido baja el stock y, si iba en oferta, las unidades en oferta. Al deshacer vuelven las dos.
+function restarStock(p, i) { p.stock = Math.max((p.stock || 0) - i.cant, 0); if (i.oferta && p.oferta) p.oferta.n -= i.cant; }
+function devolverStock(p, i) { p.stock = (p.stock || 0) + i.cant; if (i.oferta) p.oferta = { precio: i.precio, n: (p.oferta?.n || 0) + i.cant }; }
 const cliente = (id) => db.clientes.find((c) => c.id === id) || { nombre: "Sin cliente", whatsapp: "" };
 const usuario = (id) => db.usuarios.find((u) => u.id === id);
 const medio = (id) => db.medios.find((m) => m.id === id)?.nombre || "—";
@@ -567,8 +572,8 @@ function abrirEditarPedido(v) {
   fep.entrega.value = tipo; fep.donde.value = resto.join(" · "); fep.nota.value = v.nota || "";
   const fijas = cantidadesFijas(v);
   $("#editar-items").replaceChildren(fijas ? el("p", { className: "sub chico", textContent: v.origen === "feria" ? "Las ventas de feria no cambian cantidades." : "El pedido ya se entregó: las cantidades no se cambian." }) : "",
-    ...v.items.filter((i) => i.id !== DESCUENTO).map((i) => el("label", { className: "editar-item" }, el("span", { textContent: i.nombre }),
-      el("input", { type: "number", min: 0, max: 999, step: 1, inputMode: "numeric", value: i.cant, dataset: { id: i.id }, disabled: fijas, ariaLabel: `Cantidad de ${i.nombre}` }))),
+    ...v.items.map((i, n) => (i.id === DESCUENTO ? "" : el("label", { className: "editar-item" }, el("span", { textContent: i.nombre }),
+      el("input", { type: "number", min: 0, max: 999, step: 1, inputMode: "numeric", value: i.cant, dataset: { n }, disabled: fijas, ariaLabel: `Cantidad de ${i.nombre}` })))),
     fijas ? "" : el("p", { className: "sub chico", textContent: "0 saca el producto del pedido. El total no puede quedar por debajo de lo que ya se cobró." }));
   $("#d-editar-pedido").showModal();
 }
@@ -581,7 +586,7 @@ fep.addEventListener("submit", (e) => {
   if (d.email && !fep.email.checkValidity()) return error("Revisá el correo.");
   let cambio = null;
   if (!cantidadesFijas(v)) {
-    cambio = editarCantidades(v, Object.fromEntries([...$("#editar-items").querySelectorAll("input")].map((x) => [x.dataset.id, x.value])));
+    cambio = editarCantidades(v, Object.fromEntries([...$("#editar-items").querySelectorAll("input")].map((x) => [x.dataset.n, x.value])));
     if (cambio.error) return error(`${cambio.error} (${plata(cobrado(v), v.moneda)})`);
   }
   const c = db.clientes.find((x) => x.id === v.cliente);
@@ -590,7 +595,11 @@ fep.addEventListener("submit", (e) => {
   if (cambio) {
     v.items = cambio.items;
     // Las ventas del panel descontaron stock al guardarse: se mueve la diferencia. Los pedidos de la tienda no lo tocan.
-    if (v.origen === "local") for (const [id, n] of Object.entries(cambio.delta)) { const p = productoDe(id); if (p && n) p.stock = Math.max((p.stock || 0) - n, 0); }
+    // shortcut: en pedidos de la tienda no se tocan las unidades en oferta; si hace falta, se corrigen en la ficha.
+    if (v.origen === "local") cambio.antes.forEach((i, n) => {
+      const p = productoDe(i.id), dif = cambio.despues[n].cant - i.cant;
+      if (p && dif > 0) restarStock(p, { ...i, cant: dif }); else if (p && dif < 0) devolverStock(p, { ...i, cant: -dif });
+    });
   }
   if (v.reparto && !v.reparto.entregado) Object.assign(v.reparto, { dir: dirReparto(v, c), tel: d.whatsapp });
   guardar(); repintar(); abrirDetalle(v.numero);
@@ -774,7 +783,7 @@ async function cerrarFeriaQr() {
   const hoy = venta(v.numero);
   if (hoy && !saldo(hoy)) { terminarVentaFeria(hoy, 0); return; } // pagó justo al cerrar
   if (hoy) db.ventas.splice(db.ventas.indexOf(hoy), 1);
-  for (const i of v.items) { const p = productoDe(i.id); if (p) p.stock = (p.stock || 0) + i.cant; ticket.set(i.id, i.cant); }
+  for (const i of v.items) { const p = productoDe(i.id); if (p) { devolverStock(p, i); ticket.set(i.id, (ticket.get(i.id) || 0) + i.cant); } }
   guardar(); pintarTicket(); pintarGrilla();
   avisar("Cobro cancelado. Los productos siguen en el ticket.");
 }
@@ -812,7 +821,7 @@ function preciosDistribuidor() {
   nota.hidden = !dist || fv.moneda.value === "USD";
   if (nota.hidden) return false;
   const u = suma(itemsVenta, (i) => i.cant), extra = descCantidad(dist, u), prox = proximoTramo(dist, u);
-  for (const it of itemsVenta) { const p = db.productos.find((x) => x.id === it.id); if (p?.precio) it.precio = precioDistribuidor(p.precio, dist, u); }
+  for (const it of itemsVenta) { const p = productoDe(it.id); if (p?.precio) { it.precio = precioDistribuidor(p.precio, dist, u); if (it.oferta) { delete it.oferta; it.nombre = p.nombre; } } } // el distribuidor tiene su tarifa, sin oferta
   nota.textContent = `Precio de distribuidor: ${dist.desc || 0} % menos que en la tienda${extra ? `, y ${extra} % más por llevar ${u} unidades` : ""}.`
     + (prox ? ` Desde ${prox.desde} unidades: ${prox.desc} % más.` : "");
   return true;
@@ -836,9 +845,11 @@ for (const b of document.querySelectorAll("[data-nueva-venta]")) b.addEventListe
 function agregarItem() {
   const p = productoPorNombre(fv.buscar.value);
   if (!p) { $("#venta-item-error").textContent = fv.buscar.value.trim() ? "Elegí el producto de la lista (hay nombres repetidos, como ANGEL o PIKACHU)." : ""; return; }
-  const ya = itemsVenta.find((i) => i.id === p.id);
+  // Mientras queden unidades en oferta, van en su propio renglón con el precio de oferta.
+  const oferta = quedanEnOferta(p) > suma(itemsVenta.filter((i) => i.id === p.id && i.oferta), (i) => i.cant);
+  const ya = itemsVenta.find((i) => i.id === p.id && !!i.oferta === oferta);
   if (ya) ya.cant = Math.min(ya.cant + 1, MAX_CANT);
-  else itemsVenta.push({ id: p.id, nombre: p.nombre, cant: 1, precio: fv.moneda.value === "USD" ? 0 : p.precio });
+  else itemsVenta.push({ id: p.id, nombre: oferta ? p.nombre + " (oferta)" : p.nombre, cant: 1, precio: fv.moneda.value === "USD" ? 0 : oferta ? p.oferta.precio : p.precio, ...(oferta ? { oferta } : {}) });
   fv.buscar.value = "";
   $("#venta-item-error").textContent = p.precio ? "" : `${p.nombre} no tiene precio en el catálogo: ponelo a mano.`;
   pintarItemsVenta();
@@ -849,7 +860,7 @@ fv.buscar.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preven
 // Los precios del catálogo son en pesos: en dólares se ponen a mano.
 fv.moneda.addEventListener("change", () => {
   const usd = fv.moneda.value === "USD";
-  for (const it of itemsVenta) it.precio = usd ? 0 : db.productos.find((p) => p.id === it.id)?.precio || 0;
+  for (const it of itemsVenta) { const p = productoDe(it.id); it.precio = usd ? 0 : (it.oferta && p?.oferta?.precio) || p?.precio || 0; }
   $("#venta-item-error").textContent = usd && itemsVenta.length ? "Poné los precios en dólares." : "";
   pintarItemsVenta();
 });
@@ -858,7 +869,7 @@ fv.cliente.addEventListener("change", () => {
   const dist = db.clientes.find((c) => c.id === fv.cliente.value)?.dist;
   if (dist && !fv.canal.value) fv.canal.value = "Distribuidor";
   // De distribuidor a cliente común: vuelven los precios de la tienda.
-  if (!dist && !$("#venta-dist").hidden) for (const it of itemsVenta) it.precio = db.productos.find((p) => p.id === it.id)?.precio || it.precio;
+  if (!dist && !$("#venta-dist").hidden) for (const it of itemsVenta) it.precio = productoDe(it.id)?.precio || it.precio;
   pintarItemsVenta();
 });
 function abrirVentaCliente(c) { fv.cliente.append(el("option", { value: c.id, textContent: c.nombre })); fv.cliente.value = c.id; }
@@ -880,7 +891,7 @@ fv.addEventListener("submit", (e) => {
   if (pago < 0 || pago > totalVenta(v)) { if (API) reservado = v.numero; else db.ultimo--; return error(`El pago tiene que ser entre 0 y ${plata(totalVenta(v), v.moneda)}.`); }
   if (pago) { registrarPago(v, pago, fv.medio.value); v.sena = pago < totalVenta(v); }
   // Lo que había listo en stock se descuenta; lo demás se imprime a pedido.
-  for (const i of v.items) { const p = db.productos.find((x) => x.id === i.id); if (p) p.stock = Math.max((p.stock || 0) - i.cant, 0); }
+  for (const i of v.items) { const p = productoDe(i.id); if (p) restarStock(p, i); }
   db.ventas.unshift(v);
   itemsVenta = null;
   guardar(); repintar();
@@ -892,7 +903,8 @@ fv.addEventListener("submit", (e) => {
 const ticket = new Map(); // id de producto -> cantidad
 let feriaCat = "", feriaSub = "", feriaMedio = "";
 const productoDe = (id) => db.productos.find((p) => p.id === id);
-const subtotalTicket = () => [...ticket].reduce((s, [id, n]) => s + (productoDe(id)?.precio || 0) * n, 0);
+const lineasTicket = (id, n) => { const p = productoDe(id); return p ? lineasOferta(p, n).map((l) => ({ id, nombre: l.oferta ? p.nombre + " (oferta)" : p.nombre, ...l })) : []; };
+const subtotalTicket = () => [...ticket].flatMap(([id, n]) => lineasTicket(id, n)).reduce((s, l) => s + l.precio * l.cant, 0);
 // Descuento del ticket: un código de descuento activo (Catálogo > Códigos de descuento) o uno a mano, en % o en pesos.
 function descTicket() {
   const t = $("#pos-desc-tipo").value, sub = subtotalTicket();
@@ -946,9 +958,10 @@ function pintarGrilla() {
     && (!q || normalizar(`${p.nombre} ${p.subcategoria} ${p.id}`).includes(q)));
   $("#pos-grilla").replaceChildren(...lista.slice(0, 120).map((p) => {
     const src = foto(p.foto), n = ticket.get(p.id);
-    return el("button", { type: "button", className: "prod", dataset: { id: p.id }, ariaLabel: `Agregar ${p.nombre}, ${plata(p.precio)}`, onclick: () => sumarAlTicket(p.id, 1) },
+    const of = quedanEnOferta(p), precio = of ? p.oferta.precio : p.precio;
+    return el("button", { type: "button", className: "prod", dataset: { id: p.id }, ariaLabel: `Agregar ${p.nombre}, ${plata(precio)}${of ? ", en oferta" : ""}`, onclick: () => sumarAlTicket(p.id, 1) },
       src ? el("img", { src, alt: "", loading: "lazy", width: 150, height: 150 }) : el("i", { className: "sin-foto", textContent: "Sin foto" }),
-      el("span", {}, p.nombre, el("b", { textContent: plata(p.precio) }), p.stock ? el("small", { className: "stock-en", textContent: `${p.stock} en stock` }) : ""),
+      el("span", {}, p.nombre, el("b", {}, of ? el("s", { className: "tachado", textContent: plata(p.precio) }) : "", plata(precio)), of ? el("small", { className: "oferta-en", textContent: `${of} en oferta` }) : "", p.stock ? el("small", { className: "stock-en", textContent: `${p.stock} en stock` }) : ""),
       el("i", { className: "cant-en", ariaHidden: "true", textContent: String(n || 0), hidden: !n }));
   }), lista.length ? "" : el("p", { className: "vacio caja", textContent: "No hay productos con precio que coincidan." }));
 }
@@ -961,7 +974,7 @@ function pintarTicket() {
         el("button", { type: "button", className: "paso", textContent: "−", ariaLabel: `Quitar uno de ${p.nombre}`, onclick: () => sumarAlTicket(id, -1) }),
         el("b", { textContent: String(n) }),
         el("button", { type: "button", className: "paso", textContent: "+", ariaLabel: `Sumar uno de ${p.nombre}`, onclick: () => sumarAlTicket(id, 1) })),
-      el("small", { textContent: `${n} × ${plata(p.precio)} = ${plata(p.precio * n)}` }));
+      el("small", { textContent: lineasTicket(id, n).map((l) => `${l.cant} × ${plata(l.precio)}${l.oferta ? " oferta" : ""}`).join(" + ") + ` = ${plata(suma(lineasTicket(id, n), (l) => l.precio * l.cant))}` }));
   }), ticket.size ? "" : el("p", { className: "vacio", textContent: "Tocá un producto para agregarlo." }));
   const d = descTicket();
   $("#pos-desc-linea").textContent = d ? `Subtotal ${plata(subtotalTicket())} · ${d.nombre}: − ${plata(d.monto)}` : "";
@@ -1009,12 +1022,12 @@ $("#pos-cobrar").addEventListener("click", () => {
   const numero = !API ? nuevoNumero(db) : reservado != null ? numeroVenta() : "F" + Date.now().toString(36).toUpperCase();
   const ahora = new Date().toISOString();
   const v = { numero, fecha: ahora, origen: "feria", cliente: consumidorFinal().id, vendedor: caja.vendedor, moneda: "UYU",
-    items: [...ticket].map(([id, cant]) => { const p = productoDe(id); return { id, nombre: p.nombre, precio: p.precio, cant }; }),
+    items: [...ticket].flatMap(([id, cant]) => lineasTicket(id, cant)),
     pagos: qr ? [] : [{ fecha: ahora, medio: feriaMedio, monto: total }], estado: 4, sena: false, entrega: "En la feria", nota: "",
     comision: usuario(caja.vendedor)?.comision ?? 0, caja: caja.id, evento: caja.evento || "" };
   const d = descTicket();
   if (d) { v.items.push({ id: DESCUENTO, nombre: d.nombre, precio: -d.monto, cant: 1 }); if (d.cupon) v.cupon = d.cupon; }
-  for (const i of v.items) { const p = productoDe(i.id); if (p) p.stock = Math.max((p.stock || 0) - i.cant, 0); }
+  for (const i of v.items) { const p = productoDe(i.id); if (p) restarStock(p, i); }
   db.ventas.unshift(v);
   ticket.clear(); $("#pos-recibido").value = ""; quitarDescuento();
   guardar(); reservarNumero(); pintarTicket(); pintarGrilla();
@@ -1030,7 +1043,7 @@ function terminarVentaFeria(v, recibido) {
   if (v.pagos.some((p) => p.mp)) return avisar(texto); // cobrada por Mercado Pago: la plata ya entró, no se deshace desde acá
   avisar(texto, () => {
     if (db.ventas.includes(v)) db.ventas.splice(db.ventas.indexOf(v), 1);
-    for (const i of v.items) { const p = productoDe(i.id); if (p) p.stock = (p.stock || 0) + i.cant; }
+    for (const i of v.items) { const p = productoDe(i.id); if (p) devolverStock(p, i); }
   });
   scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1684,7 +1697,7 @@ PINTAR.productos = () => {
     marcaFila(p),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
     td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
-    td(p.costo ? plata(p.costo) : "—", "num"), td(p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"),
+    td(p.costo ? plata(p.costo) : "—", "num"), td(quedanEnOferta(p) ? el("span", {}, plata(p.precio), el("small", { className: "oferta-en", textContent: `Oferta ${plata(p.oferta.precio)} · ${quedanEnOferta(p)} u.` })) : p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"),
     td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto" })),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) }), borrarFila("productos", p))))),
   "No hay productos con esos filtros.", "t-productos" + (editando ? " editando" : "")), lista.length > mostrar.length ? el("p", { className: "sub", textContent: `Se muestran 60 de ${lista.length}. Buscá para encontrar el resto (marcar todos incluye los ${lista.length}).` }) : "");
@@ -1696,26 +1709,36 @@ const fpr = $("#f-precios");
 const marcados = () => db.productos.filter((p) => seleccion.has(p.id) && !p._borrado);
 function calcularPrecios() {
   const modo = fpr.modo.value, v = +fpr.valor.value, r = +fpr.redondeo.value, hay = fpr.valor.value.trim() !== "" && Number.isFinite(v);
-  $("#precios-etiqueta").textContent = { ganancia: "Ganancia sobre el costo (%)", ajuste: "Cuánto (%; en negativo baja)", costo: "Costo ($)" }[modo];
-  fpr.redondeo.disabled = modo === "costo";
+  $("#precios-etiqueta").textContent = { ganancia: "Ganancia sobre el costo (%)", ajuste: "Cuánto (%; en negativo baja)", costo: "Costo ($)", oferta: "Descuento (%)", sinOferta: "No hace falta" }[modo];
+  fpr.redondeo.disabled = modo === "costo" || modo === "sinOferta"; fpr.valor.disabled = modo === "sinOferta";
   const cambios = [], saltados = [];
   for (const p of marcados()) {
+    if (modo === "sinOferta") { if (p.oferta) cambios.push([p, "oferta", undefined]); continue; }
     if (!hay) continue;
+    if (modo === "oferta") {
+      const precio = Math.ceil(Math.round(p.precio * (1 - v / 100)) / r) * r;
+      if (p.precio && p.stock > 0 && v > 0 && v < 100 && precio < p.precio) cambios.push([p, "oferta", { precio, n: p.stock }]); else saltados.push(p);
+      continue;
+    }
     if (modo === "costo") { if (v >= 0 && Math.round(v) !== (p.costo || 0)) cambios.push([p, "costo", Math.round(v)]); continue; }
     if (modo === "ganancia" && !p.costo) { saltados.push(p); continue; }
     if (modo === "ajuste" && !p.precio) { saltados.push(p); continue; }
     const nuevo = modo === "ganancia" ? precioConGanancia(p.costo, v, r) : Math.max(Math.ceil(Math.round(p.precio * (1 + v / 100)) / r) * r, 0);
     if (nuevo !== p.precio) cambios.push([p, "precio", nuevo]);
   }
-  return { cambios, saltados, hay };
+  return { cambios, saltados, hay: hay || modo === "sinOferta" };
 }
 function previaPrecios() {
   const { cambios, saltados, hay } = calcularPrecios(), modo = fpr.modo.value;
   $("#precios-cuantos").textContent = `${plural(marcados().length, "producto marcado", "productos marcados")}.`;
-  const motivo = modo === "ganancia" ? "no tienen costo cargado" : "no tienen precio (Consultar)";
+  const motivo = modo === "ganancia" ? "no tienen costo cargado" : modo === "oferta" ? "no tienen stock listo o precio" : "no tienen precio (Consultar)";
+  const deOferta = modo === "oferta" || modo === "sinOferta";
+  const fila = ([p, k, n]) => deOferta ? el("tr", {}, td(p.nombre), td(plata(p.precio), "num"), td(n ? plata(n.precio) : "Sin oferta", "num"), td(n ? String(n.n) : "—", "num"))
+    : el("tr", {}, td(p.nombre), td(p[k] ? plata(p[k]) : "—", "num"), td(plata(n), "num"));
   $("#precios-previa").replaceChildren(!hay ? el("p", { className: "sub chico", textContent: "Escribí el valor para ver cómo quedan." }) : el("div", {},
-    el("p", { className: "sub chico", textContent: [`Cambian ${cambios.length}.`, saltados.length ? `Se saltean ${saltados.length} porque ${motivo}.` : ""].filter(Boolean).join(" ") }),
-    tabla(["Producto", "#Antes", "#Después"], cambios.slice(0, 8).map(([p, k, n]) => el("tr", {}, td(p.nombre), td(p[k] ? plata(p[k]) : "—", "num"), td(plata(n), "num"))), "No hay cambios con ese valor."),
+    el("p", { className: "sub chico", textContent: [`Cambian ${cambios.length}.`, saltados.length ? `Se saltean ${saltados.length} porque ${motivo}.` : "",
+      modo === "oferta" ? "La oferta vale solo para las unidades que hay hoy; el stock que cargues después entra a precio normal." : ""].filter(Boolean).join(" ") }),
+    tabla(deOferta ? ["Producto", "#Precio", "#Oferta", "#Unidades"] : ["Producto", "#Antes", "#Después"], cambios.slice(0, 8).map(fila), "No hay cambios con ese valor."),
     cambios.length > 8 ? el("p", { className: "sub chico", textContent: `y ${cambios.length - 8} más.` }) : ""));
 }
 $("#sel-bordes").addEventListener("click", async (e) => {
@@ -1914,6 +1937,7 @@ function abrirProducto(p) {
   fp.reset();
   for (const k of ["nombre", "tamano", "material"]) fp[k].value = p?.[k] || "";
   llenarCategorias(fp, p?.categoria); llenarSubs(fp, p?.subcategoria);
+  fp.ofertaPrecio.value = p?.oferta?.precio || ""; fp.ofertaN.value = p?.oferta?.n || "";
   fp.precio.value = p?.precio || ""; fp.stock.value = p?.stock || ""; fp.costo.value = p?.costo || ""; fp.minimo.value = p?.minimo || "";
   fp.ganancia.value = p ? gananciaPct(p) ?? "" : ""; gananciaForm();
   fp.activo.checked = p ? p.activo : true;
@@ -2040,10 +2064,14 @@ fp.addEventListener("submit", (e) => {
   const categoria = categoriaDe(fp);
   if (!d.nombre.trim() || !categoria) return error("Poné nombre y categoría.");
   if (faltaSub(fp)) return error("Poné el nombre de la subcategoría nueva.");
+  const ofertaPrecio = Math.max(Math.round(+d.ofertaPrecio || 0), 0), stock = Math.max(Math.round(+d.stock || 0), 0);
+  if (ofertaPrecio && !(ofertaPrecio < Math.round(+d.precio || 0))) return error("El precio de oferta tiene que ser menor que el precio.");
+  if (ofertaPrecio && !stock) return error("Para poner una oferta tiene que haber stock listo.");
   const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "" };
   Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: subcategoriaDe(fp), tamano: d.tamano.trim(), material: d.material.trim(),
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
   if (p.activo) delete p.descatalogado; // visible en la tienda: vuelve al catálogo
+  if (ofertaPrecio) p.oferta = { precio: ofertaPrecio, n: Math.min(d.ofertaN.trim() ? Math.max(Math.round(+d.ofertaN), 0) : stock, stock) }; else delete p.oferta;
   // Ficha técnica: solo números positivos; vacía no se guarda.
   const n = (k, dec = 0) => { const x = Math.max(+d[k] || 0, 0); return dec ? Math.round(x * 10) / 10 : Math.round(x); };
   const ficha = { gramos: n("gramos"), metros: n("metros", 1), minutos: n("horas") * 60 + Math.min(n("minutos"), 59), colores: tonos.length || n("colores"), tonos: [...tonos],

@@ -516,17 +516,15 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
-// Editar cantidades de un pedido ya hecho (V1.35). cants: { id: cantidad } (0 = sacar). El descuento queda igual.
+// Editar cantidades de un pedido ya hecho (V1.35). cants[n] = cantidad nueva del renglón n (0 = sacar; vacío = igual).
+// Por renglón y no por producto: un producto puede venir en dos renglones (oferta y precio normal). El descuento queda igual.
 // Límite simple: el total nuevo no puede quedar por debajo de lo ya cobrado (no se devuelve plata desde acá).
 function editarCantidades(v, cants) {
-  const items = v.items.map((i) => (i.id in cants ? { ...i, cant: Math.max(Math.round(+cants[i.id] || 0), 0) } : i)).filter((i) => i.cant > 0);
-  if (!items.some((i) => i.id !== DESCUENTO)) return { error: "El pedido tiene que tener al menos un producto." };
-  const total = items.reduce((s, i) => s + i.precio * i.cant, 0);
-  if (total < cobrado(v)) return { error: "El total no puede quedar por debajo de lo que ya se cobró." };
-  const delta = {}; // unidades de más (+) o de menos (−) por producto, para mover el stock
-  for (const i of v.items) delta[i.id] = (delta[i.id] || 0) - i.cant;
-  for (const i of items) delta[i.id] = (delta[i.id] || 0) + i.cant;
-  return { items, delta };
+  const items = v.items.map((i, n) => (cants[n] == null ? i : { ...i, cant: Math.max(Math.round(+cants[n] || 0), 0) }));
+  const quedan = items.filter((i) => i.cant > 0);
+  if (!quedan.some((i) => i.id !== DESCUENTO)) return { error: "El pedido tiene que tener al menos un producto." };
+  if (quedan.reduce((s, i) => s + i.precio * i.cant, 0) < cobrado(v)) return { error: "El total no puede quedar por debajo de lo que ya se cobró." };
+  return { items: quedan, antes: v.items, despues: items }; // antes[n] y despues[n] son el mismo renglón, para mover el stock
 }
 
 // --- Reparto: pedidos a domicilio asignados a un repartidor (v.reparto = { cuenta, orden, dir, tel, entregado }) ---

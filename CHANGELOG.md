@@ -8,6 +8,12 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 - Límite de las cantidades: el total no puede quedar por debajo de lo que ya se cobró, y no se cambian en ventas de feria ni en pedidos entregados. En ventas hechas en el panel el stock se ajusta por la diferencia. Si el pedido estaba en una ruta de reparto, se actualizan la dirección y el WhatsApp.
 - Todos los cambios quedan en la **Auditoría**.
 
+## V1.34 · 2026-12-02
+- **Unidades en oferta**: un descuento que vale solo para el stock que hay hoy. En la ficha del producto se carga el precio de oferta y cuántas unidades (vacío = todo el stock listo). Para varios a la vez: Productos > marcar > Cambiar precios > "Poner en oferta el stock que hay hoy" (% de descuento) o "Quitar la oferta".
+- Cada venta (tienda, panel y feria) descuenta esas unidades; cuando llegan a 0 vuelve solo el precio normal. El stock que se carga después entra sin oferta. Si se resta stock a mano por debajo de las unidades en oferta, la oferta baja también.
+- Tienda: precio de antes tachado y "Quedan 2 con descuento". Si alguien pide más de las que quedan, las demás van a precio normal (en el pedido salen en dos renglones, uno "(oferta)").
+- Los pedidos de la tienda descuentan las unidades en oferta al hacerse, aunque después no se paguen: si pasa, se vuelven a cargar en la ficha.
+
 ## V1.33 · 2026-12-02
 - Tienda, menú de categorías: **Ideas personalizadas** va al final, separada por una línea y en color naranja (en modo claro y oscuro).
 

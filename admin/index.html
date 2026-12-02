@@ -714,6 +714,8 @@
         <option value="ganancia">Poner el precio con un % de ganancia sobre el costo</option>
         <option value="ajuste">Subir o bajar el precio actual un %</option>
         <option value="costo">Cargar el mismo costo a todos</option>
+        <option value="oferta">Poner en oferta el stock que hay hoy (% de descuento)</option>
+        <option value="sinOferta">Quitar la oferta</option>
       </select></label>
       <label><span id="precios-etiqueta">Ganancia (%)</span> <input name="valor" type="number" step="1" inputmode="numeric" required></label>
       <label>Redondear hacia arriba <select name="redondeo"><option value="1">Sin redondear</option><option value="10" selected>A $10</option><option value="50">A $50</option><option value="100">A $100</option></select></label>
@@ -832,6 +834,9 @@
         <p class="sub chico" id="producto-ganancia" aria-live="polite"></p>
         <label>Stock listo <input name="stock" type="number" min="0" step="1" inputmode="numeric" placeholder="0 = a pedido"></label>
         <label>Stock mínimo <input name="minimo" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin alerta"></label>
+        <label>Precio de oferta ($) <input name="ofertaPrecio" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin oferta"></label>
+        <label>Unidades en oferta <input name="ofertaN" type="number" min="0" step="1" inputmode="numeric" placeholder="Todo el stock listo"></label>
+        <p class="sub chico todo">La oferta vale solo para esas unidades: cada venta las descuenta y, cuando se terminan, vuelve el precio normal. El stock que cargues después entra sin oferta.</p>
         <label>Tamaño <input name="tamano" maxlength="40" placeholder="Ej. 12 cm de alto"></label>
         <label>Material <input name="material" maxlength="40" list="lista-materiales" placeholder="Ej. PLA"></label>
         <label class="check todo"><input name="activo" type="checkbox"> Se muestra en la tienda</label>
