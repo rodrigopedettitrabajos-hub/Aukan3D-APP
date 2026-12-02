@@ -767,3 +767,6 @@ legend { padding: 0 6px; font-weight: 600; }
 @media (max-width: 700px) {
   .t-productos.editando th:nth-child(n), .t-productos.editando td:nth-child(n) { display: table-cell; } /* editando se ve todo, con scroll de costado */
 }
+/* Solicitud de presupuesto (V1.32): precio acordado en el detalle del pedido */
+.tabla td > span.cotizar { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.precio-cotizar { width: 96px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); padding: 4px 8px; font: inherit; text-align: right; }

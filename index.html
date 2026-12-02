@@ -17,13 +17,13 @@
   <meta property="og:locale" content="es_UY">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png?v=1.31">
+  <link rel="icon" href="favicon.png?v=1.32">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.31">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.32">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.31">
-  <script src="tema.js?v=1.31"></script>
+  <link rel="stylesheet" href="styles.css?v=1.32">
+  <script src="tema.js?v=1.32"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -443,6 +443,28 @@
     </form>
   </dialog>
 
+  <dialog id="solicitud" class="modal novedades" aria-labelledby="solicitud-titulo">
+    <form id="f-solicitud" class="checkout novedades-body" novalidate>
+      <button class="cerrar" type="button" id="solicitud-cerrar" aria-label="Cerrar">×</button>
+      <h2 id="solicitud-titulo">Pedir</h2>
+      <div id="solicitud-alta">
+        <p class="fine">Lo hacemos a tu medida, por eso no tiene precio fijo. Mandanos tu idea: <strong>no pagás nada ahora</strong>. Te escribimos por WhatsApp con el precio y, si te sirve, coordinamos el pago.</p>
+        <label>¿Qué querés? <textarea name="comentario" rows="4" maxlength="1000" required data-falta="Contanos qué querés: texto o nombre, colores, medidas, para cuándo." placeholder="Ej.: 20 llaveros con el logo de mi empresa, en azul, para el 15 de diciembre"></textarea></label>
+        <label>Cantidad <input name="cant" type="number" min="1" max="999" value="1" required inputmode="numeric"></label>
+        <label>Tu nombre <input name="nombre" maxlength="80" autocomplete="name" required data-falta="Poné tu nombre."></label>
+        <label>WhatsApp <input name="whatsapp" type="tel" maxlength="20" autocomplete="tel" placeholder="099 123 456" required pattern="\+?[0-9 ]{8,20}" data-falta="Poné tu WhatsApp para pasarte el precio." data-formato="Escribí solo números, ej. 099 123 456."></label>
+        <label class="trampa" aria-hidden="true">No completar <input name="web" tabindex="-1" autocomplete="off"></label>
+        <p class="error" id="solicitud-error" aria-live="polite"></p>
+        <button class="primary" id="solicitud-enviar">Enviar solicitud</button>
+        <p class="fine">¿Tenés una foto o un dibujo de referencia? Después de enviarla te dejamos un botón para mandarlo por WhatsApp.</p>
+      </div>
+      <div id="solicitud-listo" hidden>
+        <p id="solicitud-estado"></p>
+        <a class="primary" id="solicitud-wa" target="_blank" rel="noopener">Mandar foto de referencia por WhatsApp</a>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="salir" class="modal salir" aria-labelledby="salir-titulo">
     <form method="dialog" class="salir-body">
       <h2 id="salir-titulo">Cerrar sesión</h2>
@@ -458,11 +480,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.31"></script>
-  <script src="catalogo.js?v=1.31"></script>
-  <script src="productos.js?v=1.31"></script>
-  <script src="app.js?v=1.31"></script>
-  <script src="cuenta.js?v=1.31"></script>
-  <script src="novedades.js?v=1.31"></script>
+  <script src="config.js?v=1.32"></script>
+  <script src="catalogo.js?v=1.32"></script>
+  <script src="productos.js?v=1.32"></script>
+  <script src="app.js?v=1.32"></script>
+  <script src="cuenta.js?v=1.32"></script>
+  <script src="novedades.js?v=1.32"></script>
 </body>
 </html>

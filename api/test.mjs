@@ -57,6 +57,18 @@ const sigue = [];
 for (let i = 0; i < 4; i++) sigue.push((await pedir("/api/pedidos", { body: { cliente, items: [{ id: idProd, cant: 1 }] } })).r.status);
 assert.deepStrictEqual(sigue, [200, 200, 200, 429]);
 
+// Solicitud de presupuesto (productos sin precio): entra sin pago, a $0 y marcada; no se mezcla con productos con precio.
+const sinPrecio = cat.t.split("\r\n").slice(1).map((l) => l.split(",")).find((c) => c[4] === "")?.[0];
+if (sinPrecio) {
+  const cliP = { nombre: "Presu", whatsapp: "+598 95" + unico.slice(-6), comentario: "Con el nombre Juan" };
+  const pre = await pedir("/api/pedidos", { body: { cliente: cliP, presupuesto: true, items: [{ id: sinPrecio, cant: 3 }] }, ip: "10.4.0.1" });
+  assert.strictEqual(pre.r.status, 200, pre.t);
+  assert.strictEqual(pre.j.total, 0);
+  assert.strictEqual(pre.j.pago, "");
+  assert.strictEqual((await pedir("/api/pedidos", { body: { cliente: cliP, presupuesto: true, items: [{ id: idProd, cant: 1 }] }, ip: "10.4.0.1" })).r.status, 400);
+  assert.strictEqual((await pedir("/api/pedidos", { body: { cliente: cliP, items: [{ id: sinPrecio, cant: 1 }] }, ip: "10.4.0.1" })).r.status, 400);
+} else console.log("(sin productos sin precio en la base local: salteo la prueba de presupuesto)");
+
 // Estado para "Mis pedidos": solo con el WhatsApp del pedido.
 const est = (wa) => pedir("/api/pedidos/estado", { body: { pedidos: [{ numero: String(ped.j.numero), whatsapp: wa }] }, ip: "10.8.0." + (unico % 250) });
 assert.deepStrictEqual((await est(cliente.whatsapp)).j.estados, { [ped.j.numero]: 0 });
