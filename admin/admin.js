@@ -386,7 +386,7 @@ function barras(filas) { // filas: [[etiqueta, valor, texto]]
 function tabla(cabeza, filas, vacio, clase = "") {
   if (!filas.length) return el("p", { className: "vacio caja", textContent: vacio });
   return el("div", { className: "tabla-caja" }, el("table", { className: "tabla " + clase },
-    el("thead", {}, el("tr", {}, ...cabeza.map((c) => typeof c === "string" ? el("th", { textContent: c.replace(/^#/, ""), className: c.startsWith("#") ? "num" : "" }) : el("th", {}, c)))),
+    el("thead", {}, el("tr", {}, ...cabeza.map((c) => typeof c === "string" ? el("th", { textContent: c.replace(/^#/, ""), className: c.startsWith("#") ? "num" : "" }) : c.tagName === "TH" ? c : el("th", {}, c)))),
     el("tbody", {}, ...filas)));
 }
 const td = (t, cls = "") => el("td", { className: cls }, t);
@@ -1631,9 +1631,11 @@ function filtroSubs(ss, cat) {
 for (const id of ["#prod-q", "#prod-cat", "#prod-sub", "#prod-stock"]) $(id).addEventListener("input", () => PINTAR.productos());
 const seleccion = new Set(); // ids marcados en la lista (pueden estar fuera de la página visible)
 let listaProductos = [];
+// Stock listo y, si hay oferta, cuántas de esas unidades van con descuento (para decidir a qué ponerle oferta).
+const tdStock = (p) => td(quedanEnOferta(p) ? el("span", {}, String(p.stock), el("small", { className: "oferta-en", textContent: `${quedanEnOferta(p)} en oferta` })) : p.stock ? String(p.stock) : "—", "num");
 function filtrarProductos() {
   const q = normalizar($("#prod-q").value.trim()), cat = $("#prod-cat").value, sub = $("#prod-sub").value, st = $("#prod-stock").value;
-  const filtro = { descat: (p) => p.descatalogado, oculto: (p) => !p.activo, faltan: (p) => !(p.tamano && p.material), sincosto: (p) => !p.costo, sinprecio: (p) => !p.precio }[st];
+  const filtro = { descat: (p) => p.descatalogado, oculto: (p) => !p.activo, faltan: (p) => !(p.tamano && p.material), sincosto: (p) => !p.costo, sinprecio: (p) => !p.precio, constock: (p) => p.stock > 0, oferta: (p) => quedanEnOferta(p) > 0 }[st];
   return db.productos.filter((p) => !p._borrado && !p.descatalogado === (st !== "descat") && (!cat || (cat === SIN_CAT ? sinCategoria(p) : p.categoria === cat)) && (!sub || p.subcategoria === sub) && (!q || normalizar(`${p.nombre} ${p.subcategoria}`).includes(q)) && (!filtro || filtro(p)));
 }
 function pintarSeleccion() {
@@ -1711,23 +1713,40 @@ function filaEditable(p) {
     marcaFila(p),
     td(el("button", { type: "button", className: "foto-linea", title: "Cambiar la foto", ariaLabel: `Cambiar la foto de ${p.nombre}`, onclick: (e) => { fotoDe = [p.id, e.currentTarget.firstChild]; fotoLinea.click(); } }, img)),
     td(nombre), td(el("span", { className: "cat-linea" }, cat, subCaja)),
-    td(numEnLinea(p, "costo", fila), "num"), td(numEnLinea(p, "precio", fila), "num"), fila.ganancia,
+    td(numEnLinea(p, "costo", fila), "num"), td(numEnLinea(p, "precio", fila), "num"), fila.ganancia, tdStock(p),
     td(p.descatalogado ? el("span", { className: "pill e0", textContent: "Descatalogado" }) : el("label", { className: "check" },
       el("input", { type: "checkbox", className: "en-linea", checked: !!p.activo, ariaLabel: `Visible en la tienda: ${p.nombre}`, onchange: (e) => cambiarEnLinea(p.id, { activo: e.target.checked }) }), "Visible")),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ficha", onclick: () => abrirProducto(p) }), borrarFila("productos", p))));
 }
+// Ordenar tocando el encabezado: números de mayor a menor y textos de la A a la Z; otro toque invierte.
+let ordenProd = null; // { k, dir: 1 | -1 }
+const estadoTienda = (p) => (p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto");
+const COLS_PROD = { nombre: ["Producto", (p) => p.nombre], categoria: ["Categoría", (p) => `${p.categoria} ${p.subcategoria || ""}`], costo: ["#Costo", (p) => p.costo || 0],
+  precio: ["#Precio", (p) => p.precio || 0], ganancia: ["#Ganancia", (p) => gananciaPct(p) ?? -Infinity], stock: ["#Stock", (p) => p.stock || 0], tienda: ["Tienda", estadoTienda] };
+function cabezaOrden(k) {
+  const [t] = COLS_PROD[k], num = t.startsWith("#"), nombre = t.replace(/^#/, ""), activo = ordenProd?.k === k;
+  const sig = activo ? -ordenProd.dir : num ? -1 : 1;
+  return el("th", { className: num ? "num" : "", ariaSort: activo ? (ordenProd.dir > 0 ? "ascending" : "descending") : "none" },
+    el("button", { type: "button", className: "orden" + (activo ? " activo" : ""), ariaLabel: `Ordenar por ${nombre}, ${num ? (sig < 0 ? "de mayor a menor" : "de menor a mayor") : sig > 0 ? "de la A a la Z" : "de la Z a la A"}`,
+      onclick: () => { ordenProd = { k, dir: sig }; PINTAR.productos(); } }, nombre, el("span", { ariaHidden: "true", textContent: activo ? (ordenProd.dir > 0 ? " ↑" : " ↓") : " ↕" })));
+}
+function ordenarProductos(lista) {
+  if (!ordenProd) return lista;
+  const val = COLS_PROD[ordenProd.k][1];
+  return lista.sort((a, b) => { const x = val(a), y = val(b); return ordenProd.dir * (typeof x === "number" ? x - y : normalizar(x).localeCompare(normalizar(y))); });
+}
 PINTAR.productos = () => {
   opcionesFiltroCat();
-  const lista = listaProductos = filtrarProductos();
+  const lista = listaProductos = ordenarProductos(filtrarProductos());
   const mostrar = lista.slice(0, 60); // shortcut: muestra 60 por vez; paginar si el catálogo pasa de unos cientos
   const todos = el("input", { type: "checkbox", id: "sel-todos", ariaLabel: `Marcar los ${lista.length} productos de este filtro`, title: "Marcar todos los del filtro",
     onchange: (e) => { for (const p of lista) e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); PINTAR.productos(); } });
   $("#prod-lista").replaceChildren(editando ? el("p", { className: "sub chico", textContent: "Modo edición: cada cambio se guarda solo al salir del campo y queda en la Auditoría. Tocá la foto para cambiarla." }) : "",
-    tabla([todos, "", "Producto", "Categoría", "#Costo", "#Precio", "#Ganancia", "Tienda", ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
+    tabla([todos, "", ...Object.keys(COLS_PROD).map(cabezaOrden), ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
     marcaFila(p),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
     td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
-    td(p.costo ? plata(p.costo) : "—", "num"), td(quedanEnOferta(p) ? el("span", {}, plata(p.precio), el("small", { className: "oferta-en", textContent: `Oferta ${plata(p.oferta.precio)} · ${quedanEnOferta(p)} u.` })) : p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"),
+    td(p.costo ? plata(p.costo) : "—", "num"), td(quedanEnOferta(p) ? el("span", {}, plata(p.precio), el("small", { className: "oferta-en", textContent: `Oferta ${plata(p.oferta.precio)}` })) : p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"), tdStock(p),
     td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto" })),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) }), borrarFila("productos", p))))),
   "No hay productos con esos filtros.", "t-productos" + (editando ? " editando" : "")), lista.length > mostrar.length ? el("p", { className: "sub", textContent: `Se muestran 60 de ${lista.length}. Buscá para encontrar el resto (marcar todos incluye los ${lista.length}).` }) : "");
