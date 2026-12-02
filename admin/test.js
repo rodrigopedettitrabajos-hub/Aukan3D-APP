@@ -264,3 +264,14 @@ assert.ok(d.proveedorUsado({ materiales: [{ proveedor: "Filamentos UY" }, { _bor
 assert.ok(!d.proveedorUsado({ materiales: [{ _borrado: true, proveedor: "Otro" }] }, "Otro"));
 assert.ok(d.materialUsado({ productos: [{ id: "1", ficha: { materiales: ["m1"] } }] }, "m1") && !d.materialUsado({ productos: [{ _borrado: true, ficha: { materiales: ["m2"] } }] }, "m2"));
 console.log("borrar ok");
+// Editar cantidades (V1.35): por renglón (el mismo producto en oferta y normal), no baja de lo cobrado, 0 saca, el descuento queda.
+{
+  const v = { items: [{ id: "1", precio: 80, cant: 1, oferta: true }, { id: "1", precio: 100, cant: 2 }, { id: "2", precio: 50, cant: 1 }, { id: "descuento", precio: -20, cant: 1 }], pagos: [{ monto: 150 }] };
+  const r = d.editarCantidades(v, { 1: 3, 2: 0 });
+  assert.deepStrictEqual(r.items.map((i) => [i.id, i.cant]), [["1", 1], ["1", 3], ["descuento", 1]]);
+  assert.deepStrictEqual(r.despues.map((i) => i.cant), [1, 3, 0, 1]);
+  assert.strictEqual(v.items[1].cant, 2); // no toca el pedido original
+  assert.ok(d.editarCantidades(v, { 0: 0, 1: 1, 2: 0 }).error); // 100 - 20 < 150 cobrado
+  assert.ok(d.editarCantidades(v, { 0: 0, 1: 0, 2: 0 }).error); // solo quedaría el descuento
+}
+console.log("editar pedido ok");

@@ -516,6 +516,17 @@ function mensajeDe(db, v, nombre, plata, extra = {}) {
   return m.activo ? armarMensaje(m.texto, v, nombre, plata, { ...NEGOCIO_BASE, ...(db.mensajes || []).find((x) => x.id === "negocio"), ...extra }) : "";
 }
 
+// Editar cantidades de un pedido ya hecho (V1.35). cants[n] = cantidad nueva del renglón n (0 = sacar; vacío = igual).
+// Por renglón y no por producto: un producto puede venir en dos renglones (oferta y precio normal). El descuento queda igual.
+// Límite simple: el total nuevo no puede quedar por debajo de lo ya cobrado (no se devuelve plata desde acá).
+function editarCantidades(v, cants) {
+  const items = v.items.map((i, n) => (cants[n] == null ? i : { ...i, cant: Math.max(Math.round(+cants[n] || 0), 0) }));
+  const quedan = items.filter((i) => i.cant > 0);
+  if (!quedan.some((i) => i.id !== DESCUENTO)) return { error: "El pedido tiene que tener al menos un producto." };
+  if (quedan.reduce((s, i) => s + i.precio * i.cant, 0) < cobrado(v)) return { error: "El total no puede quedar por debajo de lo que ya se cobró." };
+  return { items: quedan, antes: v.items, despues: items }; // antes[n] y despues[n] son el mismo renglón, para mover el stock
+}
+
 // --- Reparto: pedidos a domicilio asignados a un repartidor (v.reparto = { cuenta, orden, dir, tel, entregado }) ---
 // Entregado: el pedido pasa a "Entregado" (4). Deshacer lo vuelve a "Listo para entregar" (3). La misma cuenta está en api/src/index.js.
 const marcarEntrega = (v, entregado) => ({ ...v, estado: entregado ? 4 : Math.min(v.estado, 3),
@@ -544,6 +555,6 @@ function cajaSinBorde(px, w, h) {
   return { x: l + m, y: t + m, w: r - l + 1 - 2 * m, h: b - t + 1 - 2 * m };
 }
 
-if (typeof module !== "undefined") module.exports = { cajaSinBorde, vivo, productoUsado, clienteUsado, proveedorUsado, materialUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { editarCantidades, cajaSinBorde, vivo, productoUsado, clienteUsado, proveedorUsado, materialUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

@@ -535,7 +535,8 @@ function abrirDetalle(numero) {
       el("p", {}, el("b", { textContent: `Pasó a ${i18nEstado(v)}. ` }), "Avisale al cliente:"), el("p", { className: "sub chico", textContent: avisoEstado }),
       el("a", { className: "btn chico", href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(avisoEstado)}`, target: "_blank", rel: "noopener",
         textContent: "Avisarle por WhatsApp", onclick: () => { recienCambiado = null; setTimeout(() => abrirDetalle(v.numero), 300); } })) : "",
-    el("p", { className: "sub", textContent: `${fecha(v.fecha)} · ${tipoVenta(v)}${usuario(v.vendedor) ? ` · Vendió ${usuario(v.vendedor).nombre}` : ""} · ${v.entrega}` }),
+    el("p", { className: "sub detalle-cab", textContent: `${fecha(v.fecha)} · ${tipoVenta(v)}${usuario(v.vendedor) ? ` · Vendió ${usuario(v.vendedor).nombre}` : ""} · ${v.entrega}` },
+      puede("ventas feria") ? el("button", { type: "button", className: "btn sec chico", textContent: "Editar datos", onclick: () => abrirEditarPedido(v) }) : ""),
     el("h3", { textContent: "Estado" }), el("p", { className: "sub chico", textContent: "Tocá un paso para cambiarlo." }), pasos,
     el("div", { className: "detalle-grid" },
       el("div", {}, el("h3", { textContent: "Cliente" }), el("p", { textContent: c.nombre }),
@@ -555,6 +556,55 @@ function abrirDetalle(numero) {
     resenaDe(v.numero) ? el("div", { className: "resena-detalle" }, el("h3", { textContent: "Reseña del cliente" }), tarjetaResena(resenaDe(v.numero))) : "");
   if (!d.open) d.showModal();
 }
+
+// Editar un pedido ya llegado (V1.35): datos del cliente, entrega, nota y cantidades. Todo pasa por guardar(), así queda en la Auditoría.
+const fep = $("#f-editar-pedido");
+let pedidoEdit = null;
+// Las cantidades no se tocan en ventas de feria ni en pedidos entregados (ya salieron).
+const cantidadesFijas = (v) => v.origen === "feria" || v.estado >= 4;
+function abrirEditarPedido(v) {
+  pedidoEdit = v;
+  const c = cliente(v.cliente), [tipo, ...resto] = (v.entrega || "").split(" · ");
+  fep.reset(); $("#editar-pedido-error").textContent = "";
+  $("#d-editar-pedido-t").textContent = `Editar pedido N° ${v.numero}`;
+  for (const k of ["nombre", "whatsapp", "email"]) fep[k].value = c[k] || "";
+  if (![...fep.entrega.options].some((o) => o.value === tipo)) fep.entrega.append(el("option", { textContent: tipo }));
+  fep.entrega.value = tipo; fep.donde.value = resto.join(" · "); fep.nota.value = v.nota || "";
+  const fijas = cantidadesFijas(v);
+  $("#editar-items").replaceChildren(fijas ? el("p", { className: "sub chico", textContent: v.origen === "feria" ? "Las ventas de feria no cambian cantidades." : "El pedido ya se entregó: las cantidades no se cambian." }) : "",
+    ...v.items.map((i, n) => (i.id === DESCUENTO ? "" : el("label", { className: "editar-item" }, el("span", { textContent: i.nombre }),
+      el("input", { type: "number", min: 0, max: 999, step: 1, inputMode: "numeric", value: i.cant, dataset: { n }, disabled: fijas, ariaLabel: `Cantidad de ${i.nombre}` })))),
+    fijas ? "" : el("p", { className: "sub chico", textContent: "0 saca el producto del pedido. El total no puede quedar por debajo de lo que ya se cobró." }));
+  $("#d-editar-pedido").showModal();
+}
+fep.addEventListener("submit", (e) => {
+  if (e.submitter?.value !== "ok") return;
+  const v = pedidoEdit, error = (t) => { e.preventDefault(); $("#editar-pedido-error").textContent = t; };
+  const d = Object.fromEntries(["nombre", "whatsapp", "email", "donde", "nota"].map((k) => [k, fep[k].value.trim()]));
+  if (!d.nombre) return error("Poné el nombre del cliente.");
+  if (d.whatsapp && !/^\+?[0-9 ]{8,20}$/.test(d.whatsapp)) return error("El WhatsApp tiene que tener solo números (ej. 099 123 456).");
+  if (d.email && !fep.email.checkValidity()) return error("Revisá el correo.");
+  let cambio = null;
+  if (!cantidadesFijas(v)) {
+    cambio = editarCantidades(v, Object.fromEntries([...$("#editar-items").querySelectorAll("input")].map((x) => [x.dataset.n, x.value])));
+    if (cambio.error) return error(`${cambio.error} (${plata(cobrado(v), v.moneda)})`);
+  }
+  const c = db.clientes.find((x) => x.id === v.cliente);
+  if (c) Object.assign(c, { nombre: d.nombre, whatsapp: d.whatsapp, email: d.email });
+  Object.assign(v, { entrega: fep.entrega.value + (d.donde ? " · " + d.donde : ""), nota: d.nota });
+  if (cambio) {
+    v.items = cambio.items;
+    // Las ventas del panel descontaron stock al guardarse: se mueve la diferencia. Los pedidos de la tienda no lo tocan.
+    // shortcut: en pedidos de la tienda no se tocan las unidades en oferta; si hace falta, se corrigen en la ficha.
+    if (v.origen === "local") cambio.antes.forEach((i, n) => {
+      const p = productoDe(i.id), dif = cambio.despues[n].cant - i.cant;
+      if (p && dif > 0) restarStock(p, { ...i, cant: dif }); else if (p && dif < 0) devolverStock(p, { ...i, cant: -dif });
+    });
+  }
+  if (v.reparto && !v.reparto.entregado) Object.assign(v.reparto, { dir: dirReparto(v, c), tel: d.whatsapp });
+  guardar(); repintar(); abrirDetalle(v.numero);
+  avisar(`Pedido N° ${v.numero}: datos guardados.`);
+});
 
 // Solicitud de presupuesto (V1.32): productos sin precio pedidos desde la tienda. El precio acordado se carga en el detalle.
 const aCotizar = (v) => v.items.some((i) => i.cotizar && !i.precio);
@@ -1113,25 +1163,42 @@ PINTAR.tareas = () => {
     .sort((a, b) => (hechas ? b.hecha.localeCompare(a.hecha) : (a.para || "9").localeCompare(b.para || "9") || a.creada.localeCompare(b.creada)));
   const vencida = (t) => t.para && t.para < hoy();
   $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Cargó", ""], lista.map((t) => el("tr", {},
-    td(el("span", {}, el("b", { textContent: t.titulo }), t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
+    td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
+      t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
     td(t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "—", vencida(t) && !hechas ? "rojo" : ""),
     td(el("span", {}, t.creadaPor || "—", el("small", { textContent: hechas ? `Hecha por ${t.hechaPor || "—"} el ${fecha(t.hecha)}` : fecha(t.creada) }))),
-    td(puedo ? el("button", { type: "button", className: "btn sec chico", textContent: hechas ? "Volver a abrir" : "Hecha",
+    td(puedo ? el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar: ${t.titulo}`, onclick: () => abrirTarea(t) }),
+      el("button", { type: "button", className: "btn sec chico", textContent: hechas ? "Volver a abrir" : "Hecha",
       ariaLabel: `${hechas ? "Volver a abrir" : "Marcar hecha"}: ${t.titulo}`,
       onclick: () => { Object.assign(t, hechas ? { hecha: null, hechaPor: "" } : { hecha: new Date().toISOString(), hechaPor: cuentaActual().nombre }); guardar(); PINTAR.tareas();
-        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`); } }) : "", "num"))),
+        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`); } })) : "", "num"))),
   hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
   pintarTareasN();
 };
-$("#nueva-tarea").addEventListener("click", () => { $("#f-tarea").reset(); $("#tarea-error").textContent = ""; $("#d-tarea").showModal(); });
+// Nueva o editar (V1.35): la misma ventana; el cliente es opcional y sale de la lista de Clientes.
+let tareaEdit = null;
+function abrirTarea(t = null) {
+  tareaEdit = t;
+  const f = $("#f-tarea");
+  f.reset(); $("#tarea-error").textContent = "";
+  $("#d-tarea-t").textContent = t ? "Editar tarea" : "Nueva tarea";
+  const clientes = db.clientes.filter(vivo).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  // Quien no ve Clientes no tiene la lista: se conserva el que ya tenía la tarea.
+  const guardado = t?.cliente && !clientes.some((c) => c.id === t.cliente) ? [el("option", { value: t.cliente, textContent: "El cliente que ya tenía" })] : [];
+  f.cliente.replaceChildren(el("option", { value: "", textContent: "Sin cliente" }), ...guardado, ...clientes.map((c) => el("option", { value: c.id, textContent: c.nombre })));
+  if (t) for (const k of ["titulo", "tipo", "para", "detalle", "cliente"]) f[k].value = t[k] || "";
+  $("#d-tarea").showModal();
+}
+$("#nueva-tarea").addEventListener("click", () => abrirTarea());
 $("#f-tarea").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const f = e.target, titulo = f.titulo.value.trim();
   if (!titulo) { e.preventDefault(); $("#tarea-error").textContent = "Escribí qué hay que hacer."; return; }
-  db.tareas.push({ id: "t" + Date.now().toString(36), titulo, tipo: f.tipo.value, para: f.para.value, detalle: f.detalle.value.trim(),
-    creadaPor: cuentaActual().nombre, creada: new Date().toISOString(), hecha: null });
+  const datos = { titulo, tipo: f.tipo.value, para: f.para.value, detalle: f.detalle.value.trim(), cliente: f.cliente.value };
+  if (tareaEdit) Object.assign(tareaEdit, datos);
+  else db.tareas.push({ id: "t" + Date.now().toString(36), ...datos, creadaPor: cuentaActual().nombre, creada: new Date().toISOString(), hecha: null });
   guardar(); PINTAR.tareas();
-  avisar("Tarea guardada. Al resto del equipo le llega el aviso.");
+  avisar(tareaEdit ? "Tarea guardada." : "Tarea guardada. Al resto del equipo le llega el aviso.");
 });
 
 // --- Reparto: rutas de entrega por repartidor (usuario con cuenta del panel) ---

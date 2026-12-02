@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.35 · 2026-12-02
+- Panel, **Tareas pendientes**: cada tarea tiene el botón **Editar** (qué hay que hacer, tipo, fecha, detalle). Se le puede **asociar un cliente** de la lista de Clientes (opcional); el nombre se ve debajo de la tarea.
+- Panel, **Ventas y pedidos**: en el detalle del pedido, el botón **Editar datos** deja cambiar nombre, WhatsApp y correo del cliente (se cambian en su ficha), la entrega y la dirección o punto de retiro, la nota y las cantidades (0 saca el producto).
+- Límite de las cantidades: el total no puede quedar por debajo de lo que ya se cobró, y no se cambian en ventas de feria ni en pedidos entregados. En ventas hechas en el panel el stock se ajusta por la diferencia. Si el pedido estaba en una ruta de reparto, se actualizan la dirección y el WhatsApp.
+- Todos los cambios quedan en la **Auditoría**.
+
 ## V1.34 · 2026-12-02
 - **Unidades en oferta**: un descuento que vale solo para el stock que hay hoy. En la ficha del producto se carga el precio de oferta y cuántas unidades (vacío = todo el stock listo). Para varios a la vez: Productos > marcar > Cambiar precios > "Poner en oferta el stock que hay hoy" (% de descuento) o "Quitar la oferta".
 - Cada venta (tienda, panel y feria) descuenta esas unidades; cuando llegan a 0 vuelve solo el precio normal. El stock que se carga después entra sin oferta. Si se resta stock a mano por debajo de las unidades en oferta, la oferta baja también.
