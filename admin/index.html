@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.33">
-  <link rel="stylesheet" href="admin.css?v=1.33">
-  <script src="../tema.js?v=1.33"></script>
+  <link rel="icon" href="../favicon.png?v=1.35">
+  <link rel="stylesheet" href="admin.css?v=1.35">
+  <script src="../tema.js?v=1.35"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -618,7 +618,8 @@
       <label>Qué hay que hacer <input name="titulo" required maxlength="100" placeholder="Ej. Imprimir 3 llaveros de Pikachu"></label>
       <label>Tipo <select name="tipo"><option>Impresión</option><option>Enviar modelo</option><option>Otro</option></select></label>
       <label>Para cuándo (opcional) <input name="para" type="date"></label>
-      <label>Detalle (opcional) <input name="detalle" maxlength="300" placeholder="Color, cliente, medidas…"></label>
+      <label>Cliente (opcional) <select name="cliente"></select></label>
+      <label>Detalle (opcional) <input name="detalle" maxlength="300" placeholder="Color, medidas…"></label>
     </div>
     <p class="error" id="tarea-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
@@ -637,6 +638,24 @@
   <form method="dialog">
     <header><h2 id="d-detalle-t">Pedido</h2><span id="detalle-imp"></span><button class="x" value="cancel" aria-label="Cerrar">×</button></header>
     <div id="detalle-cuerpo"></div>
+  </form>
+</dialog>
+
+<dialog id="d-editar-pedido" class="ventana" aria-labelledby="d-editar-pedido-t">
+  <form method="dialog" id="f-editar-pedido" novalidate>
+    <header><h2 id="d-editar-pedido-t">Editar pedido</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div class="campos">
+      <p class="sub chico todo">Nombre, WhatsApp y correo se cambian en la ficha del cliente: se ven en todos sus pedidos.</p>
+      <label>Nombre del cliente <input name="nombre" maxlength="80" required></label>
+      <label>WhatsApp <input name="whatsapp" maxlength="20" inputmode="tel"></label>
+      <label class="todo">Correo (opcional) <input name="email" type="email" maxlength="120"></label>
+      <label>Entrega <select name="entrega"><option>Retiro coordinado</option><option>Envío por agencia</option><option>En la feria</option></select></label>
+      <label>Dirección o punto de retiro <input name="donde" maxlength="160" placeholder="Ej.: Shopping Tres Cruces"></label>
+      <label class="todo">Nota (opcional) <textarea name="nota" maxlength="1000" rows="2"></textarea></label>
+      <fieldset class="todo editar-items"><legend>Cantidades</legend><div id="editar-items"></div></fieldset>
+    </div>
+    <p class="error" id="editar-pedido-error" aria-live="polite"></p>
+    <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar cambios</button></footer>
   </form>
 </dialog>
 
@@ -990,11 +1009,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.33"></script>
-<script src="../productos.js?v=1.33"></script>
-<script src="../catalogo.js?v=1.33"></script>
-<script src="datos.js?v=1.33"></script>
-<script src="excel.js?v=1.33"></script>
-<script src="admin.js?v=1.33"></script>
+<script src="../config.js?v=1.35"></script>
+<script src="../productos.js?v=1.35"></script>
+<script src="../catalogo.js?v=1.35"></script>
+<script src="datos.js?v=1.35"></script>
+<script src="excel.js?v=1.35"></script>
+<script src="admin.js?v=1.35"></script>
 </body>
 </html>

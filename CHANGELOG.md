@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.35 · 2026-12-02
+- Panel, **Tareas pendientes**: cada tarea tiene el botón **Editar** (qué hay que hacer, tipo, fecha, detalle). Se le puede **asociar un cliente** de la lista de Clientes (opcional); el nombre se ve debajo de la tarea.
+- Panel, **Ventas y pedidos**: en el detalle del pedido, el botón **Editar datos** deja cambiar nombre, WhatsApp y correo del cliente (se cambian en su ficha), la entrega y la dirección o punto de retiro, la nota y las cantidades (0 saca el producto).
+- Límite de las cantidades: el total no puede quedar por debajo de lo que ya se cobró, y no se cambian en ventas de feria ni en pedidos entregados. En ventas hechas en el panel el stock se ajusta por la diferencia. Si el pedido estaba en una ruta de reparto, se actualizan la dirección y el WhatsApp.
+- Todos los cambios quedan en la **Auditoría**.
+
 ## V1.33 · 2026-12-02
 - Tienda, menú de categorías: **Ideas personalizadas** va al final, separada por una línea y en color naranja (en modo claro y oscuro).
 
