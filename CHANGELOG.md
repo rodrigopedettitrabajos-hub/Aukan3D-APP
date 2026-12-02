@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.38 · 2026-12-02
+- Panel: el estado que antes se llamaba "Seña pagada" ahora es **A imprimir**. Cuando llega el pago (seña o total), el pedido queda **A imprimir**, no en impresión, porque no todo lo que llega se imprime enseguida. Pasa a **En impresión** recién cuando alguien toca **Empezar** en Tareas pendientes (o el paso en el detalle).
+- En Tareas pendientes, la columna Tipo dice el estado real del pedido: "A imprimir" o "En impresión".
+- Lo pagado se sigue viendo en Pagos y Saldo del pedido. La tienda le sigue mostrando al cliente "Seña pagada" / "Pagado".
+
 ## V1.37 · 2026-12-02
 - Panel, **Tareas pendientes**: la columna **Para** dice a quién del equipo le toca (la lista de Usuarios y comisiones). Si está vacía muestra el botón **Asignar tarea**; al tocarlo se elige la persona y se guarda sola. Tocando el nombre se cambia o se deja sin asignar.
 - Sirve para las tareas y para los pedidos para imprimir. La fecha "Para cuándo" de una tarea se ve abajo del nombre (en rojo si ya pasó).

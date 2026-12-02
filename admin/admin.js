@@ -313,7 +313,7 @@ const repintar = () => { const v = location.hash.slice(1);
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
 const VISTOS = PRUEBAS ? "aukan_vistos_pruebas" : "aukan_vistos"; // los números se repiten entre la base real y la de pruebas
 const vistos = new Set(leerJson(VISTOS, []).map(String));
-// Recibido o ya pagado: con Mercado Pago el pedido llega al panel recién cuando se acredita (en Seña pagada o Pagado).
+// Recibido o ya pagado: con Mercado Pago el pedido llega al panel recién cuando se acredita (en A imprimir).
 const llegoPagado = (v) => v.estado === 1 && v.pagos.length && v.pagos.every((p) => p.mp);
 // Solo los de la última semana: los viejos sin abrir no son "nuevos" y dejaban la campana trabada en 99+.
 const nuevos = () => { const desde = Date.now() - 7 * 86400_000;
@@ -371,9 +371,9 @@ async function suscribirPanel() {
 }
 
 // --- Piezas comunes ---
-// "Pagado" en vez de "Seña pagada" si se pagó todo de una o si ya no queda saldo.
+// Si se pagó todo (de una o sin saldo): el mensaje al cliente dice "Pagado" en vez de "Seña".
 const pagadoTodo = (v) => !aCotizar(v) && (!v.sena || !saldo(v));
-const nombreEstado = (v) => (v.estado === 1 && pagadoTodo(v) ? "Pagado" : ESTADOS[v.estado]);
+const nombreEstado = (v) => ESTADOS[v.estado];
 const pastilla = (v) => el("span", { className: `pill e${v.estado}`, textContent: nombreEstado(v) });
 const kpi = (titulo, valor, pista, tono = "") => el("div", { className: "kpi" },
   el("p", { textContent: titulo }), el("strong", { className: tono, textContent: valor }), pista ? el("small", { textContent: pista }) : "");
@@ -516,7 +516,7 @@ const botonesImp = (numero, extra) => el("span", { className: "imp-formatos" },
 // Link a "Historial de compras" de la tienda, donde el cliente deja la reseña de un pedido entregado.
 const LINK_RESENA = new URL("../#historial", location.href).href;
 const mensajeEstado = (v, nombre) => mensajeDe(db, v, nombre, plata, { resena: LINK_RESENA }); // textos editables en la pantalla Mensajes
-const i18nEstado = (v) => (v.estado === 1 && pagadoTodo(v) ? "Pagado" : ESTADOS[v.estado]);
+const i18nEstado = (v) => ESTADOS[v.estado];
 let recienCambiado = null; // { numero, estado }: muestra "Avisarle por WhatsApp" después de cambiar el estado
 // Detalle de una venta: estado, pagos, WhatsApp.
 function abrirDetalle(numero) {
@@ -526,7 +526,7 @@ function abrirDetalle(numero) {
   $("#detalle-imp").replaceChildren(botonesImp(v.numero));
   const pasos = el("ol", { className: "pasos" }, ...ESTADOS.map((e, i) => el("li", {},
     el("button", { type: "button", className: i < v.estado ? "hecho" : i === v.estado ? "actual" : "", ariaCurrent: i === v.estado ? "step" : null,
-      textContent: i === 1 && pagadoTodo(v) ? "Pagado" : e, onclick: () => cambiarEstado(v, i) }))));
+      textContent: e, onclick: () => cambiarEstado(v, i) }))));
   const msg = `¡Hola, ${c.nombre.split(" ")[0]}! Te escribimos de Aukan3D por tu pedido N° ${v.numero}: ${ESTADOS[v.estado].toLowerCase()}.`
     + (saldo(v) ? ` Saldo a pagar: ${plata(saldo(v), v.moneda)}.` : "");
   const avisoEstado = recienCambiado?.numero === v.numero && recienCambiado.estado === v.estado ? mensajeEstado(v, c.nombre.split(" ")[0]) : "";
@@ -1187,7 +1187,7 @@ PINTAR.tareas = () => {
   const vencida = (t) => t.para && t.para < hoy();
   const pedidos = hechas ? [] : paraImprimir().map((v) => el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
-      el("small", { textContent: productosDe(v) }))), td(v.estado === 2 ? "En impresión" : "Impresión"),
+      el("small", { textContent: productosDe(v) }))), td(ESTADOS[v.estado]),
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fecha(v.fecha) }))),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: "btn sec chico", textContent: v.estado < 2 ? "Empezar" : "Impreso",
