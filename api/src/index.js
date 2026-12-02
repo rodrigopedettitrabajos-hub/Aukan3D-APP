@@ -318,17 +318,19 @@ async function nuevoPedido(req, env) {
   if (!(await pasaLimite(env, "ped:" + (req.headers.get("CF-Connecting-IP") || ""), 20, 600_000))) return json({ ok: false, error: "limite" }, 429); // con otro WhatsApp cada vez
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > MAX_ITEMS) return json({ ok: false, error: "items" }, 400);
 
+  // Solicitud de presupuesto (V1.32): productos sin precio ("Ideas personalizadas"). Entra sin pago y el precio se carga en el panel.
+  const presupuesto = body.presupuesto === true;
   // Precios desde la base, nunca desde el navegador.
   const catalogo = new Map((await docs(env, "productos")).filter((p) => !p._borrado).map((p) => [String(p.id), p]));
   const items = [];
   for (const i of body.items) {
     const p = catalogo.get(String(i.id));
     const cant = Math.min(Math.max(parseInt(i.cant, 10) || 0, 1), MAX_CANT);
-    if (!p || !p.activo || !(p.precio > 0)) return json({ ok: false, error: "producto" }, 400);
-    items.push({ id: String(p.id), nombre: String(p.nombre).slice(0, 120), precio: p.precio, cant });
+    if (!p || !p.activo || (p.precio > 0) === presupuesto) return json({ ok: false, error: "producto" }, 400); // sin mezclar con precio y a cotizar
+    items.push({ id: String(p.id), nombre: String(p.nombre).slice(0, 120), precio: presupuesto ? 0 : p.precio, cant, ...(presupuesto ? { cotizar: true } : {}) });
   }
   let cupon = null;
-  if (body.cupon) {
+  if (body.cupon && !presupuesto) {
     const r = await cuponValido(env, body.cupon);
     if (!r.cupon) return json({ ok: false, error: "cupon", motivo: r.error }, 400);
     const d = descuentoDe(r.cupon, items.reduce((s, i) => s + i.precio * i.cant, 0));
@@ -348,12 +350,12 @@ async function nuevoPedido(req, env) {
     await guardarDoc(env, "clientes", cli.id, cli, ahora).run();
   }
   const numero = await contador(env);
-  const pago = await linkPago(env, sena ? [{ title: `Seña 50% pedido AUKAN-${numero}`, quantity: 1, unit_price: aPagar, currency_id: "UYU" }]
+  const pago = presupuesto ? "" : await linkPago(env, sena ? [{ title: `Seña 50% pedido AUKAN-${numero}`, quantity: 1, unit_price: aPagar, currency_id: "UYU" }]
     : cupon ? [{ title: `Pedido AUKAN-${numero}`, quantity: 1, unit_price: total, currency_id: "UYU" }] // Mercado Pago no acepta renglones negativos
     : items.map((i) => ({ title: i.nombre, quantity: i.cant, unit_price: i.precio, currency_id: "UYU" })), referencia(env, numero), volverATienda(env));
   const entrega = limpio(c.entrega, 40) + (c.envio ? " · " + limpio(c.envio, 160) : "");
   const venta = { numero: String(numero), fecha: new Date(ahora).toISOString(), origen: "web", cliente: cli.id, vendedor: "", moneda: "UYU", items, pagos: [],
-    estado: 0, sena, entrega, nota: limpio(c.comentario, 500), pago, ...(cupon ? { cupon } : {}) };
+    estado: 0, sena, entrega, nota: limpio(c.comentario, presupuesto ? 1000 : 500), pago, ...(cupon ? { cupon } : {}), ...(presupuesto ? { presupuesto: true } : {}) };
   // Con link de Mercado Pago el pedido espera el pago: no aparece en el panel hasta que Mercado Pago avisa que se acreditó.
   // Sin link (no hay credencial o Mercado Pago no respondió) entra igual, para no perderlo, y el pago se coordina.
   if (pago) venta.espera = true;

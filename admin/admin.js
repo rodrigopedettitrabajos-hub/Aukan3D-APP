@@ -367,7 +367,7 @@ async function suscribirPanel() {
 
 // --- Piezas comunes ---
 // "Pagado" en vez de "Seña pagada" si se pagó todo de una o si ya no queda saldo.
-const pagadoTodo = (v) => !v.sena || !saldo(v);
+const pagadoTodo = (v) => !aCotizar(v) && (!v.sena || !saldo(v));
 const nombreEstado = (v) => (v.estado === 1 && pagadoTodo(v) ? "Pagado" : ESTADOS[v.estado]);
 const pastilla = (v) => el("span", { className: `pill e${v.estado}`, textContent: nombreEstado(v) });
 const kpi = (titulo, valor, pista, tono = "") => el("div", { className: "kpi" },
@@ -393,7 +393,7 @@ function filaVenta(v, extra = []) {
   const tr = el("tr", { className: "clic", tabIndex: 0, ariaLabel: `Abrir pedido ${v.numero}` },
     td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: tipoVenta(v) }))),
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
-    td(el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
+    td(aCotizar(v) ? el("span", { className: "pill e0", textContent: "A cotizar" }) : el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
     td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, pastilla(v), ...opsMp(v)) : pastilla(v)), ...extra);
   tr.addEventListener("click", (e) => { if (!e.target.closest("button, a")) abrirDetalle(v.numero); });
   tr.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === tr) abrirDetalle(v.numero); });
@@ -539,15 +539,31 @@ function abrirDetalle(numero) {
       el("div", {}, el("h3", { textContent: "Pagos" }),
         ...(v.pagos.length ? v.pagos.map((p) => el("p", { className: "linea", textContent: `${fecha(p.fecha)} · ${medio(p.medio)}` }, p.mp ? opMp(p.mp) : "", el("b", { textContent: plata(p.monto, v.moneda) })))
           : [el("p", { className: "sub", textContent: "Todavía no pagó nada." })]),
-        el("p", { className: "linea total-linea", textContent: "Saldo" }, el("b", { className: saldo(v) ? "ambar" : "verde", textContent: saldo(v) ? plata(saldo(v), v.moneda) : "Pagado" })),
+        el("p", { className: "linea total-linea", textContent: "Saldo" }, el("b", { className: saldo(v) || aCotizar(v) ? "ambar" : "verde", textContent: aCotizar(v) ? "Falta el precio" : saldo(v) ? plata(saldo(v), v.moneda) : "Pagado" })),
         saldo(v) ? el("div", { className: "acciones-pago" }, el("button", { type: "button", className: "btn chico", textContent: "Registrar pago", onclick: () => abrirPago(numero) }),
           API ? el("button", { type: "button", className: "btn sec chico", textContent: "Cobrar con QR", onclick: () => abrirQr(numero) }) : "") : "")),
     el("h3", { textContent: "Productos" }),
-    el("table", { className: "tabla" }, el("tbody", {}, ...v.items.map((i) => el("tr", {}, td(`${i.cant} x ${i.nombre}`), td(plata(i.precio * i.cant, v.moneda), "num")))),
+    aCotizar(v) ? el("p", { className: "sub chico", textContent: "Solicitud de presupuesto desde la tienda: el cliente no pagó nada. Cuando acuerden el precio por WhatsApp, cargalo acá (precio por unidad) y después cobrá como cualquier pedido." }) : "",
+    el("table", { className: "tabla" }, el("tbody", {}, ...v.items.map((i) => el("tr", {}, td(`${i.cant} x ${i.nombre}`), i.cotizar ? td(precioACotizar(v, i), "num") : td(plata(i.precio * i.cant, v.moneda), "num")))),
       el("tfoot", {}, el("tr", {}, td("Total"), td(plata(totalVenta(v), v.moneda), "num")))),
     v.nota ? el("p", { className: "nota", textContent: `Nota: ${v.nota}` }) : "",
     resenaDe(v.numero) ? el("div", { className: "resena-detalle" }, el("h3", { textContent: "Reseña del cliente" }), tarjetaResena(resenaDe(v.numero))) : "");
   if (!d.open) d.showModal();
+}
+
+// Solicitud de presupuesto (V1.32): productos sin precio pedidos desde la tienda. El precio acordado se carga en el detalle.
+const aCotizar = (v) => v.items.some((i) => i.cotizar && !i.precio);
+function precioACotizar(v, i) {
+  const campo = el("input", { type: "number", min: 1, step: 1, inputMode: "numeric", value: i.precio || "", className: "precio-cotizar", ariaLabel: `Precio por unidad de ${i.nombre}`, placeholder: "Precio c/u" });
+  const listo = () => {
+    const n = Math.round(+campo.value);
+    if (!(n > 0)) return avisar("Poné el precio por unidad (un número mayor que 0).");
+    const antes = i.precio; i.precio = n; guardar(); repintar(); abrirDetalle(v.numero);
+    avisar(`Pedido N° ${v.numero}: precio cargado, total ${plata(totalVenta(v), v.moneda)}.`, () => { i.precio = antes; guardar(); repintar(); if ($("#d-detalle").open) abrirDetalle(v.numero); });
+  };
+  campo.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); listo(); } });
+  return el("span", { className: "cotizar" }, i.precio ? el("small", { textContent: plata(i.precio * i.cant, v.moneda) }) : "", campo,
+    el("button", { type: "button", className: "btn chico", textContent: i.precio ? "Cambiar" : "Guardar precio", onclick: listo }));
 }
 
 // Reseñas que dejan los clientes desde la tienda (una por pedido entregado).

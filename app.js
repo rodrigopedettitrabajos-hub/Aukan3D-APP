@@ -311,8 +311,7 @@ function tarjeta(p) {
       (() => { const t = resumenResenas(resenasDe(p)); return t ? el("span", { className: "card-estrellas", ariaLabel: `${coma(t.prom)} de 5 estrellas, ${t.n} ${t.n === 1 ? "reseña" : "reseñas"}`, textContent: `★ ${coma(t.prom)} (${t.n})` }) : ""; })(),
       el("div", { className: "row" },
         el("strong", { className: "precio", textContent: precioTexto(p) }),
-        p.precio ? control(p)
-          : el("a", { className: "add", href: waConsulta(p), target: "_blank", rel: "noopener", textContent: "Consultar" }))));
+        p.precio ? control(p) : botonPedir(p, "Pedir"))));
 }
 
 // Entrega inmediata (hay stock hecho) o a pedido con "Avisame".
@@ -388,9 +387,42 @@ function carrusel(p) {
 
 function pintarDetalle() {
   if (!enDetalle) return;
-  $("#detalle-control").replaceChildren(enDetalle.precio ? control(enDetalle, "d")
-    : el("a", { className: "add", href: waConsulta(enDetalle), target: "_blank", rel: "noopener", textContent: "Consultar por WhatsApp" }));
+  $("#detalle-control").replaceChildren(enDetalle.precio ? control(enDetalle, "d") : botonPedir(enDetalle, "Pedir a medida"));
 }
+
+// Productos sin precio (Ideas personalizadas, V1.32): "Pedir" abre una solicitud que llega al panel sin pago;
+// el precio se arregla por WhatsApp y se carga en el pedido. No pasan por el carrito, así no se mezclan con lo que se paga ya.
+// Sin servidor queda el WhatsApp de siempre.
+const botonPedir = (p, texto) => cfg.pedidosUrl
+  ? el("button", { className: "add", type: "button", textContent: texto, ariaLabel: `Pedir ${p.nombre}`, onclick: () => abrirSolicitud(p) })
+  : el("a", { className: "add", href: waConsulta(p), target: "_blank", rel: "noopener", textContent: "Consultar" });
+let pidiendo = null;
+function abrirSolicitud(p) {
+  pidiendo = p;
+  const f = $("#f-solicitud"), yo = sesion();
+  f.reset(); f.nombre.value = yo?.nombre || ""; f.whatsapp.value = yo?.whatsapp || "";
+  $("#solicitud-titulo").textContent = p.nombre;
+  $("#solicitud-alta").hidden = false; $("#solicitud-listo").hidden = true; $("#solicitud-error").textContent = "";
+  $("#solicitud").showModal();
+}
+$("#solicitud-cerrar").addEventListener("click", () => $("#solicitud").close());
+$("#f-solicitud").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, b = $("#solicitud-enviar"), err = $("#solicitud-error");
+  if (!f.reportValidity() || !pidiendo) return;
+  const d = Object.fromEntries(new FormData(f));
+  b.disabled = true; b.textContent = "Enviando…"; err.textContent = "";
+  let r = {};
+  try {
+    r = await (await fetch(cfg.pedidosUrl, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ presupuesto: true,
+      cliente: { nombre: d.nombre, whatsapp: d.whatsapp, comentario: d.comentario, web: d.web, entrega: "A coordinar" }, items: [{ id: pidiendo.id, cant: d.cant }] }) })).json();
+  } catch { /* sin conexión */ }
+  b.disabled = false; b.textContent = "Enviar solicitud";
+  if (!r.ok) { err.textContent = r.error === "limite" ? "Mandaste varias seguidas. Esperá unos minutos y probá de nuevo." : r.error === "datos" ? "Revisá tu nombre y tu WhatsApp." : "No pudimos enviarla. Probá de nuevo o escribinos por WhatsApp."; return; }
+  $("#solicitud-alta").hidden = true; $("#solicitud-listo").hidden = false;
+  $("#solicitud-estado").textContent = `¡Listo! Recibimos tu solicitud N° ${r.numero}. Te escribimos al ${d.whatsapp} con el precio.`;
+  $("#solicitud-wa").href = waLink(`¡Hola! Te mando la referencia para mi solicitud N° ${r.numero} (${pidiendo.nombre}).`);
+});
 
 // 1 … 4 5 6 … 17: primera, última y las vecinas de la actual.
 function numerosPagina(actual, total) {

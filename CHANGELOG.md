@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.32 · 2026-12-02
+- Tienda: los productos sin precio (**Ideas personalizadas**) tienen el botón **Pedir**. Abre un formulario corto (qué querés, cantidad, nombre y WhatsApp) y la solicitud llega al panel **sin pago**. Al terminar, un botón manda la foto de referencia por WhatsApp. No pasan por el carrito, así no se mezclan con productos que se pagan en el momento.
+- Panel: esas solicitudes se ven como **A cotizar**. En el detalle del pedido se carga el precio acordado (por unidad) y después se cobra como cualquier pedido (Registrar pago o Cobrar con QR).
+
 ## V1.31 · 2026-12-02
 - Panel, Productos: el botón **Modo edición** tiene un borde blanco (oscuro en modo claro) para distinguirlo de los demás.
 
