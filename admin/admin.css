@@ -404,6 +404,8 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-ventas th:nth-child(2), .t-ventas td:nth-child(2), .t-ventas th:nth-child(5), .t-ventas td:nth-child(5) { display: none; }
   .t-tareas th:nth-child(2), .t-tareas td:nth-child(2), .t-tareas th:nth-child(4), .t-tareas td:nth-child(4) { display: none; }
   .t-tareas td, .t-tareas th { padding-inline: 8px; }
+  .t-tareas .acciones { flex-direction: column; align-items: stretch; }
+  .t-tareas .para .btn { white-space: normal; text-align: center; }
   .t-dist th:nth-child(2), .t-dist td:nth-child(2), .t-dist th:nth-child(4), .t-dist td:nth-child(4) { display: none; }
   .t-dist td, .t-dist th { padding-inline: 8px; }
   .t-eventos th:nth-child(2), .t-eventos td:nth-child(2) { display: none; }
@@ -781,3 +783,6 @@ legend { padding: 0 6px; font-weight: 600; }
 .editar-items legend { padding: 0; margin-bottom: 6px; }
 .editar-item { display: flex; color: var(--ink); align-items: center; justify-content: space-between; gap: 12px; }
 .editar-item input { width: 84px; text-align: right; }
+/* V1.37: columna Para (a quién le toca) */
+.tabla .para { display: grid; justify-items: start; gap: 2px; }
+.tabla .para .link { font-weight: 600; color: var(--ink); }
