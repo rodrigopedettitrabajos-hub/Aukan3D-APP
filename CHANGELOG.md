@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.36 · 2026-12-02
+- Panel, **Tareas pendientes**: cada pedido pagado (con seña o total) aparece solo como **"Imprimir pedido N° …"**, arriba de todo, con el cliente y los productos. No hay que cargar la tarea a mano.
+- Botones: **Empezar** pasa el pedido a "En impresión" e **Impreso** a "Listo para entregar" (y ofrece avisarle al cliente por WhatsApp). Ahí sale de Tareas. **Ver pedido** abre el detalle.
+- El número rojo de Tareas pendientes y el aviso del Panel principal cuentan también estos pedidos. Las ventas de feria no entran (ya se entregan en el momento).
+
 ## V1.35 · 2026-12-02
 - Panel, **Tareas pendientes**: cada tarea tiene el botón **Editar** (qué hay que hacer, tipo, fecha, detalle). Se le puede **asociar un cliente** de la lista de Clientes (opcional); el nombre se ve debajo de la tarea.
 - Panel, **Ventas y pedidos**: en el detalle del pedido, el botón **Editar datos** deja cambiar nombre, WhatsApp y correo del cliente (se cambian en su ficha), la entrega y la dirección o punto de retiro, la nota y las cantidades (0 saca el producto).

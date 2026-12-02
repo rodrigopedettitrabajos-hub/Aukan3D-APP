@@ -414,7 +414,7 @@ const celdaComprobante = (v) => td(el("span", { className: "imp-formatos" }, bot
 // Avisos del día a día arriba del panel principal: enlaces a la pantalla donde se resuelven.
 function pintarAlertas() {
   const a = [];
-  const tareas = porHacer().length;
+  const tareas = porHacer().length + paraImprimir().length;
   if (tareas) a.push([`${plural(tareas, "tarea")} por hacer (impresiones, modelos para mandar).`, "#tareas", "Ver"]);
   if (puede("productos")) {
     const listos = db.avisos.filter((x) => !x._borrado && !x.avisado && productoDe(x.producto)?.stock > 0).length;
@@ -1154,7 +1154,11 @@ PINTAR.feria = () => {
 // --- Tareas pendientes (impresiones, modelos para mandar): las carga cualquiera del equipo y al resto le llega el aviso ---
 const escribeTareas = () => ["ventas", "feria", "pendientes", "productos"].some(puede); // igual que el servidor
 const porHacer = () => db.tareas.filter((t) => !t._borrado && !t.hecha);
-function pintarTareasN() { const n = porHacer().length; $("#tareas-n").hidden = !n; $("#tareas-n").textContent = String(n); }
+// V1.36: cada pedido con algo cobrado y sin terminar es una impresión por hacer. Sale de Ventas (no se copia), así no se duplica:
+// "Empezar" lo pasa a En impresión e "Impreso" a Listo para entregar.
+const paraImprimir = () => db.ventas.filter((v) => !v._borrado && v.origen !== "feria" && v.estado < 3 && cobrado(v) > 0)
+  .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+function pintarTareasN() { const n = porHacer().length + paraImprimir().length; $("#tareas-n").hidden = !n; $("#tareas-n").textContent = String(n); }
 $("#tareas-filtro").addEventListener("input", () => PINTAR.tareas());
 PINTAR.tareas = () => {
   const hechas = $("#tareas-filtro").value === "hechas", puedo = escribeTareas();
@@ -1162,7 +1166,14 @@ PINTAR.tareas = () => {
   const lista = db.tareas.filter((t) => !t._borrado && !!t.hecha === hechas)
     .sort((a, b) => (hechas ? b.hecha.localeCompare(a.hecha) : (a.para || "9").localeCompare(b.para || "9") || a.creada.localeCompare(b.creada)));
   const vencida = (t) => t.para && t.para < hoy();
-  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Cargó", ""], lista.map((t) => el("tr", {},
+  const pedidos = hechas ? [] : paraImprimir().map((v) => el("tr", { className: "tarea-pedido" },
+    td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
+      el("small", { textContent: productosDe(v) }))), td(v.estado === 2 ? "En impresión" : "Impresión"),
+    td("—"), td(el("span", {}, tipoVenta(v), el("small", { textContent: fecha(v.fecha) }))),
+    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
+      puede("ventas pendientes") ? el("button", { type: "button", className: "btn sec chico", textContent: v.estado < 2 ? "Empezar" : "Impreso",
+        ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : ""), "num")));
+  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Cargó", ""], [...pedidos, ...lista.map((t) => el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
     td(t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "—", vencida(t) && !hechas ? "rojo" : ""),
@@ -1171,7 +1182,7 @@ PINTAR.tareas = () => {
       el("button", { type: "button", className: "btn sec chico", textContent: hechas ? "Volver a abrir" : "Hecha",
       ariaLabel: `${hechas ? "Volver a abrir" : "Marcar hecha"}: ${t.titulo}`,
       onclick: () => { Object.assign(t, hechas ? { hecha: null, hechaPor: "" } : { hecha: new Date().toISOString(), hechaPor: cuentaActual().nombre }); guardar(); PINTAR.tareas();
-        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`); } })) : "", "num"))),
+        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`); } })) : "", "num")))],
   hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
   pintarTareasN();
 };
