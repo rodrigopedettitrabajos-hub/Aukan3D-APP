@@ -263,6 +263,10 @@ function control(p, pre = "") {
 }
 
 const precioTexto = (p) => (p.precio ? pesos(p.precio) : "Consultar");
+// Oferta (V1.34): precio de antes tachado y cuántas unidades quedan con descuento.
+const precioNodos = (p) => (quedanEnOferta(p) ? [el("s", { className: "antes" }, el("span", { className: "sr", textContent: "Antes " }), pesos(p.precio)), " ",
+  el("span", { className: "sr", textContent: "Ahora " }), pesos(p.oferta.precio)] : [precioTexto(p)]);
+const etiquetaOferta = (p, corto) => { const n = quedanEnOferta(p); return n ? el("span", { className: "card-oferta", textContent: corto ? `${n} con descuento` : n === 1 ? "Queda 1 con descuento" : `Quedan ${n} con descuento` }) : ""; };
 const waConsulta = (p) => waLink(`¡Hola, Aukan3D! Quiero consultar por: ${p.nombre}`);
 
 // Reseñas de clientes (llegan con /api/tienda): estrellas por producto, en el detalle y en el inicio.
@@ -311,9 +315,10 @@ function tarjeta(p) {
       el("span", { className: "sub", textContent: p.subcategoria || p.categoria }),
       el("h3", { textContent: p.nombre }),
       listos.has(p.id) ? el("span", { className: "card-listo", textContent: "Listo para entregar" }) : "",
+      etiquetaOferta(p, true), // corto: en la tarjeta del celular no entra la frase entera
       (() => { const t = resumenResenas(resenasDe(p)); return t ? el("span", { className: "card-estrellas", ariaLabel: `${coma(t.prom)} de 5 estrellas, ${t.n} ${t.n === 1 ? "reseña" : "reseñas"}`, textContent: `★ ${coma(t.prom)} (${t.n})` }) : ""; })(),
       el("div", { className: "row" },
-        el("strong", { className: "precio", textContent: precioTexto(p) }),
+        el("strong", { className: "precio" }, ...precioNodos(p)),
         p.precio ? control(p) : botonPedir(p, "Pedir"))));
 }
 
@@ -331,7 +336,7 @@ function abrirDetalle(p) {
   $("#detalle-foto").replaceChildren(...carrusel(p));
   $("#detalle-sub").textContent = [p.categoria, p.subcategoria].filter(Boolean).join(" · ");
   $("#detalle-nombre").textContent = p.nombre;
-  $("#detalle-precio").textContent = precioTexto(p);
+  $("#detalle-precio").replaceChildren(...precioNodos(p), etiquetaOferta(p));
   $("#detalle-datos").textContent = [p.tamano, p.material].filter(Boolean).join(" · ");
   $("#detalle-ficha").hidden = !p.ficha?.length; $("#detalle-ficha").open = false;
   $("#detalle-ficha-lista").replaceChildren(...(p.ficha || []).map((t) => el("li", { textContent: t })));
@@ -471,8 +476,10 @@ function pintar() {
   pintarCarrito();
 }
 
+// Un renglón por precio: si parte va en oferta, el mismo producto sale en dos (el servidor recalcula igual).
 function itemsCarrito() {
-  return [...carrito].map(([id, cant]) => ({ ...productos.find((p) => p.id === id), cant }));
+  return [...carrito].flatMap(([id, cant]) => { const p = productos.find((x) => x.id === id);
+    return lineasOferta(p, cant).map((l) => ({ ...p, ...l, nombre: l.oferta ? p.nombre + " (oferta)" : p.nombre })); });
 }
 
 const sumar = (items) => items.reduce((s, i) => s + i.precio * i.cant, 0);
@@ -544,11 +551,13 @@ function pintarCarrito() {
   $("#monto-sena").textContent = suma ? `(${pesos(montoSena(suma))})` : "";
   $("#monto-todo").textContent = suma ? `(${total})` : "";
   $("#enviar").disabled = !n;
-  $("#items").replaceChildren(...(items.length ? items.map((i) =>
-    el("li", {},
-      el("span", { className: "nombre", textContent: i.nombre }),
-      control(i, "c"),
-      el("strong", { textContent: pesos(i.precio * i.cant) })))
+  $("#items").replaceChildren(...(items.length ? [...carrito.keys()].map((id) => {
+    const ls = items.filter((i) => i.id === id), of = ls.find((i) => i.oferta), p = productos.find((x) => x.id === id);
+    return el("li", {},
+      el("span", { className: "nombre" }, p.nombre, of ? el("small", { className: "nota-oferta", textContent: ls.length > 1 ? `${of.cant} con descuento` : "Con descuento" }) : ""),
+      control(p, "c"),
+      el("strong", { textContent: pesos(sumar(ls)) }));
+  })
     : [el("li", { className: "vacio", textContent: "Todavía no agregaste productos." })]));
 }
 

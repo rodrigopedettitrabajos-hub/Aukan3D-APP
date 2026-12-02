@@ -4,7 +4,7 @@ const fs = require("fs");
 // localStorage falso para probar la cuenta (vista previa) sin navegador.
 const almacen = {};
 global.localStorage = { getItem: (k) => almacen[k] ?? null, setItem: (k, v) => { almacen[k] = String(v); }, removeItem: (k) => { delete almacen[k]; } };
-const { textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
+const { textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar, quedanEnOferta, lineasOferta,
   guardarPerfil, leerPedidos, guardarPedido, olvidarCuenta } = require("./catalogo.js");
 
 // Eventos: fechas en palabras, próximos y pasados, y los del panel reemplazan a los de config.js.
@@ -61,3 +61,14 @@ assert.ok(textosEnvio().faq.includes("puntos de encuentro") && textosEnvio().inf
 const te = textosEnvio({ agencias: "DAC o UES", costo: "Lo pagás al retirar en la agencia", plazo: "1 a 3 días hábiles", retiro: "Tres Cruces" });
 assert.strictEqual(te.info, "Enviamos por DAC o UES. Lo pagás al retirar en la agencia. Llega en 1 a 3 días hábiles.");
 assert.ok(te.faq.startsWith("Sí. En Montevideo coordinamos el retiro: Tres Cruces.") && te.entrega.startsWith("Retiro coordinado: Tres Cruces."));
+
+// Unidades en oferta (V1.34): primero las de oferta, el resto a precio normal; nunca más que el stock; sin oferta si no es más barata.
+const pOf = { precio: 500, stock: 3, oferta: { precio: 400, n: 2 } };
+assert.deepStrictEqual(lineasOferta(pOf, 3), [{ precio: 400, cant: 2, oferta: true }, { precio: 500, cant: 1 }]);
+assert.deepStrictEqual(lineasOferta(pOf, 1), [{ precio: 400, cant: 1, oferta: true }]);
+assert.strictEqual(quedanEnOferta({ ...pOf, stock: 1 }), 1);
+assert.strictEqual(quedanEnOferta({ ...pOf, oferta: { precio: 600, n: 2 } }), 0);
+assert.deepStrictEqual(lineasOferta({ precio: 500 }, 2), [{ precio: 500, cant: 2 }]);
+const deCsv = productosDesdeCsv("id,nombre,precio,oferta,quedan\r\n1,A,500,400,2\r\n2,B,300,,");
+assert.deepStrictEqual(deCsv.map(quedanEnOferta), [2, 0]);
+console.log("ok ofertas");

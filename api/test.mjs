@@ -32,7 +32,7 @@ const deB64 = (t) => Uint8Array.from(Buffer.from(t.replace(/-/g, "+").replace(/_
 const cat = await pedir("/api/productos.csv");
 assert.strictEqual(cat.r.status, 200);
 assert.match(cat.t, /^id,categoria,subcategoria,nombre,precio,foto,activo/);
-assert.match(cat.t.split("\r\n")[0], /,portada$/); // foto elegida para el menú de categorías
+assert.match(cat.t.split("\r\n")[0], /,portada,oferta,quedan$/); // foto elegida para el menú de categorías
 assert.strictEqual(cat.r.headers.get("access-control-allow-origin"), ORIGEN);
 assert.strictEqual((await pedir("/api/productos.csv", { origen: "https://otro.com" })).r.headers.get("access-control-allow-origin"), null);
 const cors = async (o) => (await pedir("/api/productos.csv", { origen: o })).r.headers.get("access-control-allow-origin");
@@ -106,6 +106,17 @@ assert.strictEqual(cambios.productos.length, 0);
 const muchas = Array.from({ length: 150 }, (_, i) => ({ col: "ventas", id: `tz${unico}-${i}`, data: { numero: `tz${unico}-${i}`, estado: 4, items: [], pagos: [], fecha: "2026-01-01" } }));
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: muchas } })).j.ok);
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: muchas.map((x) => ({ ...x, data: { ...x.data, estado: 3 } })) } })).j.ok);
+
+// Unidades en oferta (V1.34): 2 de 5 en oferta; un pedido de 3 lleva 2 a precio de oferta y 1 normal, y la oferta se apaga.
+const { lineasOferta } = await import("./src/index.js");
+assert.deepStrictEqual(lineasOferta({ precio: 500, stock: 1, oferta: { precio: 400, n: 3 } }, 2), [{ precio: 400, cant: 1, oferta: true }, { precio: 500, cant: 1 }]);
+const idOf = "9" + unico; // id alto: queda al final del catálogo
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "productos", id: idOf, data: { id: idOf, nombre: "Oferta prueba", categoria: "Pruebas", precio: 500, stock: 5, activo: true, oferta: { precio: 400, n: 2 } } }] } })).j.ok);
+assert.match((await pedir("/api/productos.csv")).t, new RegExp(`^${idOf},.*,400,2$`, "m"));
+const pOf = await pedir("/api/pedidos", { body: { cliente: { ...cliente, whatsapp: "+598 97" + unico.slice(-6) }, items: [{ id: idOf, cant: 2 }, { id: idOf, cant: 1 }] }, ip: "10.5.0.1" });
+assert.strictEqual(pOf.j.total, 1300, pOf.t);
+assert.match((await pedir("/api/productos.csv")).t, new RegExp(`^${idOf},.*,,$`, "m")); // sin unidades en oferta
+await pedir("/api/admin/lote", { token, body: { del: [{ col: "productos", id: idOf }] } });
 assert.ok((await pedir("/api/admin/lote", { token, body: { del: muchas.map(({ col, id }) => ({ col, id })) } })).j.ok);
 // Borrar un producto o cliente que está en una venta lo descataloga (oculto, con su historial); si no se usó, se borra.
 const pU = "pu" + unico, pL = "pl" + unico, cU = "cu" + unico, nU = "du" + unico, desdeB = Date.now();

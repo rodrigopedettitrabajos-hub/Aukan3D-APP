@@ -139,11 +139,12 @@ async function pasaLimite(env, clave, n, ventana) {
 // ---------- catálogo público ----------
 async function catalogoCsv(env, url) {
   const campo = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-  const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material", "ficha", "portada"];
+  const cols = ["id", "categoria", "subcategoria", "nombre", "precio", "foto", "activo", "tamano", "material", "ficha", "portada", "oferta", "quedan"];
   const lista = (await docs(env, "productos")).filter((p) => p.activo && !p._borrado).sort((a, b) => (+a.id || 0) - (+b.id || 0));
   const fotoDe = (p) => [fotoPublica(p, url), ...masFotosPublicas(p, url)].filter(Boolean).join("|");
   const csv = [cols.join(","), ...lista.map((p) => cols.map((c) =>
-    campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : c === "ficha" ? fichaPublica(p) : c === "portada" ? (p.portada ? "SI" : "") : p[c])).join(","))].join("\r\n");
+    campo(c === "activo" ? "SI" : c === "foto" ? fotoDe(p) : c === "precio" ? p.precio || "" : c === "ficha" ? fichaPublica(p) : c === "portada" ? (p.portada ? "SI" : "")
+      : c === "oferta" ? (quedanEnOferta(p) ? p.oferta.precio : "") : c === "quedan" ? quedanEnOferta(p) || "" : p[c])).join(","))].join("\r\n");
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "public, max-age=60" } });
 }
 // Las fotos subidas desde el panel (data:) se sirven en /api/fotos/<id>.webp; las demás son archivos de la tienda.
@@ -307,6 +308,13 @@ async function consultaCupon(req, env, url) {
   return json(r.cupon ? { ok: true, ...r.cupon } : { ok: false, error: r.error });
 }
 
+// Unidades en oferta (V1.34): igual que quedanEnOferta() y lineasOferta() de catalogo.js.
+export const quedanEnOferta = (p) => (p.oferta?.precio > 0 && p.oferta.precio < p.precio ? Math.max(Math.min(p.oferta.n || 0, p.stock || 0), 0) : 0);
+export function lineasOferta(p, cant) {
+  const a = Math.min(cant, quedanEnOferta(p));
+  return [a && { precio: p.oferta.precio, cant: a, oferta: true }, cant - a && { precio: p.precio, cant: cant - a }].filter(Boolean);
+}
+
 // ---------- pedido de la tienda ----------
 async function nuevoPedido(req, env) {
   let body;
@@ -322,12 +330,20 @@ async function nuevoPedido(req, env) {
   const presupuesto = body.presupuesto === true;
   // Precios desde la base, nunca desde el navegador.
   const catalogo = new Map((await docs(env, "productos")).filter((p) => !p._borrado).map((p) => [String(p.id), p]));
-  const items = [];
+  const cants = new Map(); // la tienda manda el mismo producto en dos renglones si parte va en oferta
   for (const i of body.items) {
     const p = catalogo.get(String(i.id));
-    const cant = Math.min(Math.max(parseInt(i.cant, 10) || 0, 1), MAX_CANT);
     if (!p || !p.activo || (p.precio > 0) === presupuesto) return json({ ok: false, error: "producto" }, 400); // sin mezclar con precio y a cotizar
-    items.push({ id: String(p.id), nombre: String(p.nombre).slice(0, 120), precio: presupuesto ? 0 : p.precio, cant, ...(presupuesto ? { cotizar: true } : {}) });
+    cants.set(p, Math.min((cants.get(p) || 0) + Math.max(parseInt(i.cant, 10) || 0, 1), MAX_CANT));
+  }
+  const items = [], enOferta = [];
+  for (const [p, cant] of cants) {
+    const nombre = String(p.nombre).slice(0, 120);
+    if (presupuesto) { items.push({ id: String(p.id), nombre, precio: 0, cant, cotizar: true }); continue; }
+    for (const l of lineasOferta(p, cant)) {
+      items.push({ id: String(p.id), nombre: l.oferta ? nombre + " (oferta)" : nombre, ...l });
+      if (l.oferta) enOferta.push([p, l.cant]);
+    }
   }
   let cupon = null;
   if (body.cupon && !presupuesto) {
@@ -360,6 +376,12 @@ async function nuevoPedido(req, env) {
   // Sin link (no hay credencial o Mercado Pago no respondió) entra igual, para no perderlo, y el pago se coordina.
   if (pago) venta.espera = true;
   await guardarDoc(env, "ventas", numero, venta, ahora).run();
+  // Las unidades en oferta se descuentan al hacer el pedido. shortcut: un pedido que nunca se paga igual las gasta (se vuelven a cargar en la ficha);
+  // y si el panel guarda ese producto antes de leer el cambio (unos 20 s), pisa el número.
+  for (const [p, n] of enOferta) {
+    const quedan = quedanEnOferta(p) - n, { oferta, ...resto } = p;
+    await guardarDoc(env, "productos", String(p.id), quedan > 0 ? { ...resto, oferta: { ...oferta, n: quedan } } : resto, ahora).run();
+  }
   // Pedidos que esperaban el pago y nunca se pagaron: a los 7 días se borran.
   await env.DB.prepare(`DELETE FROM docs WHERE col = 'ventas' AND actualizado < ? AND data LIKE '%"espera":true%'`).bind(ahora - 7 * 86400_000).run();
   return json({ ok: true, total, aPagar, sena, numero, pago, descuento: cupon ? -items.at(-1).precio : 0 });
