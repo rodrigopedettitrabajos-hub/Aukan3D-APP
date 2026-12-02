@@ -49,7 +49,7 @@ const v = { moneda: "UYU", estado: 0, items: [{ precio: 500, cant: 2 }, { precio
 assert.strictEqual(d.totalVenta(v), 1301);
 d.registrarPago(v, 651, "m1");
 assert.strictEqual(d.saldo(v), 650);
-assert.strictEqual(v.estado, 1); // la seña lo pasa a "Seña pagada"
+assert.strictEqual(v.estado, 1); // la seña lo pasa a "A imprimir"
 assert.throws(() => d.registrarPago(v, 651, "m1")); // no se puede pagar de más
 assert.throws(() => d.registrarPago(v, 0, "m1"));
 

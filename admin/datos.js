@@ -1,7 +1,7 @@
 // Datos del panel de gestión y cálculos (sin DOM), compartidos por admin.js y admin/test.js.
 // Sin apiUrl en config.js, todo vive en localStorage de este navegador (demo). Con apiUrl, en el servidor (api/).
 
-const ESTADOS = ["Recibido", "Seña pagada", "En impresión", "Listo para entregar", "Entregado"];
+const ESTADOS = ["Recibido", "A imprimir", "En impresión", "Listo para entregar", "Entregado"];
 const CLAVE_DB = "aukan_admin_db";
 // Día y mes con la hora de este equipo (Uruguay), no en UTC: una venta del 30 a las 22:00 es del 30.
 const diaLocal = (d = new Date()) => d.toLocaleDateString("sv"); // "2026-11-27"
@@ -236,7 +236,7 @@ function registrarPago(v, monto, medio, fecha = new Date().toISOString()) {
   const m = Math.round(Number(monto));
   if (!(m > 0) || m > saldo(v)) throw new Error("monto");
   v.pagos.push({ fecha, medio, monto: m });
-  if (v.estado === 0) v.estado = 1; // con la seña (o el pago) pasa a "Seña pagada"
+  if (v.estado === 0) v.estado = 1; // con la seña (o el pago) pasa a "A imprimir" (V1.38: no todo lo que llega se imprime en el momento)
 }
 
 // Datos de ejemplo, con fechas relativas a hoy para que la muestra siempre se vea al día.

@@ -1233,7 +1233,7 @@ const ACCIONES = {
 // Cambios del lote: una fila por registro creado, modificado o borrado, con los campos que cambiaron.
 const COL_AUDITORIA = { productos: "producto", clientes: "cliente", ventas: "pedido", gastos: "gasto", medios: "medio de pago", usuarios: "usuario", cajas: "caja",
   mensajes: "mensaje", resenas: "reseña", cupones: "código de descuento", avisos: "aviso de stock", tareas: "tarea", materiales: "material", suscriptores: "suscriptor", novedades: "novedad", eventos: "evento", proveedores: "proveedor" };
-const ESTADOS = ["Recibido", "Seña pagada", "En impresión", "Listo para entregar", "Entregado"]; // igual que admin/datos.js
+const ESTADOS = ["Recibido", "A imprimir", "En impresión", "Listo para entregar", "Entregado"]; // igual que admin/datos.js
 const LOTE_DETALLE = 60; // más que esto (un Excel grande) se anota resumido, sin leer lo anterior
 async function docsViejos(env, lista) {
   if (lista.length > LOTE_DETALLE) return null;
