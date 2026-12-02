@@ -44,9 +44,19 @@ function productosDesdeCsv(text) {
       material: col(r, "material"), // opcional, ej. "PLA"
       ficha: col(r, "ficha").split("|").map((x) => x.trim()).filter(Boolean), // datos públicos de la ficha técnica
       portada: /^si$/i.test(col(r, "portada")), // foto de su categoría en el menú (se elige en el panel, Categorías)
+      oferta: { precio: +col(r, "oferta") || 0, n: +col(r, "quedan") || 0 }, // el servidor manda solo las unidades que quedan
     }))
     .map((p) => ({ ...p, foto: p.fotos[0] || "" })) // sin precio = "Consultar"
     .filter((p) => p.id && p.nombre && p.activo);
+}
+
+// Unidades en oferta (V1.34): la oferta vale para las n unidades que había al ponerla; cada venta las baja y en 0 vuelve el precio normal.
+// Igual que quedanEnOferta() del servidor (api). Sin stock conocido (tienda) manda n.
+const quedanEnOferta = (p) => (p.oferta?.precio > 0 && p.oferta.precio < p.precio ? Math.max(Math.min(p.oferta.n || 0, p.stock ?? Infinity), 0) : 0);
+// Renglones de un producto en un pedido: primero los de oferta, el resto a precio normal.
+function lineasOferta(p, cant) {
+  const a = Math.min(cant, quedanEnOferta(p));
+  return [a && { precio: p.oferta.precio, cant: a, oferta: true }, cant - a && { precio: p.precio, cant: cant - a }].filter(Boolean);
 }
 
 // Igual que en el servidor (api: nuevoPedido): la seña es el 50% redondeado hacia arriba.
@@ -139,4 +149,4 @@ function separarEventos(lista, hoy) {
 }
 
 if (typeof module !== "undefined") module.exports = { textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
-  leerPerfil, guardarPerfil, leerPedidos, guardarPedidos, guardarPedido, olvidarCuenta };
+  quedanEnOferta, lineasOferta, leerPerfil, guardarPerfil, leerPedidos, guardarPedidos, guardarPedido, olvidarCuenta };
