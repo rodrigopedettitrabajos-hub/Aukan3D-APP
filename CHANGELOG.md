@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.39 · 2026-12-02
+- Panel, Productos y precios: columna **Stock** con el stock listo de cada producto y, si tiene oferta, cuántas unidades van con descuento. El filtro "Mostrar" suma **Con stock listo** y **En oferta**: con "Con stock listo" y marcar todos, se pone en oferta todo el stock actual de una vez.
+- Las columnas de esa tabla (producto, categoría, costo, precio, ganancia, stock y tienda) se ordenan tocando el encabezado: los números de mayor a menor y los textos de la A a la Z; otro toque lo invierte. El orden vale para todos los productos del filtro, no solo los 60 que se ven.
+
 ## V1.38 · 2026-12-02
 - Panel: el estado que antes se llamaba "Seña pagada" ahora es **A imprimir**. Cuando llega el pago (seña o total), el pedido queda **A imprimir**, no en impresión, porque no todo lo que llega se imprime enseguida. Pasa a **En impresión** recién cuando alguien toca **Empezar** en Tareas pendientes (o el paso en el detalle).
 - En Tareas pendientes, la columna Tipo dice el estado real del pedido: "A imprimir" o "En impresión".
