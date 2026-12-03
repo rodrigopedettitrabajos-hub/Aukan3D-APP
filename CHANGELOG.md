@@ -5,6 +5,7 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 ## V1.48 · 2026-12-03
 - **Panel, Gastos aparte:** nueva pantalla **Gastos** (menú Administración, debajo de Estadísticas, mismo permiso). Ahí se registran, editan y borran los gastos, con filtro por mes y por proveedor, el total y "Exportar Excel".
 - **Proveedor en el gasto:** al registrar o editar un gasto se elige el proveedor de la lista de Proveedores (o "Sin proveedor"). Si se renombra un proveedor, sus gastos toman el nombre nuevo.
+- **Menú por temas:** Ventas (pedidos, reparto, envíos) · Clientes (clientes, distribuidores) · Marketing (WhatsApp, novedades, códigos de descuento, eventos) · Catálogo (productos, stock) · Compras (materiales, proveedores) · Finanzas (estadísticas, gastos, cuentas pendientes, medios de pago) · Equipo y seguridad (usuarios, accesos, respaldos, auditoría) · Panel Developers. El rótulo de arriba de cada pantalla dice el mismo grupo. Los permisos no cambian.
 - **Estadísticas > Gastos:** ya no tiene el botón "+ Registrar gasto" ni la lista; muestra los números y dos gráficos: gastos por concepto y por proveedor.
 
 ## V1.47 · 2026-12-03

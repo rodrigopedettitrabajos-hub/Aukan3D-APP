@@ -38,27 +38,29 @@
       <a href="#tareas">Tareas pendientes <span class="nav-n" id="tareas-n" hidden></span></a>
       <button type="button" class="nav-grupo" aria-expanded="false">Ventas</button>
       <a href="#ventas" data-permiso="ventas">Ventas y pedidos</a>
-      <a href="#pendientes" data-permiso="pendientes">Cuentas pendientes</a>
       <a href="#reparto" data-permiso="ventas reparto">Reparto <span class="nav-n" id="reparto-n" hidden></span></a>
       <a href="#envios" data-permiso="mensajes">Entregas y envíos</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Clientes</button>
       <a href="#clientes" data-permiso="clientes">Clientes</a>
       <a href="#distribuidores" data-permiso="clientes">Distribuidores</a>
+      <button type="button" class="nav-grupo" aria-expanded="false">Marketing</button>
       <a href="#mensajes" data-permiso="mensajes">Mensajes de WhatsApp</a>
       <a href="#novedades" data-permiso="mensajes">Novedades a clientes</a>
+      <a href="#cupones" data-permiso="productos">Códigos de descuento</a>
+      <a href="#eventos" data-permiso="mensajes">Eventos</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Catálogo</button>
       <a href="#productos" data-permiso="productos">Productos y precios</a>
       <a href="#stock" data-permiso="productos">Stock</a>
+      <button type="button" class="nav-grupo" aria-expanded="false">Compras</button>
       <a href="#materiales" data-permiso="productos">Materiales</a>
       <a href="#proveedores" data-permiso="productos">Proveedores</a>
-      <button type="button" class="nav-grupo" aria-expanded="false">Promociones</button>
-      <a href="#cupones" data-permiso="productos">Códigos de descuento</a>
-      <a href="#eventos" data-permiso="mensajes">Eventos</a>
-      <button type="button" class="nav-grupo" aria-expanded="false">Administración</button>
+      <button type="button" class="nav-grupo" aria-expanded="false">Finanzas</button>
       <a href="#reportes" data-permiso="reportes">Estadísticas</a>
       <a href="#gastos" data-permiso="reportes">Gastos</a>
-      <a href="#usuarios" data-permiso="usuarios">Usuarios y comisiones</a>
+      <a href="#pendientes" data-permiso="pendientes">Cuentas pendientes</a>
       <a href="#medios" data-permiso="medios">Medios de pago</a>
+      <button type="button" class="nav-grupo" aria-expanded="false">Equipo y seguridad</button>
+      <a href="#usuarios" data-permiso="usuarios">Usuarios y comisiones</a>
       <a href="#accesos" data-permiso="accesos" data-solo-servidor hidden>Accesos al panel</a>
       <a href="#respaldos" data-permiso="accesos+reportes" data-solo-servidor hidden>Respaldos</a>
       <a href="#auditoria" data-permiso="accesos" data-solo-servidor hidden>Auditoría</a>
@@ -101,7 +103,7 @@
       </section>
 
       <section id="v-ventas" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Operaciones</p><h1>Ventas y pedidos</h1><p class="sub">Los pedidos de la tienda llegan solos. Las ventas en persona o en ferias se cargan acá.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Ventas</p><h1>Ventas y pedidos</h1><p class="sub">Los pedidos de la tienda llegan solos. Las ventas en persona o en ferias se cargan acá.</p></div>
           <button class="btn" type="button" data-nueva-venta>+ Nueva venta</button></div>
         <div class="filtros">
           <input id="ventas-q" type="search" placeholder="Buscar por cliente, número o producto" aria-label="Buscar ventas">
@@ -175,13 +177,13 @@
       </section>
 
       <section id="v-pendientes" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Cuentas por cobrar</p><h1>Cuentas pendientes</h1><p class="sub">Ventas con saldo, de la más vieja a la más nueva.</p></div></div>
+        <div class="cabeza"><div><p class="eyebrow">Finanzas</p><h1>Cuentas pendientes</h1><p class="sub">Ventas con saldo, de la más vieja a la más nueva.</p></div></div>
         <div class="kpis" id="kpis-deuda"></div>
         <div id="pendientes-lista"></div>
       </section>
 
       <section id="v-clientes" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Contactos</p><h1>Clientes</h1><p class="sub">Datos de contacto e historial de compras.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Clientes</p><h1>Clientes</h1><p class="sub">Datos de contacto e historial de compras.</p></div>
           <button class="btn" type="button" id="nuevo-cliente">+ Nuevo cliente</button></div>
         <div class="filtros"><input id="clientes-q" type="search" placeholder="Buscar por nombre, WhatsApp o barrio" aria-label="Buscar clientes">
           <select id="clientes-ver" aria-label="Mostrar"><option value="">Clientes activos</option><option value="descat">Descatalogados</option></select></div>
@@ -224,13 +226,13 @@
       </section>
 
       <section id="v-cupones" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Códigos de descuento</h1><p class="sub">Códigos para ferias o Instagram (ej. FERIA10). El cliente lo escribe en el carrito de la tienda y el descuento se aplica al pedido.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Marketing</p><h1>Códigos de descuento</h1><p class="sub">Códigos para ferias o Instagram (ej. FERIA10). El cliente lo escribe en el carrito de la tienda y el descuento se aplica al pedido.</p></div>
           <button class="btn" type="button" id="nuevo-cupon">+ Código</button></div>
         <div id="cupones-lista"></div>
       </section>
 
       <section id="v-distribuidores" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Contactos</p><h1>Distribuidores</h1><p class="sub">Tiendas que revenden nuestros productos: su tarifa, descuentos por cantidad, cuánto nos encargan y cuánto ganamos con cada una.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Clientes</p><h1>Distribuidores</h1><p class="sub">Tiendas que revenden nuestros productos: su tarifa, descuentos por cantidad, cuánto nos encargan y cuánto ganamos con cada una.</p></div>
           <div class="botones-fila"><button class="btn" type="button" id="nuevo-distribuidor">+ Distribuidor</button><a class="btn sec" id="abrir-portal" target="_blank" rel="noopener">Ver el portal</a></div></div>
         <div class="filtros"><select id="dist-periodo" aria-label="Período"><option value="mes">Este mes</option><option value="anio">Este año</option><option value="">Todo</option></select></div>
         <div id="distribuidores-lista"></div>
@@ -238,34 +240,34 @@
       </section>
 
       <section id="v-materiales" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Materiales</h1><p class="sub">Filamentos e insumos (pegamento, argollas, pintura…): a quién se compraron, cuánto costaron y cuánto queda. Con un mínimo, el panel avisa cuando está por agotarse.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Compras</p><h1>Materiales</h1><p class="sub">Filamentos e insumos (pegamento, argollas, pintura…): a quién se compraron, cuánto costaron y cuánto queda. Con un mínimo, el panel avisa cuando está por agotarse.</p></div>
           <button class="btn" type="button" id="nuevo-material">+ Material</button></div>
         <div class="filtros"><select id="materiales-filtro" aria-label="Mostrar"><option value="">Todos</option><option value="Filamento">Filamentos</option><option value="Otro insumo">Otros insumos</option><option value="bajo">Por agotarse</option><option value="descat">Descatalogados</option></select></div>
         <div id="materiales-lista"></div>
       </section>
 
       <section id="v-proveedores" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Proveedores</h1><p class="sub">A quién le comprás filamentos e insumos: contacto, qué vende y cuántos materiales le comprás.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Compras</p><h1>Proveedores</h1><p class="sub">A quién le comprás filamentos e insumos: contacto, qué vende y cuántos materiales le comprás.</p></div>
           <button class="btn" type="button" id="nuevo-proveedor">+ Proveedor</button></div>
         <div class="filtros"><select id="proveedores-ver" aria-label="Mostrar"><option value="">Proveedores activos</option><option value="descat">Descatalogados</option></select></div>
         <div id="proveedores-lista"></div>
       </section>
 
       <section id="v-medios" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Configuración</p><h1>Medios de pago</h1><p class="sub">Efectivo, transferencias, Mercado Pago y los que quieras, con su QR.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Finanzas</p><h1>Medios de pago</h1><p class="sub">Efectivo, transferencias, Mercado Pago y los que quieras, con su QR.</p></div>
           <button class="btn" type="button" id="nuevo-medio">+ Agregar medio</button></div>
         <div id="medios-lista" class="tarjetas"></div>
       </section>
 
       <section id="v-eventos" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Tienda</p><h1>Eventos</h1><p class="sub">Ferias y eventos donde va el stand. Los próximos se ven en el inicio de la tienda y en "Eventos". Cuando termina el último día, o si lo marcás como pasado, se muestra en "Eventos pasados".</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Marketing</p><h1>Eventos</h1><p class="sub">Ferias y eventos donde va el stand. Los próximos se ven en el inicio de la tienda y en "Eventos". Cuando termina el último día, o si lo marcás como pasado, se muestra en "Eventos pasados".</p></div>
           <button class="btn" type="button" id="nuevo-evento">+ Evento</button></div>
         <div class="filtros"><select id="eventos-filtro" aria-label="Mostrar"><option value="">Todos</option><option value="proximos">Próximos</option><option value="pasados">Pasados</option></select></div>
         <div id="eventos-panel"></div>
       </section>
 
       <section id="v-novedades" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Clientes</p><h1>Novedades a clientes</h1><p class="sub">Ferias, promociones y productos nuevos para quienes se anotaron en la tienda ("Quiero recibir novedades") y aceptaron recibirlas.</p></div></div>
+        <div class="cabeza"><div><p class="eyebrow">Marketing</p><h1>Novedades a clientes</h1><p class="sub">Ferias, promociones y productos nuevos para quienes se anotaron en la tienda ("Quiero recibir novedades") y aceptaron recibirlas.</p></div></div>
         <div class="kpis" id="novedades-kpis"></div>
         <form id="f-novedad" class="caja novedad-form" novalidate>
           <h2>Nueva novedad</h2>
@@ -286,7 +288,7 @@
       </section>
 
       <section id="v-mensajes" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Configuración</p><h1>Mensajes de WhatsApp</h1><p class="sub">El mensaje que te proponemos mandarle al cliente cuando cambiás el estado de su pedido. Los datos del pedido van como etiquetas dentro del texto.</p></div></div>
+        <div class="cabeza"><div><p class="eyebrow">Marketing</p><h1>Mensajes de WhatsApp</h1><p class="sub">El mensaje que te proponemos mandarle al cliente cuando cambiás el estado de su pedido. Los datos del pedido van como etiquetas dentro del texto.</p></div></div>
         <p id="mensajes-aviso" class="caja nota-servidor" hidden>Para guardar los mensajes hay que actualizar el servidor (V0.51). Mientras tanto se usan los textos originales.</p>
         <form id="f-mensajes" novalidate>
           <div id="mensajes-lista" class="tarjetas mensajes"></div>
@@ -295,7 +297,7 @@
       </section>
 
       <section id="v-envios" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Configuración</p><h1>Entregas y envíos</h1><p class="sub">Lo que ve el cliente en la tienda: al elegir la entrega y en las preguntas frecuentes.</p></div></div>
+        <div class="cabeza"><div><p class="eyebrow">Ventas</p><h1>Entregas y envíos</h1><p class="sub">Lo que ve el cliente en la tienda: al elegir la entrega y en las preguntas frecuentes.</p></div></div>
         <form id="f-envios" class="grilla envios-grilla" novalidate>
           <div class="caja campos">
             <label>Retiro en Montevideo <input name="retiro" maxlength="200" placeholder="Ej.: Tres Cruces o el Centro"></label>
@@ -314,7 +316,7 @@
       </section>
 
       <section id="v-reparto" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Logística</p><h1>Reparto</h1><p class="sub">Pedidos para llevar a cada cliente. Armá la ruta de quien reparte: la ve en su celular, la sigue en Google Maps y marca lo entregado.</p></div></div>
+        <div class="cabeza"><div><p class="eyebrow">Ventas</p><h1>Reparto</h1><p class="sub">Pedidos para llevar a cada cliente. Armá la ruta de quien reparte: la ve en su celular, la sigue en Google Maps y marca lo entregado.</p></div></div>
         <div id="mi-ruta"></div>
         <div id="armar-ruta" class="grilla reparto-grilla">
           <div class="caja"><div class="caja-cab"><h2>Ruta de</h2><select id="reparto-quien" aria-label="Quién reparte"></select></div>
@@ -325,7 +327,7 @@
       </section>
 
       <section id="v-mp" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Configuración</p><h1>Mercado Pago</h1><p class="sub">Cobros de la tienda con link de pago. Cada modo tiene su credencial: en Modo pruebas cargá la de prueba y en el normal la de producción.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Panel Developers</p><h1>Mercado Pago</h1><p class="sub">Cobros de la tienda con link de pago. Cada modo tiene su credencial: en Modo pruebas cargá la de prueba y en el normal la de producción.</p></div>
           <button class="btn sec" type="button" id="mp-actualizar">Actualizar</button></div>
         <div id="mp-estado"><p class="vacio">Cargando…</p></div>
         <div class="grilla mp-grilla">
@@ -353,21 +355,21 @@
       </section>
 
       <section id="v-usuarios" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Equipo</p><h1>Usuarios y comisiones</h1><p class="sub">Ventas y comisión de cada vendedor en el mes elegido.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Equipo y seguridad</p><h1>Usuarios y comisiones</h1><p class="sub">Ventas y comisión de cada vendedor en el mes elegido.</p></div>
           <button class="btn" type="button" id="nuevo-usuario">+ Nuevo usuario</button></div>
         <div class="filtros"><input id="usuarios-mes" type="month" aria-label="Mes"><button class="btn sec" type="button" id="comisiones-csv">Descargar CSV del mes</button></div>
         <div id="usuarios-lista"></div>
       </section>
 
       <section id="v-respaldos" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Seguridad</p><h1>Respaldos</h1><p class="sub">Cada lunes a la madrugada el servidor guarda una copia de la base real. Quedan las últimas 8. Bajala en Excel para tener una copia en tu PC.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Equipo y seguridad</p><h1>Respaldos</h1><p class="sub">Cada lunes a la madrugada el servidor guarda una copia de la base real. Quedan las últimas 8. Bajala en Excel para tener una copia en tu PC.</p></div>
           <button class="btn sec" type="button" id="respaldo-ahora">Hacer un respaldo ahora</button></div>
         <div id="respaldos-lista"></div>
         <p class="sub chico">El Excel trae una hoja por cada parte de la base: ventas, clientes, productos, gastos, cajas y demás. Las fotos subidas no van (pesan mucho); las contraseñas y la credencial de Mercado Pago tampoco.</p>
       </section>
 
       <section id="v-auditoria" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Seguridad</p><h1>Auditoría</h1><p class="sub">Todo lo que se hace en el panel, con fecha, hora y quién lo hizo. Nadie puede editarlo ni borrarlo; se guarda un año.</p></div></div>
+        <div class="cabeza"><div><p class="eyebrow">Equipo y seguridad</p><h1>Auditoría</h1><p class="sub">Todo lo que se hace en el panel, con fecha, hora y quién lo hizo. Nadie puede editarlo ni borrarlo; se guarda un año.</p></div></div>
         <div class="filtros">
           <input id="aud-q" type="search" placeholder="Buscar acción, pedido, producto…" aria-label="Buscar en la auditoría">
           <select id="aud-usuario" aria-label="Usuario"><option value="">Todos los usuarios</option></select>
@@ -382,7 +384,7 @@
       </section>
 
       <section id="v-accesos" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Seguridad</p><h1>Accesos al panel</h1><p class="sub">Quién entra al panel, a qué secciones y a qué base. Las contraseñas no se ven: se reinician.</p></div>
+        <div class="cabeza"><div><p class="eyebrow">Equipo y seguridad</p><h1>Accesos al panel</h1><p class="sub">Quién entra al panel, a qué secciones y a qué base. Las contraseñas no se ven: se reinician.</p></div>
           <div class="acciones-form"><button class="btn sec" type="button" id="nuevo-probador">+ Probador</button><button class="btn" type="button" id="nueva-cuenta">+ Nueva cuenta</button></div></div>
         <div id="accesos-lista"><p class="vacio">Cargando…</p></div>
         <p class="sub chico">"Probador" crea una cuenta solo para la base de pruebas, con todo el día a día y sin Mercado Pago, Base de datos ni Accesos. Al entrar por primera vez, cada cuenta cambia su contraseña temporal.</p>

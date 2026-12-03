@@ -780,7 +780,7 @@ async function generarQr(monto, sena, boton) {
     esperarPagoQr();
   } catch (e) {
     $("#qr-estado").className = "error";
-    $("#qr-estado").textContent = { mp: "Mercado Pago no respondió. Revisá la credencial en Administración → Mercado Pago.",
+    $("#qr-estado").textContent = { mp: "Mercado Pago no respondió. Revisá la credencial en Panel Developers → Mercado Pago.",
       monto: "El saldo cambió. Cerrá y volvé a abrir el pedido.", pedido: "La venta no llegó al servidor. Revisá la conexión y probá de nuevo." }[e.message] || "No se pudo generar el QR. Probá de nuevo.";
   }
 }
