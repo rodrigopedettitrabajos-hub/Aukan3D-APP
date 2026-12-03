@@ -171,6 +171,7 @@ async function llamar(ruta, body) {
   return r;
 }
 async function traerServidor() {
+  if (cuentaActual().cambiarClave) return 0; // con clave temporal el servidor no da datos hasta cambiarla
   const r = await llamar("/api/admin/datos?desde=" + hasta);
   const primera = !hasta, antes = pagosMp(), tareasAntes = new Set(db.tareas.map((t) => t.id));
   const n = aplicarServidor(db, r, enviado);
@@ -200,10 +201,24 @@ function sincronizar() {
   const cam = { set, del: todo.del.slice(0, Math.max(0, 400 - set.length)) };
   const quedan = cam.set.length + cam.del.length < todo.set.length + todo.del.length;
   enviando = llamar("/api/admin/lote", { set: cam.set.map(({ col, id, data }) => ({ col, id, data })), del: cam.del })
-    .then(() => { marcarEnviado(enviado, cam); if (quedan) otraVez = true; })
+    .then((r) => { marcarEnviado(enviado, cam); renumerar(r.renumerados); if (quedan) otraVez = true; })
     .catch((e) => { if (e.message !== "sesion") avisar("No se pudo guardar en el servidor. Reintentamos en unos segundos."); })
     .finally(() => { enviando = null; if (otraVez) { otraVez = false; sincronizar(); } });
   return enviando;
+}
+// Producto nuevo creado a la vez que otro en otro dispositivo, con el mismo número: el servidor lo guardó con el número libre siguiente.
+// Se cambia acá también, así no se vuelve a mandar con el número viejo.
+const marcaAlta = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function renumerar(lista) {
+  if (!Array.isArray(lista) || !lista.length) return;
+  for (const [viejo, nuevo] of lista) {
+    const p = db.productos.find((x) => String(x.id) === viejo && JSON.stringify(x) === enviado.get("productos " + viejo));
+    if (!p) continue;
+    enviado.delete("productos " + viejo);
+    p.id = nuevo;
+    enviado.set("productos " + nuevo, JSON.stringify(p));
+  }
+  repintar();
 }
 // Espera a que no quede nada sin mandar (si había un envío en curso, la venta nueva va en el siguiente).
 async function subirTodo() { do await sincronizar(); while (enviando); }
@@ -489,7 +504,7 @@ function imprimirPedido(numero, formato = leerLocal(FORMATO) || "a4", extra = {}
     el("table", {}, el("tbody", {}, ...v.items.map((i) => el("tr", {},
       td(`${i.cant} x ${i.nombre}`), td(plata(i.precio * i.cant, v.moneda), "num"))))),
     linea("Total", plata(totalVenta(v), v.moneda)),
-    ...v.pagos.map((p) => linea(`Pago ${medio(p.medio)}${p.mp ? ` · Op. ${p.mp}` : ""}`, plata(p.monto, v.moneda))),
+    ...v.pagos.map((p) => linea(`Pago ${medio(p.medio)}${p.mp ? ` · Op. ${p.mp}` : ""}${p.devuelto ? " · devuelto" : ""}`, plata(p.monto, v.moneda))),
     extra.recibido ? linea("Recibido", plata(extra.recibido, v.moneda)) : "", extra.recibido > totalVenta(v) ? linea("Vuelto", plata(extra.recibido - totalVenta(v), v.moneda)) : "",
     linea("Saldo", saldo(v) ? plata(saldo(v), v.moneda) : "Pagado"),
     v.nota ? el("p", { className: "nota", textContent: `Nota: ${v.nota}` }) : "",
@@ -544,7 +559,7 @@ function abrirDetalle(numero) {
         c.whatsapp ? el("p", { className: "sub", textContent: `WhatsApp ${c.whatsapp}` }) : "", c.zona ? el("p", { className: "sub", textContent: c.zona }) : "",
         c.whatsapp ? el("a", { className: "btn sec chico", href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(msg)}`, target: "_blank", rel: "noopener", textContent: "Escribirle por WhatsApp" }) : ""),
       el("div", {}, el("h3", { textContent: "Pagos" }),
-        ...(v.pagos.length ? v.pagos.map((p) => el("p", { className: "linea", textContent: `${fecha(p.fecha)} · ${medio(p.medio)}` }, p.mp ? opMp(p.mp) : "", el("b", { textContent: plata(p.monto, v.moneda) })))
+        ...(v.pagos.length ? v.pagos.map((p) => el("p", { className: "linea", textContent: `${fecha(p.fecha)} · ${medio(p.medio)}${p.devuelto ? " · devuelto por Mercado Pago" : ""}` }, p.mp ? opMp(p.mp) : "", el("b", { textContent: plata(p.monto, v.moneda) })))
           : [el("p", { className: "sub", textContent: "Todavía no pagó nada." })]),
         el("p", { className: "linea total-linea", textContent: "Saldo" }, el("b", { className: saldo(v) || aCotizar(v) ? "ambar" : "verde", textContent: aCotizar(v) ? "Falta el precio" : saldo(v) ? plata(saldo(v), v.moneda) : "Pagado" })),
         saldo(v) ? el("div", { className: "acciones-pago" }, el("button", { type: "button", className: "btn chico", textContent: "Registrar pago", onclick: () => abrirPago(numero) }),
@@ -1487,10 +1502,15 @@ async function enviarCelulares(e) {
   if (!novedadLista()) return;
   e.target.disabled = true;
   try {
-    const r = await llamar("/api/admin/novedades", { titulo: fnov.titulo.value.trim(), texto: conNombre(fnov.texto.value.trim(), ""), url: fnov.url.value, tipo: fnov.tipo.value });
+    let r = await llamar("/api/admin/novedades", { titulo: fnov.titulo.value.trim(), texto: conNombre(fnov.texto.value.trim(), ""), url: fnov.url.value, tipo: fnov.tipo.value });
+    // De a 40 celulares por vez (límite del plan gratis de Cloudflare): se sigue con los siguientes hasta llegar a todos.
+    for (let parte = 1; r.quedan > 0 && parte < 50; parte++) {
+      avisar(`Mandando… ${plural(r.celulares, "celular", "celulares")} hasta ahora.`);
+      r = await llamar("/api/admin/novedades", { id: r.novedad.id, parte });
+    }
     await traerServidor();
     const anotados = r.novedad?.anotados || r.celulares;
-    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}${anotados > r.celulares ? ` de ${anotados}` : ""}.${anotados > 40 ? " El plan gratis de Cloudflare manda hasta 40 por vez (a los más recientes)." : ""}`);
+    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}${anotados > r.celulares ? ` de ${anotados} (los otros ya no tienen los avisos activados)` : ""}.`);
   } catch (err) { if (err.message !== "sesion") avisar(err.message === "limite" ? "Mandaste muchas seguidas. Probá en un rato." : "No se pudo mandar. Probá de nuevo."); }
   PINTAR.novedades();
 }
@@ -1963,7 +1983,7 @@ $("#f-importar").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok" || !importacion) return;
   const { cambios, nuevos } = importacion;
   for (const c of cambios) Object.assign(c.producto, c.datos);
-  db.productos.push(...nuevos);
+  db.productos.push(...nuevos.map((p) => ({ ...p, alta: marcaAlta() })));
   importacion = null;
   guardar(); repintar();
   avisar(`Importación lista: ${plural(cambios.length, "producto actualizado", "productos actualizados")} y ${plural(nuevos.length, "nuevo", "nuevos")}.`);
@@ -2152,7 +2172,7 @@ fp.addEventListener("submit", (e) => {
   const ofertaPrecio = Math.max(Math.round(+d.ofertaPrecio || 0), 0), stock = Math.max(Math.round(+d.stock || 0), 0);
   if (ofertaPrecio && !(ofertaPrecio < Math.round(+d.precio || 0))) return error("El precio de oferta tiene que ser menor que el precio.");
   if (ofertaPrecio && !stock) return error("Para poner una oferta tiene que haber stock listo.");
-  const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "" };
+  const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "", alta: marcaAlta() };
   Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: subcategoriaDe(fp), tamano: d.tamano.trim(), material: d.material.trim(),
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
   if (p.activo) delete p.descatalogado; // visible en la tienda: vuelve al catálogo
@@ -2450,7 +2470,7 @@ fc.addEventListener("submit", (e) => {
   if (sinNombre >= 0) { error("Hay productos sin nombre."); return $("#carga-filas").children[sinNombre].querySelector("[name=c-nombre]").focus(); }
   let id = Math.max(0, ...db.productos.map((x) => +x.id || 0));
   const base = { categoria: categoriaDe(fc), subcategoria: subcategoriaDe(fc), material: fc.material.value.trim(), tamano: "", activo: true };
-  for (const f of cargaFilas) db.productos.push({ id: String(++id), ...base, nombre: f.nombre, costo: f.costo, precio: f.precio, stock: f.stock,
+  for (const f of cargaFilas) db.productos.push({ id: String(++id), alta: marcaAlta(), ...base, nombre: f.nombre, costo: f.costo, precio: f.precio, stock: f.stock,
     foto: f.foto, ...(f.foto ? { fotoV: 1 } : {}), ...(f.masFotos.length ? { masFotos: f.masFotos } : {}) });
   const n = cargaFilas.length;
   $("#d-carga").close(); guardar(); repintar();
@@ -3324,10 +3344,12 @@ $("#f-mi-clave").addEventListener("submit", async (e) => {
   if (f.nueva.value !== f.nueva2.value) { $("#mi-clave-error").textContent = "Las dos contraseñas nuevas no coinciden."; return; }
   if (f.nueva.value.length < 10) { $("#mi-clave-error").textContent = "La contraseña nueva tiene que tener al menos 10 caracteres."; return; }
   try {
-    await llamar("/api/admin/mi-clave", { actual: f.actual.value, nueva: f.nueva.value });
+    const r = await llamar("/api/admin/mi-clave", { actual: f.actual.value, nueva: f.nueva.value });
     const c = cuentaActual(); c.cambiarClave = false;
-    try { sessionStorage.setItem(CUENTA, JSON.stringify(c)); } catch { /* sin almacenamiento */ }
-    f.reset(); $("#d-mi-clave").close(); avisar("Listo, cambiaste tu contraseña.");
+    // Cambiar la clave cierra las otras sesiones de la cuenta: esta sigue con el pase nuevo que manda el servidor.
+    try { sessionStorage.setItem(CUENTA, JSON.stringify(c)); if (r.token) sessionStorage.setItem(SESION, r.token); } catch { /* sin almacenamiento */ }
+    f.reset(); $("#d-mi-clave").close(); avisar("Listo, cambiaste tu contraseña. Las otras sesiones de tu cuenta se cerraron.");
+    try { await traerServidor(); repintar(); } catch { /* reintenta en la próxima vuelta */ }
   } catch (err) { if (err.message !== "sesion") $("#mi-clave-error").textContent = err.message === "actual" ? "La contraseña actual no es correcta." : "No pudimos cambiarla. Probá de nuevo."; }
 });
 $("#d-mi-clave").addEventListener("cancel", (e) => { if (cuentaActual().cambiarClave) e.preventDefault(); }); // no se puede saltear

@@ -21,7 +21,7 @@ const ORIGEN = { web: "Tienda web", local: "En persona", feria: "Feria" };
 // De dónde vino el cliente (Instagram, WhatsApp…): si se anotó, manda sobre el tipo.
 const tipoVenta = (v) => v.canal || ORIGEN[v.origen] || "En persona";
 const totalVenta = (v) => v.items.reduce((s, i) => s + i.precio * i.cant, 0);
-const cobrado = (v) => v.pagos.reduce((s, p) => s + p.monto, 0);
+const cobrado = (v) => v.pagos.reduce((s, p) => s + (p.devuelto ? 0 : p.monto), 0); // devuelto por Mercado Pago: no cuenta (igual que saldoDe del servidor)
 const saldo = (v) => Math.max(totalVenta(v) - cobrado(v), 0);
 const suma = (lista, f) => lista.reduce((s, x) => s + f(x), 0);
 const porMoneda = (lista, f, monedaDe = (x) => x.moneda) => {
