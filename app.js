@@ -556,6 +556,7 @@ function pintarCarrito() {
   $("#monto-sena").textContent = suma ? `(${pesos(montoSena(suma))})` : "";
   $("#monto-todo").textContent = suma ? `(${total})` : "";
   $("#enviar").disabled = !n;
+  $("#carrito").classList.toggle("vacio", !n); // vacío: sin formulario, solo la invitación a elegir (V1.45)
   $("#items").replaceChildren(...(items.length ? [...carrito.keys()].map((id) => {
     const ls = items.filter((i) => i.id === id), of = ls.find((i) => i.oferta), p = productos.find((x) => x.id === id);
     return el("li", {},
@@ -563,7 +564,8 @@ function pintarCarrito() {
       control(p, "c"),
       el("strong", { textContent: pesos(sumar(ls)) }));
   })
-    : [el("li", { className: "vacio", textContent: "Todavía no agregaste productos." })]));
+    : [el("li", { className: "vacio" }, "Todavía no agregaste productos.",
+      el("button", { className: "primary ver-catalogo", type: "button", textContent: "Ver el catálogo", onclick: () => { $("#carrito").close(); if (VISTAS.includes(location.hash)) location.hash = ""; } }))]));
 }
 
 async function enviar(ev) {
@@ -842,7 +844,7 @@ pintarEventos(unirEventos(cfg.eventos, eventosDemo));
 const waHola = waLink("¡Hola, Aukan3D! Quería hacer una consulta.");
 document.querySelectorAll("#wa-flotante, #nosotros-wa, .wa-link").forEach((a) => (a.href = waHola));
 
-const verCarrito = () => $("#carrito").showModal();
+const verCarrito = () => { const c = $("#carrito"); c.showModal(); c.scrollTop = 0; for (const e of c.querySelectorAll("*")) if (e.scrollTop) e.scrollTop = 0; }; // siempre arriba: productos y total a la vista
 $("#buscar").addEventListener("input", (e) => {
   filtro.q = e.target.value; pagina = 1;
   if (VISTAS.includes(location.hash)) verCatalogo();
@@ -899,11 +901,18 @@ actualizarEnvio();
 $("#carrito-faq").addEventListener("click", () => $("#carrito").close());
 
 // Mensajes propios en vez de los genéricos del navegador (data-falta / data-formato en cada campo).
+// El campo con error queda marcado en rojo y con el mensaje debajo (el globito del navegador se va al tocar la pantalla).
 document.addEventListener("invalid", (e) => {
   const i = e.target, d = i.dataset;
-  i.setCustomValidity(i.validity.valueMissing ? d.falta || "" : (i.validity.patternMismatch || i.validity.typeMismatch) ? d.formato || "" : "");
+  i.setCustomValidity(i.validity.valueMissing ? d.falta || "" : (i.validity.patternMismatch || i.validity.typeMismatch) ? d.formato || "" : i.validity.tooShort ? d.corta || "" : "");
+  i.setAttribute("aria-invalid", "true");
+  const lab = i.closest("label");
+  if (lab) { let m = lab.querySelector(".error-campo"); if (!m) lab.append(m = Object.assign(document.createElement("small"), { className: "error-campo" })); m.textContent = i.validationMessage; }
 }, true);
-document.addEventListener("input", (e) => e.target.setCustomValidity?.(""), true);
+document.addEventListener("input", (e) => {
+  e.target.setCustomValidity?.("");
+  if (e.target.getAttribute?.("aria-invalid") && e.target.checkValidity()) { e.target.removeAttribute("aria-invalid"); e.target.closest("label")?.querySelector(".error-campo")?.remove(); }
+}, true);
 // Antes de validar, se limpian los mensajes viejos (un campo pudo completarse solo, sin "input").
 document.addEventListener("click", (e) => {
   e.target.closest?.("button[type=submit], form button:not([type])")?.form?.querySelectorAll("input, select, textarea").forEach((i) => i.setCustomValidity(""));

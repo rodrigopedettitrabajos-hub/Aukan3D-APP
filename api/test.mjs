@@ -670,6 +670,18 @@ const nuevo3 = r3.renumerados[0][1], prods3 = (await datosDe(token)).productos;
 assert.ok(prods3.find((p) => p.id === pid3).nombre === "GATO" && prods3.find((p) => p.id === nuevo3).nombre === "DRAGON");
 assert.ok(!(await guardarL(token, { set: [{ col: "productos", id: pid3, data: { id: pid3, nombre: "GATO 2", alta: "a" + unico, ...base3 } }] })).renumerados); // editar el suyo no renumera
 await guardarL(token, { del: [{ col: "productos", id: pid3 }, { col: "productos", id: nuevo3 }] });
+// 8. El panel recibe una marca en vez de la foto subida, y al guardar el producto con la marca la foto queda.
+const pid8 = "f8" + unico, img8 = "data:image/webp;base64," + "D".repeat(4000);
+assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid8, data: { id: pid8, nombre: "FOTO8", precio: 50, foto: img8, masFotos: [img8, "fotos/x.webp"] } }] })).ok);
+const p8 = (await datosDe(token)).productos.find((p) => p.id === pid8);
+assert.ok(p8.foto.startsWith(`data:guardada/${pid8}/1`) && p8.masFotos[0].startsWith(`data:guardada/${pid8}/2`) && p8.masFotos[1] === "fotos/x.webp", JSON.stringify(p8));
+assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid8, data: { ...p8, precio: 60 } }, { col: "productos", id: pid8 + "c", data: { ...p8, id: pid8 + "c" } }] })).ok); // la copia de un producto se lleva su foto
+assert.strictEqual((await pedir(`/api/fotos/${pid8}.webp`)).r.status, 200);
+assert.strictEqual((await pedir(`/api/fotos/${pid8}/2.webp`)).r.status, 200);
+assert.strictEqual((await pedir(`/api/fotos/${pid8}c.webp`)).r.status, 200);
+const p8b = (await datosDe(token)).productos.find((p) => p.id === pid8);
+assert.ok(p8b.precio === 60 && p8b.foto.startsWith(`data:guardada/${pid8}/1`) && p8b.masFotos.length === 2, JSON.stringify(p8b));
+await guardarL(token, { del: [{ col: "productos", id: pid8 }, { col: "productos", id: pid8 + "c" }] });
 // 11 y 13. Reseña oculta que se reenvía sigue oculta; una foto con "%" mal escrito da 404, no 500.
 assert.ok((await guardarL(token, { set: [{ col: "ventas", id: vAd.numero, data: { ...vAd, estado: 4 } }] })).ok);
 const resena = () => pedir("/api/resenas", { body: { numero: vAd.numero, whatsapp: "091 000 111", estrellas: 2, comentario: "x" }, ip: "10.61.0." + (unico % 200) });

@@ -18,13 +18,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png?v=1.44">
+  <link rel="icon" href="favicon.png?v=1.45">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.44">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.45">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.44">
-  <script src="tema.js?v=1.44"></script>
+  <link rel="stylesheet" href="styles.css?v=1.45">
+  <script src="tema.js?v=1.45"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -67,7 +67,7 @@
   </header>
   <aside id="invita-cuenta" class="invita-cuenta" aria-label="Crear cuenta" hidden>
     <div class="wrap invita-row">
-      <p><strong>Creá tu cuenta gratis</strong> y enterate primero de promos y novedades, seguí tus pedidos y pedí más rápido.</p>
+      <p><strong>Creá tu cuenta gratis</strong><span class="invita-mas"> y enterate primero de promos y novedades, seguí tus pedidos y pedí más rápido.</span></p>
       <button id="invita-crear" class="invita-btn" type="button">Crear cuenta</button>
       <button id="invita-cerrar" class="invita-x" type="button" aria-label="Ahora no">✕</button>
     </div>
@@ -281,7 +281,7 @@
     </div>
   </dialog>
 
-  <dialog id="carrito" class="sheet" aria-labelledby="carrito-titulo">
+  <dialog id="carrito" class="sheet vacio" aria-labelledby="carrito-titulo">
     <form method="dialog" class="sheet-head">
       <h2 id="carrito-titulo">Tu pedido</h2>
       <button class="icon" aria-label="Cerrar">✕</button>
@@ -398,8 +398,8 @@
           <label>Nombre *<input name="nombre" required maxlength="80" autocomplete="name" data-falta="Escribí tu nombre."></label>
           <label>WhatsApp *<input name="whatsapp" required maxlength="20" inputmode="tel" pattern="\+?[0-9 ]{8,20}" autocomplete="tel" placeholder="099 123 456" data-falta="Escribí tu WhatsApp para coordinar el pedido." data-formato="Escribí tu WhatsApp con 8 o 9 números, por ejemplo 099 123 456."><small class="ayuda-campo">Con o sin +598, por ejemplo 099 123 456.</small></label>
           <label>Correo electrónico *<input name="email" type="email" required maxlength="120" autocomplete="email" data-falta="Escribí tu correo." data-formato="Revisá el correo: falta la @ o el dominio (ej. ana@gmail.com)."></label>
-          <label>Contraseña *<input name="clave" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-          <label>Repetir contraseña *<input name="clave2" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <label>Contraseña *<input name="clave" type="password" required minlength="8" maxlength="72" autocomplete="new-password" data-falta="Elegí una contraseña de 8 o más caracteres." data-corta="La contraseña tiene que tener 8 o más caracteres."></label>
+          <label>Repetir contraseña *<input name="clave2" type="password" required minlength="8" maxlength="72" autocomplete="new-password" data-falta="Repetí la contraseña." data-corta="La contraseña tiene que tener 8 o más caracteres."></label>
           <label class="check-promos"><input type="checkbox" name="promos" value="si"> Quiero enterarme primero de promociones y novedades por WhatsApp y correo. Me puedo dar de baja cuando quiera. <a href="/privacidad/" target="_blank">Privacidad</a></label>
           <p id="registro-error" class="error" role="alert"></p>
           <button class="primary azul" type="submit">Crear cuenta</button>
@@ -407,7 +407,7 @@
 
         <form id="form-ingreso" class="checkout" role="tabpanel" aria-labelledby="tab-ingreso" hidden>
           <label>Correo electrónico<input name="email" type="email" required maxlength="120" autocomplete="email" data-falta="Escribí tu correo." data-formato="Revisá el correo: falta la @ o el dominio (ej. ana@gmail.com)."></label>
-          <label>Contraseña<input name="clave" type="password" required maxlength="72" autocomplete="current-password"></label>
+          <label>Contraseña<input name="clave" type="password" required maxlength="72" autocomplete="current-password" data-falta="Escribí tu contraseña."></label>
           <p id="ingreso-error" class="error" role="alert"></p>
           <button class="primary azul" type="submit">Ingresar</button>
         </form>
@@ -479,11 +479,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.44"></script>
-  <script src="catalogo.js?v=1.44"></script>
-  <script src="productos.js?v=1.44"></script>
-  <script src="app.js?v=1.44"></script>
-  <script src="cuenta.js?v=1.44"></script>
-  <script src="novedades.js?v=1.44"></script>
+  <script src="config.js?v=1.45"></script>
+  <script src="catalogo.js?v=1.45"></script>
+  <script src="productos.js?v=1.45"></script>
+  <script src="app.js?v=1.45"></script>
+  <script src="cuenta.js?v=1.45"></script>
+  <script src="novedades.js?v=1.45"></script>
 </body>
 </html>

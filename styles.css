@@ -12,16 +12,18 @@
   --error: #c62828;
   --ok: #1b7f45;
   --especial: #b35c00;   /* Ideas personalizadas en el menú (V1.33) */
+  --estrella: #a06f00;   /* estrellas: 4,4:1 sobre blanco (V1.45) */
   color-scheme: light dark;
 }
 /* Oscuro: sigue al sistema salvo que el usuario elija con el botón (data-theme en <html>). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; --especial: #ffa94d; }
+  :root:not([data-theme="light"]) { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; --especial: #ffa94d; --estrella: #e0a100; }
 }
-:root[data-theme="dark"] { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; --especial: #ffa94d; color-scheme: dark; }
+:root[data-theme="dark"] { --ink: #f1f2f3; --muted: #a3a7ad; --line: #2c2f33; --bg: #111214; --soft: #1b1d20; --brand-ink: #2bb0e6; --on-brand: #0b0c0d; --error: #ff6b6b; --ok: #5cd38a; --especial: #ffa94d; --estrella: #e0a100; color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+a { color: var(--brand-ink); }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Open Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, .add, .primary, .primary-sm, .cart-btn, .precio { font-family: Oswald, "Arial Narrow", sans-serif; letter-spacing: .02em; }
 .wrap { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
@@ -166,9 +168,9 @@ a.add { text-decoration: none; display: inline-block; }
 html { scroll-padding-top: 120px; }
 
 /* Reseñas de clientes */
-.estrellas { color: #e0a100; letter-spacing: .06em; }
+.estrellas { color: var(--estrella); letter-spacing: .06em; }
 .card-estrellas { display: block; margin: -4px 0 8px; font-size: 13px; color: var(--muted); }
-.card-estrellas::first-letter { color: #e0a100; }
+.card-estrellas::first-letter { color: var(--estrella); }
 .opiniones { padding-top: 24px; padding-bottom: 32px; }
 .opiniones h2 { margin: 0 0 4px; font-weight: 500; }
 .opiniones-resumen { margin: 0 0 16px; color: var(--muted); }
@@ -228,6 +230,9 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px
 legend { font-size: 14px; color: var(--muted); padding: 0 4px; }
 .checkout .radio { display: flex; gap: 6px; align-items: center; color: var(--ink); font-size: 15px; }
 .radio input { width: auto; }
+.checkout .radio { min-height: 44px; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--error); }
+.error-campo { display: block; color: var(--error); font-size: 13px; margin-top: 4px; }
 /* Un solo color principal (azul de la marca); el verde de WhatsApp queda solo en su ícono. */
 .primary { border: 0; border-radius: 999px; padding: 12px; min-height: 48px; background: var(--brand-ink); color: var(--on-brand); font-size: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .primary svg { width: 20px; height: 20px; flex: none; fill: currentColor; }
@@ -242,7 +247,6 @@ legend { font-size: 14px; color: var(--muted); padding: 0 4px; }
 .invita-row p { margin: 0; flex: 1; font-size: 14px; color: var(--ink); }
 .invita-btn { flex: none; border: 0; border-radius: 999px; padding: 8px 16px; background: var(--brand-ink); color: var(--on-brand); font: 600 14px/1.2 inherit; cursor: pointer; }
 .invita-x { flex: none; border: 0; background: none; color: var(--muted); font-size: 16px; padding: 6px; cursor: pointer; min-width: 32px; min-height: 32px; }
-@media (max-width: 600px) { .invita-row { flex-wrap: wrap; gap: 8px 10px; } .invita-row p { flex-basis: calc(100% - 44px); font-size: 13px; } .invita-btn { order: 3; } .invita-x { order: 2; } }
 .beneficios { list-style: none; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--soft); display: grid; gap: 6px; font-size: 14px; text-align: left; }
 .beneficios li { display: flex; gap: 8px; }
 #volvio-mp .volvio-logo { width: 64px; height: 64px; border-radius: 50%; image-rendering: auto; background: none; }
@@ -541,14 +545,14 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .estrellas-elegir legend { font-weight: 600; font-size: 14px; padding: 0; }
 .estrellas-fila { display: inline-flex; flex-direction: row-reverse; }
 .estrellas-fila label { font-size: 30px; line-height: 1; padding: 6px 4px; min-width: 40px; text-align: center; color: var(--muted); opacity: .4; cursor: pointer; transition: color .12s, opacity .12s; }
-.estrellas-fila input:checked ~ label, .estrellas-fila label:hover, .estrellas-fila label:hover ~ label { color: #e0a100; opacity: 1; }
+.estrellas-fila input:checked ~ label, .estrellas-fila label:hover, .estrellas-fila label:hover ~ label { color: var(--estrella); opacity: 1; }
 .estrellas-fila input:focus-visible + label { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
 .resena-form textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: inherit; resize: vertical; }
 .resena-form button { justify-self: start; }
 .resena-estado { margin: 0; font-size: 13px; color: var(--muted); }
 .resena-estado:empty { display: none; }
-.resena-hecha { display: grid; gap: 2px; margin: 10px 0 2px; padding: 8px 10px; border-radius: 10px; border-left: 3px solid #e0a100; background: var(--bg); }
-.resena-hecha .estrellas { color: #e0a100; font-size: 18px; letter-spacing: .08em; }
+.resena-hecha { display: grid; gap: 2px; margin: 10px 0 2px; padding: 8px 10px; border-radius: 10px; border-left: 3px solid var(--estrella); background: var(--bg); }
+.resena-hecha .estrellas { color: var(--estrella); font-size: 18px; letter-spacing: .08em; }
 .resena-hecha p { margin: 0; font-size: 14px; }
 .resena-hecha small { color: var(--muted); font-size: 12px; }
 /* Eventos pasados: las mismas tarjetas de la galería, debajo de los próximos. */
@@ -625,4 +629,9 @@ p, li, .plazo-chip { text-wrap: pretty; }
 .tema-btn, .invita-x { position: relative; }
 :is(.fav, .tema-btn, .modal .cerrar, .visor .cerrar)::after { content: ""; position: absolute; inset: -4px; }
 .invita-x::after { content: ""; position: absolute; inset: -6px; }
-@media (pointer: coarse) { .chip, .menu-item { min-height: 44px; } }
+@media (pointer: coarse) { .chip, .menu-item { min-height: 44px; } .sheet-head .icon { min-width: 44px; min-height: 44px; } :is(.ficha-info, .avisame, .cupon, .ayudas) summary { padding-block: 11px; } .checkout label.opcion, .checkout label.check-promos { min-height: 44px; align-items: center; } .pie a.pie-legal { display: inline-block; padding: 12px 4px; margin: -12px 0; } }
+
+/* Celular: la invitación en una sola línea y la portada más baja, para que la primera figura se vea sin bajar (V1.45). */
+@media (max-width: 600px) { .invita-row { gap: 8px; padding-block: 6px; } .invita-row p { font-size: 14px; } .invita-mas { display: none; } .invita-btn { padding: 8px 14px; min-height: 40px; } .hero .hero-sub { display: none; } .hero { padding: 12px 0 14px; } .hero h2 { font-size: 24px; } .mascotas > img { width: 40px; } .tools { padding-top: 10px; } .lista-barra { gap: 6px 10px; } .lista-barra #conteo { flex: 1 1 auto; } .lista-barra label { gap: 4px; } }
+#carrito.vacio :is(#checkout, .total, #plazo, #cupon) { display: none; }
+.items .vacio .ver-catalogo { display: block; width: 100%; margin-top: 14px; }

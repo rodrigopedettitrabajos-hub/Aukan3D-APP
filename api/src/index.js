@@ -995,8 +995,16 @@ async function respaldo(env, fecha) {
 }
 
 // ---------- datos del panel ----------
+// Las fotos subidas no viajan al panel: van como una marca "data:guardada/<id>/<n>?v=<fotoV>" (n = 1 la principal, 2… las demás),
+// el panel las muestra desde /api/fotos/ y al guardar el producto el servidor vuelve a poner la foto guardada (fotosGuardadas).
+// Con muchas fotos, armar la respuesta con ellas adentro pasaba el límite de CPU del plan gratis.
+const MARCA_FOTO = "data:guardada/";
 async function datos(env, desde, quien) {
-  const { results } = await env.DB.prepare("SELECT col, data, actualizado FROM docs WHERE actualizado >= ?").bind(desde).all();
+  const { results } = await env.DB.prepare(`SELECT col, actualizado, CASE WHEN col = 'productos' AND json_type(d, '$.masFotos') = 'array' THEN json_set(d, '$.masFotos',
+      json((SELECT json_group_array(CASE WHEN value LIKE 'data:%' THEN '${MARCA_FOTO}' || id || '/' || (key + 2) || '?v=' || v ELSE value END)
+        FROM (SELECT key, value FROM json_each(d, '$.masFotos') ORDER BY key)))) ELSE d END AS data
+    FROM (SELECT col, id, actualizado, COALESCE(json_extract(data, '$.fotoV'), 1) AS v, CASE WHEN col = 'productos' AND json_extract(data, '$.foto') LIKE 'data:%'
+      THEN json_set(data, '$.foto', '${MARCA_FOTO}' || id || '/1?v=' || COALESCE(json_extract(data, '$.fotoV'), 1)) ELSE data END AS d FROM docs WHERE actualizado >= ?)`).bind(desde).all();
   const r = Object.fromEntries(COLECCIONES.map((c) => [c, []]));
   const veClientes = algunoDe(quien, VE_CLIENTES), veGastos = algunoDe(quien, ["reportes"]), veCosto = algunoDe(quien, VE_COSTO);
   let hasta = desde;
@@ -1030,6 +1038,7 @@ async function lote(req, env, quien, ip) {
   if (set.length + del.length > 500) return json({ ok: false, error: "muchos" }, 400);
   const valido = (x) => x && COLECCIONES.includes(x.col) && /^[\w.-]{1,60}$/.test(String(x.id));
   if (![...set, ...del].every(valido) || !set.every((x) => x.data && typeof x.data === "object")) return json({ ok: false, error: "datos" }, 400);
+  await fotosGuardadas(env, set);
   // Repartidor sin permiso de Ventas: solo marca entregado (o lo deshace) en los pedidos de su ruta; el resto del pedido sale de la base.
   const soloReparto = !puedeEscribir(quien, "ventas") && quien.permisos.includes("reparto");
   if (![...set, ...del].every((x) => puedeEscribir(quien, x.col) || (soloReparto && x.col === "ventas" && set.includes(x)))) return json({ ok: false, error: "permiso" }, 403);
@@ -1134,6 +1143,33 @@ async function lote(req, env, quien, ip) {
   if (nuevas.length) enSegundoPlano(env, Promise.all(nuevas.map((x) => enviarPush(env, "numero LIKE 'panel:%' AND numero <> ?", ["panel:" + quien.usuario],
     { titulo: "Aukan3D · Tarea nueva", texto: `${limpio(x.data.creadaPor, 40) || "Alguien"} cargó: ${limpio(x.data.titulo, 100)}`, url: "admin/#tareas", tag: "tarea-" + x.id }))));
   return json({ ok: true, hasta: ahora, ...(renumerados.length ? { renumerados } : {}) });
+}
+
+// Productos que vuelven del panel con la marca de foto guardada (ver datos()): se reemplaza por la foto que tiene la base.
+// La marca dice de qué producto y de qué lugar era, así que vale aunque se haya cambiado el orden de las fotos. Una marca sin foto se saca.
+async function fotosGuardadas(env, set) {
+  const marca = (f) => typeof f === "string" && f.startsWith(MARCA_FOTO);
+  const con = set.filter((x) => x.col === "productos" && (marca(x.data.foto) || (Array.isArray(x.data.masFotos) && x.data.masFotos.some(marca))));
+  if (!con.length) return;
+  const ids = [...new Set(con.flatMap((x) => [x.data.foto, ...(x.data.masFotos || [])].filter(marca).map((f) => f.slice(MARCA_FOTO.length).split("/")[0])))];
+  const guardadas = new Map();
+  for (let i = 0; i < ids.length; i += 90) {
+    const parte = ids.slice(i, i + 90);
+    const { results } = await env.DB.prepare(`SELECT id, json_extract(data, '$.foto') AS foto, json_extract(data, '$.masFotos') AS mas FROM docs
+      WHERE col = 'productos' AND id IN (${parte.map(() => "?").join(",")})`).bind(...parte).all();
+    for (const r of results) { let mas = []; try { mas = JSON.parse(r.mas || "[]"); } catch { /* sin más fotos */ } guardadas.set(r.id, [r.foto, ...mas]); }
+  }
+  const real = (f) => {
+    if (!marca(f)) return f;
+    const [id, n] = f.slice(MARCA_FOTO.length).split("?")[0].split("/");
+    const g = guardadas.get(id)?.[Number(n) - 1];
+    return typeof g === "string" && g.startsWith("data:image/") ? g : "";
+  };
+  for (const x of con) {
+    const d = { ...x.data, foto: real(x.data.foto) };
+    if (Array.isArray(d.masFotos)) d.masFotos = d.masFotos.map(real).filter(Boolean);
+    x.data = d;
+  }
 }
 
 export const descatalogar = (col, d) => ({ ...d, descatalogado: d.descatalogado || new Date().toISOString().slice(0, 10), ...(col === "productos" ? { activo: false } : {}) });
