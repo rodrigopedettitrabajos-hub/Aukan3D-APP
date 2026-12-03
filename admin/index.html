@@ -55,10 +55,16 @@
       <a href="#materiales" data-permiso="productos">Materiales</a>
       <a href="#proveedores" data-permiso="productos">Proveedores</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Finanzas</button>
-      <a href="#reportes" data-permiso="reportes">Estadísticas</a>
       <a href="#gastos" data-permiso="reportes">Gastos</a>
       <a href="#pendientes" data-permiso="pendientes">Cuentas pendientes</a>
       <a href="#medios" data-permiso="medios">Medios de pago</a>
+      <button type="button" class="nav-grupo" aria-expanded="false">Estadísticas</button>
+      <a href="#reportes" data-permiso="reportes">Resumen</a>
+      <a href="#reportes-ventas" data-permiso="reportes">Ventas</a>
+      <a href="#reportes-productos" data-permiso="reportes">Productos y márgenes</a>
+      <a href="#reportes-resenas" data-permiso="reportes">Reseñas</a>
+      <a href="#reportes-gastos" data-permiso="reportes">Gastos</a>
+      <a href="#reportes-visitas" data-permiso="reportes">Visitas a la tienda</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Equipo y seguridad</button>
       <a href="#usuarios" data-permiso="usuarios">Usuarios y comisiones</a>
       <a href="#accesos" data-permiso="accesos" data-solo-servidor hidden>Accesos al panel</a>
@@ -409,7 +415,7 @@
       </section>
 
       <section id="v-reportes" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Finanzas</p><h1>Estadísticas</h1><p class="sub">Ventas, márgenes, reseñas y gastos del período, en pesos y en dólares por separado.</p></div></div>
+        <div class="cabeza"><div><p class="eyebrow">Estadísticas</p><h1 id="rep-titulo">Resumen</h1><p class="sub">Del período que elijas, en pesos y en dólares por separado.</p></div></div>
         <div class="filtros periodo">
           <select id="rep-tipo" aria-label="Período">
             <option value="dia">Día</option><option value="mes" selected>Mes</option><option value="trimestre">Trimestre</option>
@@ -425,38 +431,30 @@
             <label>Desde <input type="date" id="rep-desde"></label><label>Hasta <input type="date" id="rep-hasta"></label>
           </div>
         </div>
-        <div class="pestanas" role="tablist" aria-label="Estadísticas">
-          <button type="button" role="tab" id="tab-resumen" aria-controls="rep-resumen" aria-selected="true">Resumen</button>
-          <button type="button" role="tab" id="tab-ventas" aria-controls="rep-ventas" aria-selected="false" tabindex="-1">Ventas</button>
-          <button type="button" role="tab" id="tab-productos" aria-controls="rep-productos" aria-selected="false" tabindex="-1">Productos y márgenes</button>
-          <button type="button" role="tab" id="tab-resenas" aria-controls="rep-resenas" aria-selected="false" tabindex="-1">Reseñas</button>
-          <button type="button" role="tab" id="tab-gastos" aria-controls="rep-gastos" aria-selected="false" tabindex="-1">Gastos</button>
-          <button type="button" role="tab" id="tab-visitas" aria-controls="rep-visitas" aria-selected="false" tabindex="-1">Visitas</button>
-        </div>
-        <div role="tabpanel" id="rep-resumen" aria-labelledby="tab-resumen">
+        <div id="rep-resumen" hidden>
           <div class="kpis" id="kpis-reporte"></div>
           <div class="caja"><h2 id="serie-t">Ventas por día</h2><p class="sub" id="serie-sub">Pesos vendidos</p><div id="rep-serie"></div></div>
         </div>
-        <div role="tabpanel" id="rep-ventas" aria-labelledby="tab-ventas" hidden>
+        <div id="rep-ventas" hidden>
           <div class="caja"><h2>Ventas por origen</h2><p class="sub">Pesos vendidos según de dónde vino el cliente</p><div id="por-origen"></div></div>
           <div class="grilla">
             <div class="caja"><h2>Cobrado por forma de pago</h2><p class="sub">Pesos cobrados en el período</p><div id="por-medio"></div></div>
             <div class="caja"><h2>Ventas por categoría</h2><p class="sub">Pesos vendidos en el período</p><div id="por-cat"></div></div>
           </div>
         </div>
-        <div role="tabpanel" id="rep-productos" aria-labelledby="tab-productos" hidden>
+        <div id="rep-productos" hidden>
           <div class="kpis" id="kpis-margen"></div>
           <div class="caja"><h2>Ganancia por producto</h2><p class="sub">Ventas en pesos, con el costo cargado hoy en cada producto</p><div id="margenes"></div></div>
           <div class="caja"><h2>Productos más vendidos</h2><p class="sub">Por cantidad · importe en pesos</p><div id="mas-vendidos"></div></div>
         </div>
-        <div role="tabpanel" id="rep-resenas" aria-labelledby="tab-resenas" hidden>
+        <div id="rep-resenas" hidden>
           <div class="kpis" id="kpis-resenas"></div>
           <div class="grilla resenas-grilla">
             <div class="caja"><h2>Estrellas</h2><p class="sub">Cuántas reseñas de cada una</p><div id="resenas-dist"></div></div>
             <div class="caja"><h2>Lo que dicen los clientes</h2><p class="sub">Más nuevas primero. Tocá el pedido para verlo.</p><div id="resenas-lista" class="resenas"></div></div>
           </div>
         </div>
-        <div role="tabpanel" id="rep-gastos" aria-labelledby="tab-gastos" hidden>
+        <div id="rep-gastos" hidden>
           <div class="kpis" id="kpis-gastos"></div>
           <div class="grilla">
             <div class="caja"><h2>Gastos por concepto</h2><p class="sub">Pesos gastados en el período</p><div id="gastos-concepto"></div></div>
@@ -464,7 +462,7 @@
           </div>
           <p class="sub chico">Para cargar, editar o borrar un gasto, andá a <a href="#gastos">Gastos</a>.</p>
         </div>
-        <div role="tabpanel" id="rep-visitas" aria-labelledby="tab-visitas" hidden>
+        <div id="rep-visitas" hidden>
           <p class="sub" id="visitas-nota" aria-live="polite"></p>
           <div class="kpis" id="kpis-visitas"></div>
           <div class="caja"><h2 id="visitas-serie-t">Visitas por día</h2><p class="sub">Personas que entraron a la tienda (una por visita, aunque miren muchas páginas)</p><div id="visitas-serie"></div></div>

@@ -361,21 +361,28 @@ const menuMovil = (abrir) => { $(".side").classList.toggle("menu-abierto", abrir
 $("#menu-movil").addEventListener("click", () => menuMovil(!$(".side").classList.contains("menu-abierto")));
 $("#nav").addEventListener("click", (e) => { if (e.target.closest("a")) menuMovil(false); });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classList.contains("menu-abierto")) { menuMovil(false); $("#menu-movil").focus(); } });
+// Estadísticas: cada informe es su propia opción del menú (#reportes-ventas, etc.) dentro de la misma pantalla (V1.48).
+const INFORMES = { resumen: "Resumen", ventas: "Ventas", productos: "Productos y márgenes", resenas: "Reseñas", gastos: "Gastos", visitas: "Visitas a la tienda" };
+const informe = () => { const i = location.hash.match(/^#reportes-(\w+)$/)?.[1]; return i in INFORMES ? i : "resumen"; };
+const vistaActual = () => { const h = location.hash.startsWith("#reportes-") ? "reportes" : location.hash.slice(1); return h in VISTAS ? h : "panel"; };
 function mostrarVista() {
-  let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
+  let v = vistaActual();
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
   if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "gastos" ? "reportes" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
-  for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
+  const aqui = v === "reportes" && informe() !== "resumen" ? "#reportes-" + informe() : "#" + v;
+  for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === aqui ? "page" : null;
   pintarGrupos();
-  $("#crumb").textContent = VISTAS[v];
-  document.title = `${VISTAS[v]} · Aukan3D Gestión`;
+  const nombre = v === "reportes" ? `Estadísticas · ${INFORMES[informe()]}` : VISTAS[v];
+  if (v === "reportes") { $("#rep-titulo").textContent = INFORMES[informe()]; for (const k in INFORMES) $("#rep-" + k).hidden = k !== informe(); }
+  $("#crumb").textContent = nombre;
+  document.title = `${nombre} · Aukan3D Gestión`;
   PINTAR[v]();
   pintarCampana(); pintarTareasN(); pintarRepartoN();
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
-const repintar = () => { const v = location.hash.slice(1);
-  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria"].includes(v) && !document.activeElement?.matches("#v-reparto input, .en-linea")) PINTAR[v in VISTAS ? v : "panel"]();
+const repintar = () => { const v = vistaActual();
+  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria"].includes(v) && !document.activeElement?.matches("#v-reparto input, .en-linea")) PINTAR[v]();
   pintarCampana(); pintarTareasN(); pintarRepartoN(); };
 
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
@@ -3185,26 +3192,6 @@ $("#rep-ant").addEventListener("click", () => moverReporte(-1));
 $("#rep-sig").addEventListener("click", () => moverReporte(1));
 $("#rep-hoy").addEventListener("click", () => { rep.ancla = hoy(); PINTAR.reportes(); });
 for (const id of ["#rep-desde", "#rep-hasta"]) $(id).addEventListener("input", () => PINTAR.reportes());
-// Pestañas de reportes (se recuerda la última en este navegador).
-const PESTANA = "aukan_pestana_rep";
-function elegirPestana(id, foco = false) {
-  for (const t of document.querySelectorAll("#v-reportes [role=tab]")) {
-    const si = t.id === id;
-    t.setAttribute("aria-selected", si); t.tabIndex = si ? 0 : -1;
-    $("#" + t.getAttribute("aria-controls")).hidden = !si;
-    if (si && foco) t.focus();
-  }
-  try { localStorage.setItem(PESTANA, id); } catch { /* sin almacenamiento */ }
-}
-const pestanas = [...document.querySelectorAll("#v-reportes [role=tab]")];
-for (const t of pestanas) {
-  t.addEventListener("click", () => { elegirPestana(t.id); if (t.id === "tab-visitas") PINTAR.reportes(); });
-  t.addEventListener("keydown", (e) => { // flechas entre pestañas, como pide el patrón de accesibilidad
-    const i = pestanas.indexOf(t), n = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (n) { e.preventDefault(); elegirPestana(pestanas[(i + n + pestanas.length) % pestanas.length].id, true); }
-  });
-}
-if (pestanas.some((t) => t.id === leerLocal(PESTANA))) elegirPestana(leerLocal(PESTANA));
 // --- Visitas de la tienda: se piden al servidor solo con la pestaña abierta, y se recuerdan un minuto para no pedirlas en cada repintado.
 let visitasCache = { clave: "", hora: 0, filas: [] };
 async function pintarVisitas(desde, hasta, ventas) {

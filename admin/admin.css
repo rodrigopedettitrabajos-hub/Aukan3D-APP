@@ -603,10 +603,6 @@ legend { padding: 0 6px; font-weight: 600; }
 .tabla tr.marcado td { background: var(--brand-soft); }
 .barra-sel { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 16px; border-color: var(--brand); position: sticky; top: 8px; z-index: 2; }
 .barra-sel .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
-.pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
-.pestanas [role="tab"] { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; min-height: 44px; color: var(--muted); font-weight: 600; white-space: nowrap; margin-bottom: -1px; }
-.pestanas [role="tab"]:hover { color: var(--ink); }
-.pestanas [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
 [role="tabpanel"] > .caja, [role="tabpanel"] > .grilla { margin-bottom: 16px; }
 .ventana .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 4px; }
 .ventana .kpi { padding: 12px 14px; }

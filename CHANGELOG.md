@@ -5,8 +5,8 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 ## V1.48 · 2026-12-03
 - **Panel, Gastos aparte:** nueva pantalla **Gastos** (menú Administración, debajo de Estadísticas, mismo permiso). Ahí se registran, editan y borran los gastos, con filtro por mes y por proveedor, el total y "Exportar Excel".
 - **Proveedor en el gasto:** al registrar o editar un gasto se elige el proveedor de la lista de Proveedores (o "Sin proveedor"). Si se renombra un proveedor, sus gastos toman el nombre nuevo.
-- **Menú por temas:** Ventas (pedidos, reparto, envíos) · Clientes (clientes, distribuidores) · Marketing (WhatsApp, novedades, códigos de descuento, eventos) · Catálogo (productos, stock) · Compras (materiales, proveedores) · Finanzas (estadísticas, gastos, cuentas pendientes, medios de pago) · Equipo y seguridad (usuarios, accesos, respaldos, auditoría) · Panel Developers. El rótulo de arriba de cada pantalla dice el mismo grupo. Los permisos no cambian.
-- **Estadísticas > Gastos:** ya no tiene el botón "+ Registrar gasto" ni la lista; muestra los números y dos gráficos: gastos por concepto y por proveedor.
+- **Menú por temas:** Ventas (pedidos, reparto, envíos) · Clientes (clientes, distribuidores) · Marketing (WhatsApp, novedades, códigos de descuento, eventos) · Catálogo (productos, stock) · Compras (materiales, proveedores) · Finanzas (gastos, cuentas pendientes, medios de pago) · Estadísticas · Equipo y seguridad (usuarios, accesos, respaldos, auditoría) · Panel Developers. El rótulo de arriba de cada pantalla dice el mismo grupo. Los permisos no cambian.
+- **Estadísticas con opciones propias:** las pestañas pasaron al menú: Resumen, Ventas, Productos y márgenes, Reseñas, Gastos y Visitas a la tienda. Cada una tiene su dirección (por ejemplo `#reportes-ventas`). En Gastos quedan los números y los gráficos por concepto y por proveedor; para cargarlos está la pantalla Gastos de Finanzas.
 
 ## V1.47 · 2026-12-03
 - **Tienda, modo pruebas:** la franja naranja también muestra la versión ("Tienda en modo pruebas (V1.47): …"), tomada de `version` en `config.js`.
