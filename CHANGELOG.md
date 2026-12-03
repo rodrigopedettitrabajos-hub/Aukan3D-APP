@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.47 · 2026-12-03
+- **Tienda, modo pruebas:** la franja naranja también muestra la versión ("Tienda en modo pruebas (V1.47): …"), tomada de `version` en `config.js`.
+
 ## V1.46 · 2026-12-03
 - **Panel, modo pruebas:** la franja naranja de arriba muestra la versión de la app (por ejemplo, "Modo pruebas (V1.46): …"). Sale de `version` en `config.js`, no hay que escribirla aparte.
 
