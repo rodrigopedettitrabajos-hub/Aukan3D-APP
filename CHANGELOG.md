@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.41 · 2026-12-03
+- Panel, pedidos de **Ideas personalizadas**: al abrir el pedido desde Ventas y pedidos (o desde Tareas con "Ver pedido"), lo que escribió el cliente sale arriba de los productos, en un recuadro **Lo que pidió el cliente**, respetando sus renglones. Antes quedaba como una "Nota" chica al final.
+- **Tareas pendientes**: un pedido que se pasa a mano a **A imprimir** (o En impresión) aparece como "Imprimir pedido N°" aunque todavía no tenga nada cobrado. Antes solo aparecían los que tenían algo pagado, y las ideas personalizadas (que llegan sin pago) no pasaban a Tareas. En la fila se ve también lo que pidió el cliente.
+
 ## V1.40 · 2026-12-02
 - Panel, **Tareas pendientes**: los botones de acción resaltan con color propio. **Empezar** en azul, **Impreso** y **Hecha** en verde (el mismo verde de "Listo para entregar") y **Asignar tarea** en ámbar con borde punteado (falta asignar). Ver pedido y Editar quedan neutros.
 
