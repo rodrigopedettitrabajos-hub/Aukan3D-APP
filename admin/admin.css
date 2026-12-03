@@ -604,6 +604,9 @@ legend { padding: 0 6px; font-weight: 600; }
   /* Celular: producto (con stock y tienda abajo), precio y Editar entran sin correr la tabla de costado. */
   .t-productos :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(5), :nth-child(7), :nth-child(8), :nth-child(9)) { display: none; }
   .t-productos .solo-cel { display: block; }
+  .tabla.t-productos td > span > b:first-child { white-space: normal; }
+  .t-productos td .acciones { flex-direction: column; align-items: stretch; }
+  .t-productos :is(th, td) { padding-inline: 6px; }
 }
 .solo-cel { display: none; }
 /* PC angosta: la columna de acciones queda fija a la derecha, siempre a la vista. */
