@@ -2,6 +2,15 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.43 · 2026-12-03
+- Panel, **Modo feria**: al abrir la caja se elige quién vende (ya no queda fijo en la cuenta que entró). En el ticket, arriba de "Cómo paga", está **Quién vende**: se cambia en cada venta y la venta (y su comisión) queda a nombre de quien esté marcado.
+- **PIN por vendedor** (opcional), en Usuarios y comisiones > Editar: de 4 a 6 números. En el modo feria, para ponerse como quien vende (o abrir la caja a su nombre) hay que poner su PIN. Los que tienen PIN llevan un candado. Se puede cambiar o quitar desde la misma ficha.
+- El PIN se guarda cifrado (solo su huella), nunca el número. Es un candado contra errores, no una clave fuerte.
+
+## V1.42 · 2026-12-03
+- Panel, **Usuarios y comisiones**: al crear o editar un vendedor, **Cuenta de acceso al panel** es una lista con las cuentas de Accesos (y la propia). Ya no hay que escribir el usuario a mano. Una cuenta que ya es de otro vendedor aparece en gris, sin poder elegirse.
+- La tabla suma la columna **Cuenta de acceso**, para ver de un vistazo quién está ligado a qué cuenta.
+- Como antes, cada venta que cargue esa persona al entrar con su cuenta (Ventas y Modo feria) queda a su nombre sola y cuenta para su comisión.
 ## V1.41 · 2026-12-03
 - Panel, pedidos de **Ideas personalizadas**: al abrir el pedido desde Ventas y pedidos (o desde Tareas con "Ver pedido"), lo que escribió el cliente sale arriba de los productos, en un recuadro **Lo que pidió el cliente**, respetando sus renglones. Antes quedaba como una "Nota" chica al final.
 - **Tareas pendientes**: un pedido que se pasa a mano a **A imprimir** (o En impresión) aparece como "Imprimir pedido N°" aunque todavía no tenga nada cobrado. Antes solo aparecían los que tenían algo pagado, y las ideas personalizadas (que llegan sin pago) no pasaban a Tareas. En la fila se ve también lo que pidió el cliente.

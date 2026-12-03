@@ -49,7 +49,7 @@ function cuentaActual() {
   return { usuario: c?.usuario || u, nombre: dev ? "Dev" : "Administrador", permisos: dev ? TODOS : TODOS.filter((x) => x !== "base"), real: true, pruebas: dev };
 }
 const puede = (x) => !x || x.split(" ").some((p) => cuentaActual().permisos?.includes(p)); // "ventas reparto": alcanza con uno
-// Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta del panel): sus ventas quedan a su nombre.
+// Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta de acceso): sus ventas quedan a su nombre.
 // shortcut: lo fija el panel, no el servidor; quien tenga permiso de Ventas puede editar ventas igual que antes.
 const miVendedor = () => { const u = (cuentaActual().usuario || "").toLowerCase(); return u ? db.usuarios.find((x) => x.cuenta === u) : null; };
 function fijarVendedor(select) { const yo = miVendedor(); if (yo) select.value = yo.id; select.disabled = !!yo; }
@@ -902,7 +902,29 @@ fv.addEventListener("submit", (e) => {
 // --- Modo feria: punto de venta simple con control de caja ---
 // Cada cobro es una venta pagada y entregada (origen "feria"), a "Consumidor final", ligada a la caja abierta.
 const ticket = new Map(); // id de producto -> cantidad
-let feriaCat = "", feriaSub = "", feriaMedio = "";
+let feriaCat = "", feriaSub = "", feriaMedio = "", feriaVende = "";
+// V1.43: PIN opcional por vendedor para el modo feria. Se guarda solo su hash (con el id), nunca el número.
+// shortcut: un PIN de 4 a 6 números es un candado contra errores, no contra alguien que quiera adivinarlo.
+async function hashPin(id, pin) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`aukan-pin:${id}:${pin}`));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+// Resuelve true si el vendedor no tiene PIN o si lo pusieron bien; false si cancelan.
+function pedirPin(u) {
+  if (!u?.pin) return Promise.resolve(true);
+  const d = $("#d-pin"), f = $("#f-pin");
+  f.reset(); $("#pin-error").textContent = ""; $("#d-pin-t").textContent = `PIN de ${u.nombre}`;
+  return new Promise((listo) => {
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      if (e.submitter?.value !== "ok") { d.close(); return; }
+      if (await hashPin(u.id, f.pin.value.trim()) !== u.pin) { $("#pin-error").textContent = "PIN incorrecto."; f.pin.select(); return; }
+      d.close("ok");
+    };
+    d.addEventListener("close", () => listo(d.returnValue === "ok"), { once: true });
+    d.returnValue = ""; d.showModal();
+  });
+}
 const productoDe = (id) => db.productos.find((p) => p.id === id);
 const lineasTicket = (id, n) => { const p = productoDe(id); return p ? lineasOferta(p, n).map((l) => ({ id, nombre: l.oferta ? p.nombre + " (oferta)" : p.nombre, ...l })) : []; };
 const subtotalTicket = () => [...ticket].flatMap(([id, n]) => lineasTicket(id, n)).reduce((s, l) => s + l.precio * l.cant, 0);
@@ -930,10 +952,12 @@ $("#pos-desc-valor").addEventListener("input", pintarTicket);
 function quitarDescuento() { $("#pos-desc-tipo").value = ""; $("#pos-desc-valor").value = ""; opcionesDescuento(); }
 const MAX_CANT = 9999; // ventas del panel: por mayor pasan de 99 (la tienda web sigue en 99)
 
-$("#f-abrir").addEventListener("submit", (e) => {
+$("#f-abrir").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target, fondo = Math.round(+f.fondo.value || 0);
   if (fondo < 0) { $("#abrir-error").textContent = "El efectivo inicial no puede ser negativo."; return; }
+  if (!(await pedirPin(usuario(f.vendedor.value)))) return;
+  feriaVende = f.vendedor.value;
   const evento = f.evento.value.trim().slice(0, 60);
   db.cajas.push({ id: "k" + Date.now().toString(36), abierta: new Date().toISOString(), cerrada: null, fondo, vendedor: f.vendedor.value, evento, movimientos: [], contado: null });
   guardar(); PINTAR.feria();
@@ -994,6 +1018,12 @@ function pintarTicket() {
   $("#pos-atajos").replaceChildren(...billetes.map((b) => el("button", { type: "button", className: "chip", textContent: plata(b),
     onclick: () => { $("#pos-recibido").value = b; pintarVuelto(); } })));
   pintarVuelto();
+  // Quién vende: arranca en quien abrió la caja y se cambia venta a venta (con su PIN si tiene).
+  const caja = cajaAbierta(db);
+  if (!usuario(feriaVende)) feriaVende = caja?.vendedor || "";
+  $("#pos-vende-f").hidden = db.usuarios.length < 2;
+  $("#pos-vende").replaceChildren(...db.usuarios.map((u) => el("button", { type: "button", className: "chip", textContent: u.nombre + (u.pin ? " 🔒" : ""),
+    ariaPressed: String(u.id === feriaVende), onclick: async () => { if (u.id !== feriaVende && await pedirPin(u)) { feriaVende = u.id; pintarTicket(); } } })));
   $("#pos-error").textContent = "";
   pintarResumenCaja();
 }
@@ -1022,10 +1052,11 @@ $("#pos-cobrar").addEventListener("click", () => {
   // Sin conexión no hay número del servidor: la venta sale con uno propio (F + hora) y se sube cuando vuelve la señal.
   const numero = !API ? nuevoNumero(db) : reservado != null ? numeroVenta() : "F" + Date.now().toString(36).toUpperCase();
   const ahora = new Date().toISOString();
-  const v = { numero, fecha: ahora, origen: "feria", cliente: consumidorFinal().id, vendedor: caja.vendedor, moneda: "UYU",
+  const vende = usuario(feriaVende) ? feriaVende : caja.vendedor;
+  const v = { numero, fecha: ahora, origen: "feria", cliente: consumidorFinal().id, vendedor: vende, moneda: "UYU",
     items: [...ticket].flatMap(([id, cant]) => lineasTicket(id, cant)),
     pagos: qr ? [] : [{ fecha: ahora, medio: feriaMedio, monto: total }], estado: 4, sena: false, entrega: "En la feria", nota: "",
-    comision: usuario(caja.vendedor)?.comision ?? 0, caja: caja.id, evento: caja.evento || "" };
+    comision: usuario(vende)?.comision ?? 0, caja: caja.id, evento: caja.evento || "" };
   const d = descTicket();
   if (d) { v.items.push({ id: DESCUENTO, nombre: d.nombre, precio: -d.monto, cant: 1 }); if (d.cupon) v.cupon = d.cupon; }
   for (const i of v.items) { const p = productoDe(i.id); if (p) restarStock(p, i); }
@@ -1122,7 +1153,7 @@ PINTAR.feria = () => {
   if (!caja) {
     const f = $("#f-abrir");
     f.vendedor.replaceChildren(...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
-    fijarVendedor(f.vendedor);
+    f.vendedor.value = miVendedor()?.id || f.vendedor.value; // en la feria se elige (con PIN), no queda fijo
     $("#lista-eventos").replaceChildren(...new Set([...todosEventos().map((x) => x.nombre), ...db.cajas.map((c) => c.evento).filter(Boolean)].map((n) => el("option", { value: n }))));
     $("#abrir-error").textContent = "";
   } else {
@@ -1273,7 +1304,7 @@ PINTAR.reparto = () => {
   // Mover renumera toda la ruta 1, 2, 3…: si dos paradas quedaron con el mismo número, cambiarlas no las movía.
   const mover = (i, d) => { const l = [...ruta]; [l[i], l[i + d]] = [l[i + d], l[i]]; l.forEach((v, n) => { v.reparto.orden = n + 1; }); guardar(); PINTAR.reparto(); };
   const flecha = (i, d, t) => el("button", { type: "button", className: "btn sec chico", textContent: t, disabled: !ruta[i + d], ariaLabel: d < 0 ? "Subir" : "Bajar", onclick: () => mover(i, d) });
-  $("#reparto-ruta").replaceChildren(!quien ? el("p", { className: "vacio", textContent: "Nadie reparte todavía. En Usuarios y comisiones, poné la cuenta del panel de quien reparte (y dale el permiso Reparto en Accesos)." })
+  $("#reparto-ruta").replaceChildren(!quien ? el("p", { className: "vacio", textContent: "Nadie reparte todavía. En Usuarios y comisiones, elegí la cuenta de acceso de quien reparte (y dale el permiso Reparto en Accesos)." })
     : ruta.length ? el("ol", { className: "paradas" }, ...ruta.map((v, i) => el("li", {},
       el("div", {}, el("b", { textContent: `${cliente(v.cliente).nombre} · N° ${v.numero}` }),
         el("input", { value: v.reparto.dir || "", placeholder: "Dirección", ariaLabel: `Dirección del pedido N° ${v.numero}`, maxLength: 160,
@@ -2877,8 +2908,8 @@ PINTAR.usuarios = () => {
   const mes = $("#usuarios-mes").value || mesActual();
   const lista = comisiones(db, mes);
   const total = suma(lista, (u) => u.comision.UYU);
-  $("#usuarios-lista").replaceChildren(tabla(["Usuario", "Rol", "#Comisión", "#Ventas", "#Vendido", "#A liquidar", ""], lista.map((u) => el("tr", {},
-    td(el("b", { textContent: u.nombre })), td(u.rol), td(`${u.porcentaje}%`, "num"), td(String(u.cantidad), "num"),
+  $("#usuarios-lista").replaceChildren(tabla(["Usuario", "Rol", "Cuenta de acceso", "#Comisión", "#Ventas", "#Vendido", "#A liquidar", ""], lista.map((u) => el("tr", {},
+    td(el("b", { textContent: u.nombre })), td(u.rol), td(u.cuenta || el("span", { className: "sub", textContent: "Sin cuenta" })), td(`${u.porcentaje}%`, "num"), td(String(u.cantidad), "num"),
     td(dosMonedas(u.vendido), "num"), td(dosMonedas(u.comision), "num verde"),
     td(el("span", { className: "botones-fila" }, el("button", { type: "button", className: "btn sec chico", textContent: "Detalle", onclick: () => abrirComisiones(u, mes) }),
       el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirUsuario(db.usuarios.find((x) => x.id === u.id)) }))))),
@@ -2904,24 +2935,43 @@ let usuarioEdit = null;
 function abrirUsuario(u) {
   usuarioEdit = u;
   const f = $("#f-usuario");
-  f.reset(); f.nombre.value = u?.nombre || ""; f.rol.value = u?.rol || "Vendedor"; f.comision.value = u?.comision ?? 10; f.cuenta.value = u?.cuenta || "";
-  $("#lista-cuentas").replaceChildren(...cuentas.map((c) => el("option", { value: c.usuario, textContent: c.nombre })));
+  f.reset(); f.nombre.value = u?.nombre || ""; f.rol.value = u?.rol || "Vendedor"; f.comision.value = u?.comision ?? 10;
   $("#d-usuario-t").textContent = u ? "Editar usuario" : "Nuevo usuario";
   $("#usuario-error").textContent = "";
+  opcionesCuenta(u);
+  f.pin.placeholder = u?.pin ? "Tiene PIN · escribí otro para cambiarlo" : "4 a 6 números";
+  $("#usuario-sin-pin").hidden = !u?.pin;
   $("#d-usuario").showModal();
+  // La lista de Accesos solo la trae quien tiene ese permiso; si no, quedan la cuenta propia y la ya ligada.
+  if (API && puede("accesos")) llamar("/api/admin/cuentas").then((r) => { cuentas = r.cuentas; if (usuarioEdit === u) opcionesCuenta(u); }).catch(() => {});
+}
+// V1.42: la cuenta de acceso se elige de una lista (Accesos + la propia). Una cuenta ya ligada a otro vendedor aparece pero no se puede elegir.
+function opcionesCuenta(u) {
+  const sel = $("#f-usuario").cuenta, actual = u?.cuenta || "", yo = cuentaActual();
+  const lista = new Map([[actual, actual], ...cuentas.map((c) => [c.usuario, c.nombre]), [yo.usuario || "", yo.nombre]]);
+  lista.delete("");
+  const de = (c) => db.usuarios.find((x) => x.cuenta === c && x !== u);
+  sel.replaceChildren(el("option", { value: "", textContent: "Sin cuenta (las ventas se asignan a mano)" }),
+    ...[...lista].sort(([a], [b]) => a.localeCompare(b)).map(([c, nombre]) => el("option", { value: c, disabled: !!de(c),
+      textContent: `${c}${nombre && nombre !== c ? ` · ${nombre}` : ""}${de(c) ? ` (ya es de ${de(c).nombre})` : ""}` })));
+  sel.value = actual;
 }
 $("#nuevo-usuario").addEventListener("click", () => abrirUsuario(null));
-$("#f-usuario").addEventListener("submit", (e) => {
+$("#f-usuario").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "ok") return;
-  const f = e.target, com = +f.comision.value;
-  if (!f.nombre.value.trim()) { e.preventDefault(); $("#usuario-error").textContent = "Poné el nombre."; return; }
-  if (!(com >= 0 && com <= 100)) { e.preventDefault(); $("#usuario-error").textContent = "La comisión va de 0 a 100."; return; }
-  const cuenta = f.cuenta.value.trim().toLowerCase();
-  if (!/^[a-z0-9._-]{0,30}$/.test(cuenta)) { e.preventDefault(); $("#usuario-error").textContent = "La cuenta va como se escribe al entrar: letras, números, punto o guion."; return; }
+  e.preventDefault(); // se cierra a mano: el PIN se guarda con hash (asíncrono)
+  const f = e.target, com = +f.comision.value, pin = f.pin.value.trim();
+  if (!f.nombre.value.trim()) { $("#usuario-error").textContent = "Poné el nombre."; return; }
+  if (!(com >= 0 && com <= 100)) { $("#usuario-error").textContent = "La comisión va de 0 a 100."; return; }
+  const cuenta = f.cuenta.value;
   const otro = cuenta && db.usuarios.find((x) => x.cuenta === cuenta && x !== usuarioEdit);
-  if (otro) { e.preventDefault(); $("#usuario-error").textContent = `Esa cuenta ya está ligada a ${otro.nombre}.`; return; }
+  if (otro) { $("#usuario-error").textContent = `Esa cuenta ya está ligada a ${otro.nombre}.`; return; }
+  if (pin && !/^\d{4,6}$/.test(pin)) { $("#usuario-error").textContent = "El PIN va de 4 a 6 números."; return; }
   const u = usuarioEdit || { id: "u" + Date.now().toString(36) };
-  Object.assign(u, { nombre: f.nombre.value.trim(), rol: f.rol.value, comision: com, cuenta });
+  const nuevoPin = pin ? await hashPin(u.id, pin) : f.sinPin.checked ? "" : u.pin || "";
+  Object.assign(u, { nombre: f.nombre.value.trim(), rol: f.rol.value, comision: com, cuenta, pin: nuevoPin });
+  if (!u.pin) delete u.pin;
+  $("#d-usuario").close();
   if (!usuarioEdit) db.usuarios.push(u);
   guardar(); PINTAR.usuarios();
   avisar("Usuario guardado.");
