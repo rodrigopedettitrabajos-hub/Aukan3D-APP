@@ -56,14 +56,16 @@ fn.addEventListener("submit", async (e) => {
       catch { return error("Tu navegador no permitió los avisos. Podés elegir WhatsApp o correo, o habilitar las notificaciones de este sitio."); }
     }
     const datos = { ...d, whatsapp: canales.includes("whatsapp") ? d.whatsapp : "", email: canales.includes("correo") ? d.email : "", canales, acepto: true };
+    let clave = "";
     if (API_BASE) {
       const r = await (await fetch(API_BASE + "/api/novedades" + CON_E, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ ...datos, endpoint }) })).json();
       if (!r.ok) return error(r.error === "limite" ? "Probaste muchas veces. Esperá unos minutos." : "No pudimos anotarte. Revisá los datos y probá de nuevo.");
+      clave = r.clave || leerJson(NOVEDADES, null)?.clave || ""; // la clave para darse de baja (si ya estaba anotado, sigue la anterior)
     } else {
       const id = "s-" + (datos.whatsapp.replace(/\D/g, "") || datos.email);
       escribir(NOV_DEMO, [...leerJson(NOV_DEMO, []).filter((x) => x.id !== id), { id, nombre: datos.nombre, whatsapp: datos.whatsapp, email: datos.email, canales, fecha: new Date().toISOString(), baja: "" }]);
     }
-    escribir(NOVEDADES, { canales, whatsapp: datos.whatsapp, email: datos.email, endpoint });
+    escribir(NOVEDADES, { canales, whatsapp: datos.whatsapp, email: datos.email, endpoint, clave });
     pintarNovedades();
     $("#anuncio").textContent = "Listo, te anotaste para recibir novedades.";
   } catch { error("No pudimos conectar. Probá de nuevo en un rato."); }
@@ -73,14 +75,16 @@ fn.addEventListener("submit", async (e) => {
 async function anotarNovedadesDeCuenta(p) {
   const canales = ["whatsapp", "correo"], datos = { nombre: p.nombre.split(" ")[0], whatsapp: p.whatsapp, email: p.email, canales, acepto: true, web: "" };
   try {
+    let clave = "";
     if (API_BASE) {
       const r = await (await fetch(API_BASE + "/api/novedades" + CON_E, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(datos) })).json();
       if (!r.ok) return;
+      clave = r.clave || "";
     } else {
       const id = "s-" + (datos.whatsapp.replace(/\D/g, "") || datos.email);
       escribir(NOV_DEMO, [...leerJson(NOV_DEMO, []).filter((x) => x.id !== id), { id, nombre: datos.nombre, whatsapp: datos.whatsapp, email: datos.email, canales, fecha: new Date().toISOString(), baja: "" }]);
     }
-    escribir(NOVEDADES, { canales, whatsapp: datos.whatsapp, email: datos.email, endpoint: "" });
+    escribir(NOVEDADES, { canales, whatsapp: datos.whatsapp, email: datos.email, endpoint: "", clave });
   } catch { /* sin conexión: puede anotarse después desde Novedades */ }
 }
 $("#novedades-baja").addEventListener("click", async () => {

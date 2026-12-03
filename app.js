@@ -479,7 +479,7 @@ function pintar() {
 // Un renglón por precio: si parte va en oferta, el mismo producto sale en dos (el servidor recalcula igual).
 function itemsCarrito() {
   return [...carrito].flatMap(([id, cant]) => { const p = productos.find((x) => x.id === id);
-    return lineasOferta(p, cant).map((l) => ({ ...p, ...l, nombre: l.oferta ? p.nombre + " (oferta)" : p.nombre })); });
+    return lineasOferta(p, cant).map((l) => ({ ...p, ...l, oferta: !!l.oferta, nombre: l.oferta ? p.nombre + " (oferta)" : p.nombre })); }); // oferta: sí/no del renglón (p.oferta es el objeto del catálogo)
 }
 
 const sumar = (items) => items.reduce((s, i) => s + i.precio * i.cant, 0);

@@ -48,7 +48,8 @@ function cuentaActual() {
   const dev = (c?.usuario || u) === "dev";
   return { usuario: c?.usuario || u, nombre: dev ? "Dev" : "Administrador", permisos: dev ? TODOS : TODOS.filter((x) => x !== "base"), real: true, pruebas: dev };
 }
-const puede = (x) => !x || x.split(" ").some((p) => cuentaActual().permisos?.includes(p)); // "ventas reparto": alcanza con uno
+const tiene = (p) => !!cuentaActual().permisos?.includes(p);
+const puede = (x) => !x || (x.includes("+") ? x.split("+").every(tiene) : x.split(" ").some(tiene)); // "ventas reparto": alcanza con uno; "accesos+reportes": los dos
 // Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta de acceso): sus ventas quedan a su nombre.
 // shortcut: lo fija el panel, no el servidor; quien tenga permiso de Ventas puede editar ventas igual que antes.
 const miVendedor = () => { const u = (cuentaActual().usuario || "").toLowerCase(); return u ? db.usuarios.find((x) => x.cuenta === u) : null; };
@@ -296,7 +297,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classL
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "respaldos" || v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -424,7 +425,7 @@ function pintarAlertas() {
     if (mat.length) a.push([`Por agotarse: ${mat.length === 1 ? mat[0].nombre : plural(mat.length, "material", "materiales")}. Hay que comprar.`, "#materiales", "Ver", () => { $("#materiales-filtro").value = "bajo"; }]);
     if (bajos.length) a.push([`Stock bajo: ${bajos.length === 1 ? bajos[0].nombre + " tiene" : plural(bajos.length, "producto") + " tienen"} menos que el mínimo.`, "#stock", "Ver", () => { $("#stock-filtro").value = "bajo"; }]);
   }
-  if (API && !PRUEBAS && puede("accesos")) {
+  if (API && !PRUEBAS && puede("accesos+reportes")) {
     if (respaldos === null) { respaldos = []; traerRespaldos().then(pintarAlertas); }
     const r = respaldos[0];
     if (r && r.fecha > (leerLocal(BAJADO) || "")) a.push([`Hay un respaldo nuevo de la base (${r.fecha.split("-").reverse().join("/")}). Bajalo a tu PC para tener una copia.`, "#respaldos", "Bajar"]);
@@ -1488,7 +1489,8 @@ async function enviarCelulares(e) {
   try {
     const r = await llamar("/api/admin/novedades", { titulo: fnov.titulo.value.trim(), texto: conNombre(fnov.texto.value.trim(), ""), url: fnov.url.value, tipo: fnov.tipo.value });
     await traerServidor();
-    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}.`);
+    const anotados = r.novedad?.anotados || r.celulares;
+    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}${anotados > r.celulares ? ` de ${anotados}` : ""}.${anotados > 40 ? " El plan gratis de Cloudflare manda hasta 40 por vez (a los más recientes)." : ""}`);
   } catch (err) { if (err.message !== "sesion") avisar(err.message === "limite" ? "Mandaste muchas seguidas. Probá en un rato." : "No se pudo mandar. Probá de nuevo."); }
   PINTAR.novedades();
 }
