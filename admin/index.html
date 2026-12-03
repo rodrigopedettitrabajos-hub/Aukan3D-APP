@@ -9,9 +9,9 @@
   <title>Aukan3D Gestión</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.40">
-  <link rel="stylesheet" href="admin.css?v=1.40">
-  <script src="../tema.js?v=1.40"></script>
+  <link rel="icon" href="../favicon.png?v=1.41">
+  <link rel="stylesheet" href="admin.css?v=1.41">
+  <script src="../tema.js?v=1.41"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -908,9 +908,8 @@
       <label>Nombre <input name="nombre" required maxlength="60"></label>
       <label>Rol <select name="rol"><option>Vendedor</option><option>Administrador</option></select></label>
       <label>Comisión (%) <input name="comision" type="number" min="0" max="100" step="0.5" value="10" inputmode="decimal"></label>
-      <label>Cuenta del panel (opcional) <input name="cuenta" maxlength="30" list="lista-cuentas" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ej. jhoan"></label>
-      <datalist id="lista-cuentas"></datalist>
-      <p class="sub chico">El usuario con que entra al panel. Así, cada venta que cargue queda a su nombre sola, con su comisión.</p>
+      <label>Cuenta de acceso al panel <select name="cuenta"></select></label>
+      <p class="sub chico" id="usuario-cuenta-ayuda">La persona de Accesos que es este vendedor. Cada venta que cargue al entrar con esa cuenta queda a su nombre sola, con su comisión.</p>
     </div>
     <p class="error" id="usuario-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
@@ -1014,11 +1013,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.40"></script>
-<script src="../productos.js?v=1.40"></script>
-<script src="../catalogo.js?v=1.40"></script>
-<script src="datos.js?v=1.40"></script>
-<script src="excel.js?v=1.40"></script>
-<script src="admin.js?v=1.40"></script>
+<script src="../config.js?v=1.41"></script>
+<script src="../productos.js?v=1.41"></script>
+<script src="../catalogo.js?v=1.41"></script>
+<script src="datos.js?v=1.41"></script>
+<script src="excel.js?v=1.41"></script>
+<script src="admin.js?v=1.41"></script>
 </body>
 </html>

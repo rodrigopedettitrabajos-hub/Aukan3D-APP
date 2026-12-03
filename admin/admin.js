@@ -49,7 +49,7 @@ function cuentaActual() {
   return { usuario: c?.usuario || u, nombre: dev ? "Dev" : "Administrador", permisos: dev ? TODOS : TODOS.filter((x) => x !== "base"), real: true, pruebas: dev };
 }
 const puede = (x) => !x || x.split(" ").some((p) => cuentaActual().permisos?.includes(p)); // "ventas reparto": alcanza con uno
-// Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta del panel): sus ventas quedan a su nombre.
+// Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta de acceso): sus ventas quedan a su nombre.
 // shortcut: lo fija el panel, no el servidor; quien tenga permiso de Ventas puede editar ventas igual que antes.
 const miVendedor = () => { const u = (cuentaActual().usuario || "").toLowerCase(); return u ? db.usuarios.find((x) => x.cuenta === u) : null; };
 function fijarVendedor(select) { const yo = miVendedor(); if (yo) select.value = yo.id; select.disabled = !!yo; }
@@ -1272,7 +1272,7 @@ PINTAR.reparto = () => {
   // Mover renumera toda la ruta 1, 2, 3…: si dos paradas quedaron con el mismo número, cambiarlas no las movía.
   const mover = (i, d) => { const l = [...ruta]; [l[i], l[i + d]] = [l[i + d], l[i]]; l.forEach((v, n) => { v.reparto.orden = n + 1; }); guardar(); PINTAR.reparto(); };
   const flecha = (i, d, t) => el("button", { type: "button", className: "btn sec chico", textContent: t, disabled: !ruta[i + d], ariaLabel: d < 0 ? "Subir" : "Bajar", onclick: () => mover(i, d) });
-  $("#reparto-ruta").replaceChildren(!quien ? el("p", { className: "vacio", textContent: "Nadie reparte todavía. En Usuarios y comisiones, poné la cuenta del panel de quien reparte (y dale el permiso Reparto en Accesos)." })
+  $("#reparto-ruta").replaceChildren(!quien ? el("p", { className: "vacio", textContent: "Nadie reparte todavía. En Usuarios y comisiones, elegí la cuenta de acceso de quien reparte (y dale el permiso Reparto en Accesos)." })
     : ruta.length ? el("ol", { className: "paradas" }, ...ruta.map((v, i) => el("li", {},
       el("div", {}, el("b", { textContent: `${cliente(v.cliente).nombre} · N° ${v.numero}` }),
         el("input", { value: v.reparto.dir || "", placeholder: "Dirección", ariaLabel: `Dirección del pedido N° ${v.numero}`, maxLength: 160,
@@ -2876,8 +2876,8 @@ PINTAR.usuarios = () => {
   const mes = $("#usuarios-mes").value || mesActual();
   const lista = comisiones(db, mes);
   const total = suma(lista, (u) => u.comision.UYU);
-  $("#usuarios-lista").replaceChildren(tabla(["Usuario", "Rol", "#Comisión", "#Ventas", "#Vendido", "#A liquidar", ""], lista.map((u) => el("tr", {},
-    td(el("b", { textContent: u.nombre })), td(u.rol), td(`${u.porcentaje}%`, "num"), td(String(u.cantidad), "num"),
+  $("#usuarios-lista").replaceChildren(tabla(["Usuario", "Rol", "Cuenta de acceso", "#Comisión", "#Ventas", "#Vendido", "#A liquidar", ""], lista.map((u) => el("tr", {},
+    td(el("b", { textContent: u.nombre })), td(u.rol), td(u.cuenta || el("span", { className: "sub", textContent: "Sin cuenta" })), td(`${u.porcentaje}%`, "num"), td(String(u.cantidad), "num"),
     td(dosMonedas(u.vendido), "num"), td(dosMonedas(u.comision), "num verde"),
     td(el("span", { className: "botones-fila" }, el("button", { type: "button", className: "btn sec chico", textContent: "Detalle", onclick: () => abrirComisiones(u, mes) }),
       el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirUsuario(db.usuarios.find((x) => x.id === u.id)) }))))),
@@ -2903,11 +2903,24 @@ let usuarioEdit = null;
 function abrirUsuario(u) {
   usuarioEdit = u;
   const f = $("#f-usuario");
-  f.reset(); f.nombre.value = u?.nombre || ""; f.rol.value = u?.rol || "Vendedor"; f.comision.value = u?.comision ?? 10; f.cuenta.value = u?.cuenta || "";
-  $("#lista-cuentas").replaceChildren(...cuentas.map((c) => el("option", { value: c.usuario, textContent: c.nombre })));
+  f.reset(); f.nombre.value = u?.nombre || ""; f.rol.value = u?.rol || "Vendedor"; f.comision.value = u?.comision ?? 10;
   $("#d-usuario-t").textContent = u ? "Editar usuario" : "Nuevo usuario";
   $("#usuario-error").textContent = "";
+  opcionesCuenta(u);
   $("#d-usuario").showModal();
+  // La lista de Accesos solo la trae quien tiene ese permiso; si no, quedan la cuenta propia y la ya ligada.
+  if (API && puede("accesos")) llamar("/api/admin/cuentas").then((r) => { cuentas = r.cuentas; if (usuarioEdit === u) opcionesCuenta(u); }).catch(() => {});
+}
+// V1.41: la cuenta de acceso se elige de una lista (Accesos + la propia). Una cuenta ya ligada a otro vendedor aparece pero no se puede elegir.
+function opcionesCuenta(u) {
+  const sel = $("#f-usuario").cuenta, actual = u?.cuenta || "", yo = cuentaActual();
+  const lista = new Map([[actual, actual], ...cuentas.map((c) => [c.usuario, c.nombre]), [yo.usuario || "", yo.nombre]]);
+  lista.delete("");
+  const de = (c) => db.usuarios.find((x) => x.cuenta === c && x !== u);
+  sel.replaceChildren(el("option", { value: "", textContent: "Sin cuenta (las ventas se asignan a mano)" }),
+    ...[...lista].sort(([a], [b]) => a.localeCompare(b)).map(([c, nombre]) => el("option", { value: c, disabled: !!de(c),
+      textContent: `${c}${nombre && nombre !== c ? ` · ${nombre}` : ""}${de(c) ? ` (ya es de ${de(c).nombre})` : ""}` })));
+  sel.value = actual;
 }
 $("#nuevo-usuario").addEventListener("click", () => abrirUsuario(null));
 $("#f-usuario").addEventListener("submit", (e) => {
@@ -2915,8 +2928,7 @@ $("#f-usuario").addEventListener("submit", (e) => {
   const f = e.target, com = +f.comision.value;
   if (!f.nombre.value.trim()) { e.preventDefault(); $("#usuario-error").textContent = "Poné el nombre."; return; }
   if (!(com >= 0 && com <= 100)) { e.preventDefault(); $("#usuario-error").textContent = "La comisión va de 0 a 100."; return; }
-  const cuenta = f.cuenta.value.trim().toLowerCase();
-  if (!/^[a-z0-9._-]{0,30}$/.test(cuenta)) { e.preventDefault(); $("#usuario-error").textContent = "La cuenta va como se escribe al entrar: letras, números, punto o guion."; return; }
+  const cuenta = f.cuenta.value;
   const otro = cuenta && db.usuarios.find((x) => x.cuenta === cuenta && x !== usuarioEdit);
   if (otro) { e.preventDefault(); $("#usuario-error").textContent = `Esa cuenta ya está ligada a ${otro.nombre}.`; return; }
   const u = usuarioEdit || { id: "u" + Date.now().toString(36) };

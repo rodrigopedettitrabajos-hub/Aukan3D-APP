@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.41 · 2026-12-03
+- Panel, **Usuarios y comisiones**: al crear o editar un vendedor, **Cuenta de acceso al panel** es una lista con las cuentas de Accesos (y la propia). Ya no hay que escribir el usuario a mano. Una cuenta que ya es de otro vendedor aparece en gris, sin poder elegirse.
+- La tabla suma la columna **Cuenta de acceso**, para ver de un vistazo quién está ligado a qué cuenta.
+- Como antes, cada venta que cargue esa persona al entrar con su cuenta (Ventas y Modo feria) queda a su nombre sola y cuenta para su comisión.
+
 ## V1.40 · 2026-12-02
 - Panel, **Tareas pendientes**: los botones de acción resaltan con color propio. **Empezar** en azul, **Impreso** y **Hecha** en verde (el mismo verde de "Listo para entregar") y **Asignar tarea** en ámbar con borde punteado (falta asignar). Ver pedido y Editar quedan neutros.
 
