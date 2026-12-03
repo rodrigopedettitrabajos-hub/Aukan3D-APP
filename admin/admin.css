@@ -603,7 +603,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .tabla tr.marcado td { background: var(--brand-soft); }
 .barra-sel { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 16px; border-color: var(--brand); position: sticky; top: 8px; z-index: 2; }
 .barra-sel .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
-[role="tabpanel"] > .caja, [role="tabpanel"] > .grilla { margin-bottom: 16px; }
+#v-reportes > div > :is(.caja, .grilla, .kpis) { margin-bottom: 16px; }
 .ventana .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 4px; }
 .ventana .kpi { padding: 12px 14px; }
 .ventana .kpi strong { font-size: 22px; }

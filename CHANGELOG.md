@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.49 · 2026-12-03
+- **Estadísticas:** las cajas de cada informe vuelven a tener espacio entre sí (en V1.48 quedaban pegadas, por ejemplo en Ventas).
+
 ## V1.48 · 2026-12-03
 - **Panel, Gastos aparte:** nueva pantalla **Gastos** (menú Finanzas, mismo permiso que Estadísticas). Ahí se registran, editan y borran los gastos, con filtro por mes y por proveedor, el total y "Exportar Excel".
 - **Proveedor en el gasto:** al registrar o editar un gasto se elige el proveedor de la lista de Proveedores (o "Sin proveedor"). Si se renombra un proveedor, sus gastos toman el nombre nuevo.
