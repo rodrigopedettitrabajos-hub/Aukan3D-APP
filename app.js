@@ -8,7 +8,7 @@ if (cfg.apiUrl) { // servidor propio (api/): catálogo y pedidos salen de ahí
   cfg.catalogoCsvUrl = api + "/api/productos.csv" + e;
   cfg.pedidosUrl = api + "/api/pedidos" + e;
   if (pruebas) document.addEventListener("DOMContentLoaded", () => document.body.prepend(Object.assign(document.createElement("p"),
-    { className: "banda-pruebas", textContent: "Tienda en modo pruebas: los pedidos van a la base de pruebas." })));
+    { className: "banda-pruebas", textContent: `Tienda en modo pruebas (${cfg.version}): los pedidos van a la base de pruebas.` })));
 }
 const $ = (s) => document.querySelector(s);
 const pesos = (n) => (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("es-UY");
