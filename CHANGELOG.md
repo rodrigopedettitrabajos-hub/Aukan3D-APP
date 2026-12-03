@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.42 · 2026-12-03
+- Panel, **Modo feria**: al abrir la caja se elige quién vende (ya no queda fijo en la cuenta que entró). En el ticket, arriba de "Cómo paga", está **Quién vende**: se cambia en cada venta y la venta (y su comisión) queda a nombre de quien esté marcado.
+- **PIN por vendedor** (opcional), en Usuarios y comisiones > Editar: de 4 a 6 números. En el modo feria, para ponerse como quien vende (o abrir la caja a su nombre) hay que poner su PIN. Los que tienen PIN llevan un candado. Se puede cambiar o quitar desde la misma ficha.
+- El PIN se guarda cifrado (solo su huella), nunca el número. Es un candado contra errores, no una clave fuerte.
+
 ## V1.41 · 2026-12-03
 - Panel, **Usuarios y comisiones**: al crear o editar un vendedor, **Cuenta de acceso al panel** es una lista con las cuentas de Accesos (y la propia). Ya no hay que escribir el usuario a mano. Una cuenta que ya es de otro vendedor aparece en gris, sin poder elegirse.
 - La tabla suma la columna **Cuenta de acceso**, para ver de un vistazo quién está ligado a qué cuenta.
