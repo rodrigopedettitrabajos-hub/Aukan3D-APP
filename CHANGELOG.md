@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.46 · 2026-12-03
+- **Panel, modo pruebas:** la franja naranja de arriba muestra la versión de la app (por ejemplo, "Modo pruebas (V1.46): …"). Sale de `version` en `config.js`, no hay que escribirla aparte.
+
 ## V1.45 · 2026-12-03
 Arreglos de la auditoría completa de V1.44 (informe en `auditorias/V1.44-auditorias.md`, puntos 1 a 34).
 - **Clientes protegidos (1):** una cuenta sin permiso de clientes (por ejemplo, solo Feria) ya no borra el WhatsApp, el correo ni la dirección de un cliente al guardar.
