@@ -8,7 +8,7 @@ Arreglos de la auditoría completa de V1.40 (informe en `auditorias/V1.40-audito
 - **Pagos de Mercado Pago:** si el panel guarda un pedido con una copia vieja (por ejemplo, editando mientras el cliente paga), el servidor conserva el pago de Mercado Pago y el pedido no vuelve a "Recibido". El link de pago de la tienda vence a los 6 días (el pedido sin pagar se borra al día 7); si igual llega un pago aprobado sin pedido, queda en la **Auditoría** como "Pago sin pedido".
 - **Códigos de descuento:** los pedidos que esperan el pago ya cuentan como uso. Un código de 1 uso no se puede usar en varios pedidos sin pagar.
 - **Respaldos:** bajarlos pide **Accesos y Estadísticas** (llevan WhatsApp y correo de todos los clientes, gastos y costos).
-- **Auditoría:** de WhatsApp, correo y direcciones guarda solo que cambiaron, no el valor. En un lote grande (más de 60 cambios) cada pedido y código de descuento igual queda anotado uno por uno.
+- **Auditoría:** de WhatsApp, correo y direcciones guarda solo que cambiaron, no el valor. En un lote grande (más de 60 cambios) cada pedido y código de descuento igual queda anotado uno por uno. Lo mismo con el PIN de los vendedores (V1.43).
 - **Cuentas sin permiso de clientes** (Feria, Productos, Mensajes…): ya no ven la dirección de envío ni la nota de los pedidos de la tienda. Al guardar el pedido no se borran.
 - **Mismo cliente:** "099 123 456" y "+598 99 123 456" son el mismo (se comparan los últimos 8 números). Vale para la ficha y para "Mis pedidos".
 - **Servidor más liviano:** el catálogo, la tienda y los pedidos ya no leen las fotos subidas (pasaba el límite de CPU del plan gratis con muchas fotos). Al descontar unidades en oferta se cambia solo ese número.

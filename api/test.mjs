@@ -621,6 +621,12 @@ assert.ok(vAd.estado === 1 && vAd.entrega === "Envío por agencia · Calle Falsa
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "clientes", id: vAd.cliente, data: { id: vAd.cliente, nombre: "Priv " + unico, whatsapp: "091 000 111" } }] } })).j.ok);
 const aPr = (await aud("?q=" + encodeURIComponent("Priv " + unico))).filas[0].detalle;
 assert.ok(aPr.includes("whatsapp") && !aPr.includes("091 000 111") && !aPr.includes("95" + unico.slice(-6)), aPr);
+// Tampoco guarda el hash del PIN de feria (V1.43), solo que cambió.
+const uPin = { id: "upin" + unico, nombre: "Pin " + unico, rol: "Vendedor", comision: 0, pin: "a".repeat(64) };
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "usuarios", id: uPin.id, data: uPin }] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "usuarios", id: uPin.id, data: { ...uPin, pin: "b".repeat(64) } }] } })).j.ok);
+const aPin = (await aud("?q=" + encodeURIComponent("Pin " + unico))).filas.map((f) => f.detalle).join(" | ");
+assert.ok(aPin.includes("pin") && !aPin.includes("aaaa") && !aPin.includes("bbbb"), aPin);
 // Lote grande (más de 60): los pedidos igual quedan uno por uno en la Auditoría.
 const relleno = Array.from({ length: 61 }, (_, i) => ({ col: "tareas", id: "rel" + i + unico, data: { id: "rel" + i + unico, titulo: "r", creada: new Date().toISOString(), hecha: null } }));
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "ventas", id: vAd.numero, data: { ...vAd, estado: 2 } }, ...relleno] } })).j.ok);

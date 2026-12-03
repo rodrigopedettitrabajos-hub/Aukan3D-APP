@@ -1316,7 +1316,7 @@ const tituloDoc = (col, id, d) => col === "ventas" ? "N° " + (d?.numero || id) 
 const valorCorto = (k, v) => k === "estado" && Number.isInteger(v) ? ESTADOS[v] || v : v === true ? "sí" : v === false ? "no" : v == null || v === "" ? "vacío"
   : limpio(v, 40);
 // Datos personales: en la Auditoría va solo el nombre del campo, no el valor (la puede leer quien no ve clientes).
-const PRIVADOS = new Set(["whatsapp", "email", "tel", "dir", "direccion", "zona", "entrega"]);
+const PRIVADOS = new Set(["whatsapp", "email", "tel", "dir", "direccion", "zona", "entrega", "pin"]); // pin: hash del PIN de feria (V1.43)
 const simple = (v) => v == null || (typeof v !== "object" && !String(v).startsWith("data:")); // listas y objetos: solo el nombre del campo
 export function cambiosDoc(col, id, antes, despues) {
   const borrado = !despues || despues._borrado, nuevo = !antes || antes._borrado;
