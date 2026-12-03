@@ -18,6 +18,7 @@ let resenas = []; // reseñas públicas (llegan con /api/tienda)
 let listos = new Set(); // ids con stock hecho: entrega inmediata (llegan con /api/tienda)
 let populares = new Map(); // id -> puesto en ventas (llega con /api/tienda); sin datos, "Popular" deja el orden del catálogo
 const filtro = { cat: "Todo", sub: "", q: "", orden: "", fav: false };
+const waLink = (texto) => `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(texto)}`;
 const carrito = new Map(); // id -> cantidad (se guarda en el dispositivo: no se pierde al recargar)
 const MAX = 99; // mismo tope por producto que el servidor (api: MAX_CANT)
 const guardarCarrito = () => escribir("aukan_carrito", carrito.size ? [...carrito] : null);
@@ -471,7 +472,11 @@ function pintar() {
   $("#conteo").textContent = `${desde + 1}${hasta > desde + 1 ? "–" + hasta : ""} de ${lista.length} productos`;
   $("#por-pagina").value = String(porPagina);
   $("#grilla").replaceChildren(...lista.slice(desde, desde + porPagina).map(tarjeta));
+  $("#grilla").querySelectorAll(".foto img").forEach((im, i) => { if (i < 4) { im.loading = "eager"; if (!i) im.fetchPriority = "high"; } }); // las primeras se ven al abrir
   if (!lista.length && $("#activos").hidden === false) $("#estado").append(" ", el("button", { className: "link-btn", type: "button", textContent: "Quitar filtros", onclick: () => { Object.assign(filtro, { cat: "Todo", sub: "", q: "", fav: false }); $("#buscar").value = ""; irA(1); } }));
+  // Sin resultados: lo que no está se puede imprimir a pedido (Ideas personalizadas o WhatsApp).
+  if (!lista.length) $("#estado").append(" ", el("a", { className: "link-btn", href: waLink(`¡Hola! Busqué "${filtro.q || ""}" en la tienda y no lo encontré. ¿Lo pueden imprimir?`),
+    target: "_blank", rel: "noopener", textContent: "¿No está? Lo imprimimos a pedido", onclick: irAIdeas }));
   pintarPaginas(paginas);
   pintarCarrito();
 }
@@ -638,8 +643,16 @@ function comprobante(p) {
     el("p", { className: "comp-pie", textContent: "Este comprobante resume tu pedido; no es una factura." }));
   window.print();
 }
-const waLink = (texto) => `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(texto)}`;
 $("#hero-idea").href = waLink("¡Hola! Tengo una idea para un producto personalizado: ");
+// Con la categoría Ideas personalizadas en el catálogo, se abre ahí (el formulario "Pedir" crea la solicitud en el panel); si no, WhatsApp.
+function irAIdeas(e) {
+  const ideas = categorias().find(esEspecial);
+  if (!ideas) return;
+  e.preventDefault();
+  Object.assign(filtro, { q: "", fav: false }); $("#buscar").value = "";
+  elegirCat(ideas);
+}
+$("#hero-idea").addEventListener("click", irAIdeas);
 
 function terminar(form) {
   carrito.clear(); cupon = null;
@@ -693,8 +706,6 @@ $("#carrito").addEventListener("close", () => {
   $("#pago").hidden = true;
 });
 // Registro opcional: desde el carrito o después de pedir como invitado.
-$("#invitado-ingresar").addEventListener("click", () => { elegirTab(false); $("#cuenta").showModal(); });
-$("#invitado-registro").addEventListener("click", () => { elegirTab(true); $("#cuenta").showModal(); });
 $("#crear-cuenta").addEventListener("click", () => {
   const f = $("#form-registro");
   for (const k of ["nombre", "whatsapp", "email"]) f[k].value = ultimoPedido?.cliente[k] || "";

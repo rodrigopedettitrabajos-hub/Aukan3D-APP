@@ -144,7 +144,8 @@ function unirEventos(config = [], panel = []) {
 function separarEventos(lista, hoy) {
   const fin = (ev) => ev.hasta || ev.desde || "";
   const pasado = (ev) => ev.pasado || (fin(ev) && fin(ev) < hoy);
-  return { proximos: lista.filter((ev) => !pasado(ev)).sort((x, y) => (x.desde || fin(x)).localeCompare(y.desde || fin(y))),
+  const orden = (ev) => ev.desde || fin(ev) || "9999"; // sin fecha: al final, después de los que tienen fecha
+  return { proximos: lista.filter((ev) => !pasado(ev)).sort((x, y) => orden(x).localeCompare(orden(y))),
     pasados: lista.filter(pasado).sort((x, y) => fin(y).localeCompare(fin(x))) };
 }
 

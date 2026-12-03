@@ -7,7 +7,6 @@ function pintarCuenta() {
   $("#ver-cuenta").textContent = activo ? `Hola, ${p.nombre.split(" ")[0]}` : "Mi cuenta";
   pintarAvisos();
   $("#cuenta-forms").hidden = activo;
-  $("#invitado").hidden = activo;
   $("#invita-cuenta").hidden = activo || invitaCerrada();
   if (activo) {
     const fd = $("#form-datos");
@@ -117,6 +116,7 @@ function pintarPedidos() {
   $("#pedidos-historial").replaceChildren(...(hist.length ? hist.map(tarjetaPedido) : [el("p", { className: "vacio", textContent: "Todavía no hay pedidos entregados." })]));
   const hayEjemplos = lista.some((p) => p.ejemplo);
   $("#pedidos-ejemplo").textContent = hayEjemplos ? "Quitar los pedidos de ejemplo" : "Ver con pedidos de ejemplo";
+  $("#pedidos-ejemplo").hidden = !!cfg.apiUrl && !hayEjemplos; // con la tienda real, los ejemplos confunden al cliente
   actualizarEstados();
 }
 // Con servidor: trae el estado que marcó Aukan3D en el panel (como mucho cada 10 s).

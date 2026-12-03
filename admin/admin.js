@@ -1216,7 +1216,7 @@ PINTAR.tareas = () => {
   const hechas = $("#tareas-filtro").value === "hechas", puedo = escribeTareas();
   $("#nueva-tarea").hidden = !puedo;
   const lista = db.tareas.filter((t) => !t._borrado && !!t.hecha === hechas)
-    .sort((a, b) => (hechas ? b.hecha.localeCompare(a.hecha) : (a.para || "9").localeCompare(b.para || "9") || a.creada.localeCompare(b.creada)));
+    .sort((a, b) => (hechas ? String(b.hecha).localeCompare(String(a.hecha)) : String(a.para || "9").localeCompare(String(b.para || "9")) || String(a.creada || "").localeCompare(String(b.creada || "")))); // String: un registro raro no deja la lista en blanco
   const vencida = (t) => t.para && t.para < hoy();
   const pedidos = hechas ? [] : paraImprimir().map((v) => el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
@@ -1225,16 +1225,16 @@ PINTAR.tareas = () => {
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
         ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : ""), "num")));
-  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Cargó", ""], [...pedidos, ...lista.map((t) => el("tr", {},
+  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Origen", ""], [...pedidos, ...lista.map((t) => el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
     celdaPara(t, puedo && !hechas, t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "", vencida(t) && !hechas),
-    td(el("span", {}, t.creadaPor || "—", el("small", { textContent: hechas ? `Hecha por ${t.hechaPor || "—"} el ${fecha(t.hecha)}` : fecha(t.creada) }))),
+    td(el("span", {}, t.creadaPor ? `Cargó ${t.creadaPor}` : "—", el("small", { textContent: hechas ? `Hecha por ${t.hechaPor || "—"} el ${fecha(t.hecha)}` : fecha(t.creada) }))),
     td(puedo ? el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar: ${t.titulo}`, onclick: () => abrirTarea(t) }),
       el("button", { type: "button", className: hechas ? "btn sec chico" : "btn chico lleno-ok", textContent: hechas ? "Volver a abrir" : "Hecha",
       ariaLabel: `${hechas ? "Volver a abrir" : "Marcar hecha"}: ${t.titulo}`,
       onclick: () => { Object.assign(t, hechas ? { hecha: null, hechaPor: "" } : { hecha: new Date().toISOString(), hechaPor: cuentaActual().nombre }); guardar(); PINTAR.tareas();
-        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`); } })) : "", "num")))],
+        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`, () => Object.assign(t, { hecha: null, hechaPor: "" })); } })) : "", "num")))],
   hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
   pintarTareasN();
 };
