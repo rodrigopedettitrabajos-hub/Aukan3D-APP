@@ -244,6 +244,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .linea { display: flex; justify-content: space-between; gap: 10px; }
 .total-linea { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px !important; font-weight: 600; }
 .nota { background: var(--warn-soft); border-radius: 10px; padding: 10px 12px; margin-top: 12px !important; }
+.nota.pide { margin: 0 0 10px !important; white-space: pre-wrap; } /* lo que escribió el cliente en una idea personalizada, con sus saltos de línea */
 
 .producto-form { display: grid; grid-template-columns: 1fr 200px; gap: 18px; align-items: start; }
 .etiqueta { margin: 0 0 4px; font-size: 14px; color: var(--muted); }

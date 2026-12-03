@@ -550,9 +550,10 @@ function abrirDetalle(numero) {
           API ? el("button", { type: "button", className: "btn sec chico", textContent: "Cobrar con QR", onclick: () => abrirQr(numero) }) : "") : "")),
     el("h3", { textContent: "Productos" }),
     aCotizar(v) ? el("p", { className: "sub chico", textContent: "Solicitud de presupuesto desde la tienda: el cliente no pagó nada. Cuando acuerden el precio por WhatsApp, cargalo acá (precio por unidad) y después cobrá como cualquier pedido." }) : "",
+    v.presupuesto && v.nota ? el("div", { className: "nota pide" }, el("b", { textContent: "Lo que pidió el cliente" }), el("p", { textContent: v.nota })) : "",
     el("table", { className: "tabla" }, el("tbody", {}, ...v.items.map((i) => el("tr", {}, td(`${i.cant} x ${i.nombre}`), i.cotizar ? td(precioACotizar(v, i), "num") : td(plata(i.precio * i.cant, v.moneda), "num")))),
       el("tfoot", {}, el("tr", {}, td("Total"), td(plata(totalVenta(v), v.moneda), "num")))),
-    v.nota ? el("p", { className: "nota", textContent: `Nota: ${v.nota}` }) : "",
+    v.nota && !v.presupuesto ? el("p", { className: "nota", textContent: `Nota: ${v.nota}` }) : "",
     resenaDe(v.numero) ? el("div", { className: "resena-detalle" }, el("h3", { textContent: "Reseña del cliente" }), tarjetaResena(resenaDe(v.numero))) : "");
   if (!d.open) d.showModal();
 }
@@ -902,7 +903,7 @@ fv.addEventListener("submit", (e) => {
 // Cada cobro es una venta pagada y entregada (origen "feria"), a "Consumidor final", ligada a la caja abierta.
 const ticket = new Map(); // id de producto -> cantidad
 let feriaCat = "", feriaSub = "", feriaMedio = "", feriaVende = "";
-// V1.42: PIN opcional por vendedor para el modo feria. Se guarda solo su hash (con el id), nunca el número.
+// V1.43: PIN opcional por vendedor para el modo feria. Se guarda solo su hash (con el id), nunca el número.
 // shortcut: un PIN de 4 a 6 números es un candado contra errores, no contra alguien que quiera adivinarlo.
 async function hashPin(id, pin) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`aukan-pin:${id}:${pin}`));
@@ -1186,8 +1187,8 @@ PINTAR.feria = () => {
 const escribeTareas = () => ["ventas", "feria", "pendientes", "productos"].some(puede); // igual que el servidor
 const porHacer = () => db.tareas.filter((t) => !t._borrado && !t.hecha);
 // V1.36: cada pedido con algo cobrado y sin terminar es una impresión por hacer. Sale de Ventas (no se copia), así no se duplica:
-// "Empezar" lo pasa a En impresión e "Impreso" a Listo para entregar.
-const paraImprimir = () => db.ventas.filter((v) => !v._borrado && v.origen !== "feria" && v.estado < 3 && cobrado(v) > 0)
+// "Empezar" lo pasa a En impresión e "Impreso" a Listo para entregar. V1.41: también si alguien lo pasó a mano a A imprimir sin cobrar (ideas personalizadas).
+const paraImprimir = () => db.ventas.filter((v) => !v._borrado && v.origen !== "feria" && v.estado < 3 && (cobrado(v) > 0 || v.estado > 0))
   .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 // V1.37: "Para" = a quién del equipo le toca (Usuarios y comisiones). Vacío: botón "Asignar tarea" que se vuelve una lista.
 // Sirve para tareas (t.asignado) y pedidos para imprimir (v.asignado); se guarda solo, así queda en la Auditoría.
@@ -1218,7 +1219,7 @@ PINTAR.tareas = () => {
   const vencida = (t) => t.para && t.para < hoy();
   const pedidos = hechas ? [] : paraImprimir().map((v) => el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
-      el("small", { textContent: productosDe(v) }))), td(ESTADOS[v.estado]),
+      el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(ESTADOS[v.estado]),
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fecha(v.fecha) }))),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
@@ -2944,7 +2945,7 @@ function abrirUsuario(u) {
   // La lista de Accesos solo la trae quien tiene ese permiso; si no, quedan la cuenta propia y la ya ligada.
   if (API && puede("accesos")) llamar("/api/admin/cuentas").then((r) => { cuentas = r.cuentas; if (usuarioEdit === u) opcionesCuenta(u); }).catch(() => {});
 }
-// V1.41: la cuenta de acceso se elige de una lista (Accesos + la propia). Una cuenta ya ligada a otro vendedor aparece pero no se puede elegir.
+// V1.42: la cuenta de acceso se elige de una lista (Accesos + la propia). Una cuenta ya ligada a otro vendedor aparece pero no se puede elegir.
 function opcionesCuenta(u) {
   const sel = $("#f-usuario").cuenta, actual = u?.cuenta || "", yo = cuentaActual();
   const lista = new Map([[actual, actual], ...cuentas.map((c) => [c.usuario, c.nombre]), [yo.usuario || "", yo.nombre]]);
