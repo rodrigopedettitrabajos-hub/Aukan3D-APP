@@ -29,4 +29,4 @@ cd api && npm run dev         # servidor local, y en otra terminal: node test.mj
 
 ## Mercado Pago
 
-La credencial se carga desde el panel (Administración > Mercado Pago) y queda solo en el servidor. Nunca va en `config.js`. Con una credencial `TEST-` los cobros son de prueba.
+La credencial se carga desde el panel (Panel Developers > Mercado Pago) y queda solo en el servidor. Nunca va en `config.js`. Con una credencial `TEST-` los cobros son de prueba.

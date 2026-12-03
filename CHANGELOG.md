@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.48 · 2026-12-03
+- **Panel, Gastos aparte:** nueva pantalla **Gastos** (menú Finanzas, mismo permiso que Estadísticas). Ahí se registran, editan y borran los gastos, con filtro por mes y por proveedor, el total y "Exportar Excel".
+- **Proveedor en el gasto:** al registrar o editar un gasto se elige el proveedor de la lista de Proveedores (o "Sin proveedor"). Si se renombra un proveedor, sus gastos toman el nombre nuevo.
+- **Menú por temas:** Ventas (pedidos, reparto, envíos) · Catálogo (productos, stock) · Clientes (clientes, distribuidores) · Compras (materiales, proveedores) · Finanzas (gastos, cuentas pendientes, medios de pago) · Marketing (WhatsApp, novedades, códigos de descuento, eventos) · Estadísticas · Equipo y seguridad (usuarios, accesos, respaldos, auditoría) · Panel Developers. El rótulo de arriba de cada pantalla dice el mismo grupo. Los permisos no cambian.
+- **Estadísticas con opciones propias:** las pestañas pasaron al menú: Resumen, Ventas, Productos y márgenes, Reseñas, Gastos y Visitas a la tienda. Cada una tiene su dirección (por ejemplo `#reportes-ventas`). En Gastos quedan los números y los gráficos por concepto y por proveedor; para cargarlos está la pantalla Gastos de Finanzas.
+
 ## V1.47 · 2026-12-03
 - **Tienda, modo pruebas:** la franja naranja también muestra la versión ("Tienda en modo pruebas (V1.47): …"), tomada de `version` en `config.js`.
 

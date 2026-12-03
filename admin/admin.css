@@ -603,10 +603,6 @@ legend { padding: 0 6px; font-weight: 600; }
 .tabla tr.marcado td { background: var(--brand-soft); }
 .barra-sel { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 16px; border-color: var(--brand); position: sticky; top: 8px; z-index: 2; }
 .barra-sel .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
-.pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
-.pestanas [role="tab"] { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; min-height: 44px; color: var(--muted); font-weight: 600; white-space: nowrap; margin-bottom: -1px; }
-.pestanas [role="tab"]:hover { color: var(--ink); }
-.pestanas [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
 [role="tabpanel"] > .caja, [role="tabpanel"] > .grilla { margin-bottom: 16px; }
 .ventana .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 4px; }
 .ventana .kpi { padding: 12px 14px; }
@@ -846,11 +842,12 @@ legend { padding: 0 6px; font-weight: 600; }
 .caja .tabla-caja { border: 0; border-radius: 0; } /* tabla dentro de una caja: sin segundo borde */
 .pos-ticket .caja-cab { align-items: center; gap: 8px; }
 /* Celular: Clientes, Usuarios y Reparto muestran lo principal y las acciones quedan fijas a la derecha (V1.45). */
-:is(.t-clientes, .t-usuarios, .t-reparto) :is(th, td):last-child { position: sticky; right: 0; background: var(--card); }
+:is(.t-clientes, .t-usuarios, .t-reparto, .t-gastos) :is(th, td):last-child { position: sticky; right: 0; background: var(--card); }
 @media (max-width: 700px) {
   .t-clientes :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { display: none; }
   .t-usuarios :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) { display: none; }
-  .t-reparto :is(th, td):nth-child(2) { display: none; }
-  :is(.t-clientes, .t-usuarios) td :is(.acciones, .botones-fila) { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-  :is(.t-clientes, .t-usuarios, .t-reparto) :is(th, td) { padding-inline: 6px; }
+  .t-reparto :is(th, td):nth-child(2), .t-gastos :is(th, td):nth-child(3) { display: none; }
+  :is(.t-clientes, .t-usuarios, .t-gastos) td :is(.acciones, .botones-fila) { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  :is(.t-clientes, .t-usuarios, .t-reparto, .t-gastos) :is(th, td) { padding-inline: 6px; }
 }
+#gastos-total { margin: 0 0 10px; }
