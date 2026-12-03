@@ -193,7 +193,7 @@ function masVendidos(ventas, n = 10) {
   const m = new Map();
   for (const v of ventas) for (const i of v.items) {
     if (i.id === DESCUENTO) continue;
-    const x = m.get(i.id) || { id: i.id, nombre: i.nombre, cant: 0, pesos: 0 };
+    const x = m.get(i.id) || { id: i.id, nombre: String(i.nombre).replace(/ \(oferta\)$/, ""), cant: 0, pesos: 0 };
     x.cant += i.cant; if (v.moneda === "UYU") x.pesos += i.precio * i.cant;
     m.set(i.id, x);
   }

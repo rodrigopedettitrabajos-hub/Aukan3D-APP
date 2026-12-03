@@ -112,7 +112,8 @@ function pintarPedidos() {
   const lista = leerPedidos();
   const fin = ESTADOS.length - 1;
   const curso = lista.filter((p) => p.estado < fin), hist = lista.filter((p) => p.estado >= fin);
-  $("#pedidos-curso").replaceChildren(...(curso.length ? curso.map(tarjetaPedido) : [el("p", { className: "vacio", textContent: "No tenés pedidos en curso." })]));
+  $("#pedidos-curso").replaceChildren(...(curso.length ? curso.map(tarjetaPedido) : [el("p", { className: "vacio" }, "No tenés pedidos en curso. ",
+    el("button", { type: "button", className: "link-btn", textContent: "Ver el catálogo", onclick: () => verCatalogo() }))]));
   $("#pedidos-historial").replaceChildren(...(hist.length ? hist.map(tarjetaPedido) : [el("p", { className: "vacio", textContent: "Todavía no hay pedidos entregados." })]));
   const hayEjemplos = lista.some((p) => p.ejemplo);
   $("#pedidos-ejemplo").textContent = hayEjemplos ? "Quitar los pedidos de ejemplo" : "Ver con pedidos de ejemplo";

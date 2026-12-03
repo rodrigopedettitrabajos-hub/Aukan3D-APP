@@ -271,10 +271,10 @@ const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", material
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto" };
 const PINTAR = {};
-// Grupos del menú: plegados de entrada; se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
+// Grupos del menú: plegados de entrada (menos Ventas); se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
 const ABIERTOS = "aukan_menu_abierto";
 const linksDe = (g) => { const r = []; for (let n = g.nextElementSibling; n && n.tagName === "A"; n = n.nextElementSibling) r.push(n); return r; };
-const abiertos = () => { try { return JSON.parse(leerLocal(ABIERTOS) || "[]"); } catch { return []; } };
+const abiertos = () => { try { return JSON.parse(leerLocal(ABIERTOS) || '["Ventas"]'); } catch { return []; } }; // Ventas abierto de entrada: es lo más usado
 function pintarGrupos() {
   for (const g of document.querySelectorAll(".nav-grupo")) {
     const abierto = abiertos().includes(g.textContent) || linksDe(g).some((a) => a.ariaCurrent === "page");
@@ -1728,7 +1728,8 @@ fotoLinea.addEventListener("change", async () => {
   try { const f = await optimizarFoto(file); cambiarEnLinea(id, { foto: f, fotoV: (productoDe(id)?.fotoV || 0) + 1 }, () => { img.replaceWith(el("img", { src: f, alt: "", width: 44, height: 44, className: "mini-foto" })); }); }
   catch { avisar("No pudimos procesar esa imagen. Probá con JPG, PNG o WebP."); }
 });
-const marcaFila = (p) => td(el("input", { type: "checkbox", checked: seleccion.has(p.id), ariaLabel: `Marcar ${p.nombre}`, onchange: (e) => { e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); e.target.closest("tr").classList.toggle("marcado", e.target.checked); pintarSeleccion(); } }), "marca");
+// Toda la celda marca la casilla (en el celular la casilla sola es chica para el dedo).
+const marcaFila = (p) => Object.assign(td(el("input", { type: "checkbox", checked: seleccion.has(p.id), ariaLabel: `Marcar ${p.nombre}`, onchange: (e) => { e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); e.target.closest("tr").classList.toggle("marcado", e.target.checked); pintarSeleccion(); } }), "marca"), { onclick: (e) => { if (e.target.tagName === "TD") e.target.firstChild.click(); } });
 function filaEditable(p) {
   const fila = { ganancia: td(gan(p), "num") }, subCaja = el("span", { className: "sub-linea" });
   const nombre = enLinea({ type: "text", value: p.nombre, required: true, ariaLabel: "Nombre", onchange: (e) => {
@@ -1779,7 +1780,8 @@ PINTAR.productos = () => {
     tabla([todos, "", ...Object.keys(COLS_PROD).map(cabezaOrden), ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
     marcaFila(p),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
-    td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
+    td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }),
+      el("small", { className: "solo-cel", textContent: `Stock ${p.stock || 0} · ${estadoTienda(p)}` }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })), // en el celular el stock y la tienda van acá
     td(p.costo ? plata(p.costo) : "—", "num"), td(quedanEnOferta(p) ? el("span", {}, plata(p.precio), el("small", { className: "oferta-en", textContent: `Oferta ${plata(p.oferta.precio)}` })) : p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"), tdStock(p),
     td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto" })),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) }), borrarFila("productos", p))))),
@@ -2281,7 +2283,6 @@ const contarCategoria = () => { $("#cat-elegir-t").textContent = elegidosCat.siz
 fcat.q.addEventListener("input", productosCategoria);
 fcat.soloSin.addEventListener("change", productosCategoria);
 // "+ Categoría" abre directo la creación; "Volver" lleva a la lista para renombrar o sumar productos.
-$("#ver-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); editarCategoria("nueva"); });
 $("#lista-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); });
 $("#cat-nueva").addEventListener("click", () => editarCategoria("nueva"));
 $("#cat-volver").addEventListener("click", () => pasoCategorias(false));

@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.43">
-  <link rel="stylesheet" href="admin.css?v=1.43">
-  <script src="../tema.js?v=1.43"></script>
+  <link rel="icon" href="../favicon.png?v=1.44">
+  <link rel="stylesheet" href="admin.css?v=1.44">
+  <script src="../tema.js?v=1.44"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -66,7 +66,7 @@
       <a href="#base" data-permiso="base" data-solo-servidor hidden>Base de datos</a>
       <hr class="nav-sep">
       <a href="#feria" class="nav-feria" data-permiso="feria">Modo feria</a>
-      <div class="nav-pie-movil"><button type="button" class="btn chico entorno-btn" data-entorno hidden></button><span class="version" data-version></span></div>
+      <div class="nav-pie-movil"><button type="button" class="btn chico entorno-btn" data-entorno hidden></button><span class="version" data-version></span><button type="button" class="link salir-movil" data-salir>Cerrar sesión</button></div>
     </nav>
     <div class="side-pie">
       <button id="tema" class="tema-btn" type="button"></button>
@@ -74,7 +74,6 @@
       <span class="version" data-version></span>
       <button type="button" class="btn chico entorno-btn" data-entorno hidden></button>
       <button type="button" class="campana campana-movil" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button>
-      <button type="button" class="btn sec chico salir-movil" data-salir>Salir</button>
       <button type="button" class="menu-movil" id="menu-movil" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menú</button>
     </div>
   </aside>
@@ -190,7 +189,7 @@
       <section id="v-productos" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Productos y precios</h1><p class="sub">El catálogo de la tienda con costo, precio y ganancia. Marcá productos para cambiarles el precio juntos.</p></div>
           <div class="botones grupos-btn">
-            <div class="grupo-btn" role="group" aria-label="Añadir"><button class="btn" type="button" id="nuevo-producto">+ Producto</button><button class="btn" type="button" id="ver-categorias">+ Categoría</button><button class="btn btn-verde" type="button" id="carga-rapida">Carga rápida</button></div>
+            <div class="grupo-btn" role="group" aria-label="Añadir"><button class="btn" type="button" id="nuevo-producto">+ Producto</button><button class="btn btn-verde" type="button" id="carga-rapida">Carga rápida</button></div>
             <div class="grupo-btn" role="group" aria-label="Revisar"><button class="btn sec" type="button" id="modo-edicion" aria-pressed="false">Modo edición</button><button class="btn sec" type="button" id="lista-categorias">Categorías</button><button class="btn sec" type="button" id="lote-productos">Tamaño y material</button></div>
             <div class="grupo-btn" role="group" aria-label="Excel"><button class="btn sec" type="button" id="subir-excel">Importar Excel</button><button class="btn sec" type="button" id="bajar-excel">Exportar Excel</button><input id="excel-input" type="file" accept=".xlsx,.csv" class="sr" tabindex="-1" aria-hidden="true"></div>
           </div></div>
@@ -1029,11 +1028,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.43"></script>
-<script src="../productos.js?v=1.43"></script>
-<script src="../catalogo.js?v=1.43"></script>
-<script src="datos.js?v=1.43"></script>
-<script src="excel.js?v=1.43"></script>
-<script src="admin.js?v=1.43"></script>
+<script src="../config.js?v=1.44"></script>
+<script src="../productos.js?v=1.44"></script>
+<script src="../catalogo.js?v=1.44"></script>
+<script src="datos.js?v=1.44"></script>
+<script src="excel.js?v=1.44"></script>
+<script src="admin.js?v=1.44"></script>
 </body>
 </html>
