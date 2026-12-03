@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.44">
-  <link rel="stylesheet" href="admin.css?v=1.44">
-  <script src="../tema.js?v=1.44"></script>
+  <link rel="icon" href="../favicon.png?v=1.45">
+  <link rel="stylesheet" href="admin.css?v=1.45">
+  <script src="../tema.js?v=1.45"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -80,6 +80,7 @@
 
   <main>
     <p class="banda-pruebas" id="banda-pruebas" hidden>Modo pruebas: estás usando la base de pruebas. Nada de esto afecta los datos reales.</p>
+    <p class="guardado" id="guardado" role="status" hidden></p>
     <header class="top">
       <p class="crumb">Aukan3D Gestión / <b id="crumb">Panel principal</b></p>
       <div class="user"><button type="button" class="campana" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button><span class="avatar" aria-hidden="true">A</span><span class="user-nombre"><b>Administrador</b><small id="user-sub">Vista previa con datos de ejemplo</small></span><button type="button" class="btn sec chico" data-salir>Salir</button></div>
@@ -139,7 +140,7 @@
             <div class="pos-grilla" id="pos-grilla"></div>
           </div>
           <aside class="pos-ticket caja" id="pos-ticket" aria-label="Ticket">
-            <div class="caja-cab"><h2>Ticket</h2><button type="button" class="link" id="pos-vaciar">Vaciar</button></div>
+            <div class="caja-cab"><h2>Ticket</h2><button type="button" class="link" id="pos-vaciar">Vaciar</button><button type="button" class="btn chico secundario pos-seguir" id="pos-seguir">Seguir agregando</button></div>
             <div id="pos-items"></div>
             <div class="pos-desc">
               <label>Descuento <select id="pos-desc-tipo"></select></label>
@@ -646,7 +647,7 @@
   <form method="dialog" id="f-editar-pedido" novalidate>
     <header><h2 id="d-editar-pedido-t">Editar pedido</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
     <div class="campos">
-      <p class="sub chico todo">Nombre, WhatsApp y correo se cambian en la ficha del cliente: se ven en todos sus pedidos.</p>
+      <p class="sub chico todo">Lo que cambies en nombre, WhatsApp y correo se guarda en la ficha del cliente y se ve en todos sus pedidos.</p>
       <label>Nombre del cliente <input name="nombre" maxlength="80" required></label>
       <label>WhatsApp <input name="whatsapp" maxlength="20" inputmode="tel"></label>
       <label class="todo">Correo (opcional) <input name="email" type="email" maxlength="120"></label>
@@ -1028,11 +1029,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.44"></script>
-<script src="../productos.js?v=1.44"></script>
-<script src="../catalogo.js?v=1.44"></script>
-<script src="datos.js?v=1.44"></script>
-<script src="excel.js?v=1.44"></script>
-<script src="admin.js?v=1.44"></script>
+<script src="../config.js?v=1.45"></script>
+<script src="../productos.js?v=1.45"></script>
+<script src="../catalogo.js?v=1.45"></script>
+<script src="datos.js?v=1.45"></script>
+<script src="excel.js?v=1.45"></script>
+<script src="admin.js?v=1.45"></script>
 </body>
 </html>

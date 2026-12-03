@@ -102,10 +102,11 @@ function guardarPedido(pedido) {
   return p;
 }
 // "Cerrar sesión" con "olvidar mis datos": borra el perfil y sus pedidos de este dispositivo.
+// También el último pedido y la copia para el panel de la demo (llevan nombre, WhatsApp, correo y dirección) y los avisos de stock.
 function olvidarCuenta() {
   const p = leerPerfil();
   if (p?.email) escribir(clavePedidos(p.email), null);
-  escribir(CLAVE_PERFIL, null);
+  for (const k of [CLAVE_PERFIL, CLAVE_ULTIMO, CLAVE_DEMO_PANEL, "aukan_avisos"]) escribir(k, null);
 }
 try { localStorage.removeItem("aukan_pedidos"); } catch { /* clave vieja compartida (V0.20–V0.23) */ }
 

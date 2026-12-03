@@ -307,7 +307,11 @@ $("#form-registro").addEventListener("submit", (e) => {
   guardarPerfil({ nombre: d.nombre.trim(), whatsapp: d.whatsapp.trim(), email: d.email.trim().toLowerCase(), activo: true });
   if (d.promos === "si") anotarNovedadesDeCuenta(leerPerfil()); // con su permiso: la misma lista que "Novedades"
   // Si recién pidió como invitado, ese pedido pasa a su cuenta.
-  if (ultimoPedido && !ultimoPedido.guardado) { guardarPedidos([ultimoPedido, ...leerPedidos()]); ultimoPedido.guardado = true; }
+  // También si recargó la página antes de crear la cuenta: se busca el último pedido guardado y se compara el WhatsApp (últimos 8 números).
+  const ocho = (t) => String(t || "").replace(/\D/g, "").slice(-8), ult = ultimoPedido || leerJson(CLAVE_ULTIMO, null);
+  if (ult && !ult.guardado && (ult === ultimoPedido || (ocho(d.whatsapp).length === 8 && ocho(ult.cliente?.whatsapp) === ocho(d.whatsapp)))) {
+    guardarPedidos([ult, ...leerPedidos().filter((x) => String(x.numero) !== String(ult.numero))]); ult.guardado = true; escribir(CLAVE_ULTIMO, ult);
+  }
   e.target.reset();
   pintarCuenta();
   irACuenta();

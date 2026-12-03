@@ -4,13 +4,14 @@
   --brand: #0392ca; --avatar-ink: #015a80; --brand-ink: #0277a6; --on-brand: #ffffff; --brand-soft: #e3f4fb;
   --ok: #1b7f45; --warn: #9a5b00; --warn-soft: #fff3dc; --error: #c62828; --ok-soft: #e4f4ea;
   --radius: 14px; --side: #000000;
+  --estrella: #a06f00;
   --pill-verde: #166b39; --pill-azul: #02658e; /* versiones más oscuras para texto chico sobre fondo claro (4,5:1) */
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --pill-verde: #5cd38a; --pill-azul: #2bb0e6; --ink: #f1f2f3; --muted: #a3a7ad; --placeholder: #8d9197; --line: #2c2f33; --bg: #111214; --card: #1b1d20; --soft: #24272b; --brand-ink: #2bb0e6; --avatar-ink: #2bb0e6; --on-brand: #0b0c0d; --brand-soft: #0f2a36; --ok: #5cd38a; --warn: #f2b65a; --warn-soft: #33260f; --error: #ff6b6b; --ok-soft: #12291b; }
+  :root:not([data-theme="light"]) { --estrella: #e0a100; --pill-verde: #5cd38a; --pill-azul: #2bb0e6; --ink: #f1f2f3; --muted: #a3a7ad; --placeholder: #8d9197; --line: #2c2f33; --bg: #111214; --card: #1b1d20; --soft: #24272b; --brand-ink: #2bb0e6; --avatar-ink: #2bb0e6; --on-brand: #0b0c0d; --brand-soft: #0f2a36; --ok: #5cd38a; --warn: #f2b65a; --warn-soft: #33260f; --error: #ff6b6b; --ok-soft: #12291b; }
 }
-:root[data-theme="dark"] { --pill-verde: #5cd38a; --pill-azul: #2bb0e6; --ink: #f1f2f3; --muted: #a3a7ad; --placeholder: #8d9197; --line: #2c2f33; --bg: #111214; --card: #1b1d20; --soft: #24272b; --brand-ink: #2bb0e6; --avatar-ink: #2bb0e6; --on-brand: #0b0c0d; --brand-soft: #0f2a36; --ok: #5cd38a; --warn: #f2b65a; --warn-soft: #33260f; --error: #ff6b6b; --ok-soft: #12291b; color-scheme: dark; }
+:root[data-theme="dark"] { --estrella: #e0a100; --pill-verde: #5cd38a; --pill-azul: #2bb0e6; --ink: #f1f2f3; --muted: #a3a7ad; --placeholder: #8d9197; --line: #2c2f33; --bg: #111214; --card: #1b1d20; --soft: #24272b; --brand-ink: #2bb0e6; --avatar-ink: #2bb0e6; --on-brand: #0b0c0d; --brand-soft: #0f2a36; --ok: #5cd38a; --warn: #f2b65a; --warn-soft: #33260f; --error: #ff6b6b; --ok-soft: #12291b; color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
@@ -214,12 +215,17 @@ tr.clic:focus-visible { outline-offset: -3px; }
 .ventana header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ventana header h2 { margin: 0; font-size: 22px; }
 .ventana footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; position: sticky; bottom: 0; z-index: 1; background: var(--card); padding: 12px 0 20px; margin-bottom: -20px; border-top: 1px solid var(--line); }
+.ventana footer > .error { flex: 1 0 100%; margin: 0; text-align: right; } /* el error se ve junto a Guardar (V1.45) */
+.ventana footer > .error:empty { display: none; }
 .ventana footer .borrar { margin-right: auto; } /* lo que no se deshace, lejos de Guardar */
 .ventana form > * { min-width: 0; }
-.campos { display: grid; gap: 12px; }
-.campos.dos { grid-template-columns: 1fr 1fr; }
+/* minmax(0, 1fr): una opción larga de un select no ensancha el formulario más que la pantalla (Editar usuario en el celular). */
+.campos { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.campos > * { min-width: 0; }
+.campos.dos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .campos .todo { grid-column: 1 / -1; }
 label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+label select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 label input, label select, .agregar-item input { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 8px 12px; color: var(--ink); font-size: 16px; }
 label.check { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 label.check input { min-height: 0; width: 20px; height: 20px; accent-color: var(--brand-ink); }
@@ -268,7 +274,9 @@ legend { padding: 0 6px; font-weight: 600; }
 #foto-input:focus-visible + * , .foto-sube:focus-within .foto-caja { outline: 3px solid var(--brand); outline-offset: 2px; }
 
 .aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; background: #000; color: #fff; padding: 12px 18px; border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); max-width: calc(100% - 32px); }
-.aviso .link { color: #7fd3f5; margin-left: 8px; }
+.aviso { display: flex; align-items: center; gap: 4px 12px; }
+.aviso .link { color: #7fd3f5; margin-left: auto; min-height: 44px; padding: 0 12px; font-weight: 700; flex: none; }
+@media (max-width: 760px) { .aviso { left: 16px; right: 16px; transform: none; max-width: none; } }
 .saldo-mini, .salir-movil { display: none; }
 .demo-pie { margin: 28px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
 
@@ -290,6 +298,10 @@ legend { padding: 0 6px; font-weight: 600; }
 /* Modo pruebas (usuario dev) */
 .entorno-btn { flex: 1 0 100%; background: #c25e00; color: #fff; }
 .pruebas .entorno-btn { background: var(--brand-ink); }
+/* Cambios sin guardar en el servidor (sin señal): fijo arriba hasta que se guarden. */
+.guardado { margin: 0; position: sticky; top: 0; z-index: 16; text-align: center; font: 600 14px/1.35 "Open Sans", sans-serif; padding: 10px 16px; }
+.guardado.error { background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid currentColor; }
+.guardado.ok { background: var(--ok-soft); color: var(--ok); }
 .banda-pruebas { margin: 0; position: sticky; top: 0; z-index: 15; background: #c25e00; color: #fff; text-align: center; font: 600 14px/1.3 "Open Sans", sans-serif; padding: 8px 16px; }
 .pruebas .side { border-right-color: #c25e00; }
 .nav-pie-movil { display: none; }
@@ -308,7 +320,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .prod { position: relative; display: grid; grid-template-rows: auto 1fr; text-align: left; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; transition: border-color .15s, transform .1s; }
 .prod:hover { border-color: var(--brand); }
 .prod:active { transform: scale(.97); }
-.prod img, .prod .sin-foto { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #fff; display: grid; place-items: center; color: #9aa0a6; font: 600 13px Oswald, sans-serif; }
+.prod img, .prod .sin-foto { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #fff; display: grid; place-items: center; color: #5f6368; font: 600 13px Oswald, sans-serif; }
 .prod span { display: grid; gap: 2px; padding: 8px 10px 10px; font-size: 13px; line-height: 1.3; }
 .prod b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .prod .cant-en { position: absolute; top: 8px; right: 8px; min-width: 30px; height: 30px; border-radius: 99px; background: var(--brand-ink); color: var(--on-brand); font: 700 15px/30px Oswald, sans-serif; text-align: center; padding: 0 8px; }
@@ -316,7 +328,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .oferta-en { color: var(--error); font-size: 12px; font-weight: 600; }
 .tachado { color: var(--muted); font-size: 13px; font-weight: 400; margin-right: 6px; }
 .prod:disabled { opacity: .45; cursor: default; }
-.pos-ticket { position: sticky; top: 16px; display: grid; gap: 12px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.pos-ticket { position: sticky; top: 16px; display: grid; gap: 12px; max-height: max(420px, calc(100dvh - 180px)); overflow-y: auto; align-self: start; } /* entra entero en la pantalla desde arriba, así "Cobrar" se ve sin bajar (V1.45) */
 .pos-linea { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .pos-linea > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pos-linea .stock { grid-row: span 2; }
@@ -338,7 +350,8 @@ legend { padding: 0 6px; font-weight: 600; }
 .pos-efectivo .atajos { margin: 0; }
 .pos-vuelto { margin: 0; font: 600 18px Oswald, sans-serif; }
 .pos-vuelto:empty { display: none; }
-.pos-cobrar { min-height: 56px; font-size: 20px; }
+.pos-cobrar { min-height: 56px; font-size: 20px; position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px var(--card); } /* Cobrar siempre a la vista en el ticket (V1.45) */
+.pos-seguir { display: none; }
 .pos-resumen { border-top: 1px dashed var(--line); padding-top: 10px; font-size: 13px; color: var(--muted); display: grid; gap: 2px; }
 .pos-resumen p { margin: 0; display: flex; justify-content: space-between; gap: 8px; }
 .pos-resumen b { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -349,7 +362,11 @@ legend { padding: 0 6px; font-weight: 600; }
 @media (max-width: 760px) {
   .pos { grid-template-columns: minmax(0, 1fr); padding-bottom: 76px; }
   .pos-grilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .pos-ticket { position: static; max-height: none; scroll-margin-top: 120px; }
+  /* El ticket es una hoja que sube desde abajo; la barra la abre y se esconde mientras está abierta. */
+  .pos-ticket { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40; max-height: 88dvh; overflow-y: auto; border-radius: 18px 18px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / .35); transform: translateY(100%); visibility: hidden; transition: transform .25s ease, visibility 0s .25s; }
+  .pos.ticket-abierto .pos-ticket { transform: none; visibility: visible; transition: transform .25s ease; }
+  .pos.ticket-abierto .pos-barra { display: none; }
+  .pos-seguir { display: inline-flex; margin-left: auto; }
   .pos-barra { display: flex; position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 20; min-height: 56px; font-size: 18px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
 }
 
@@ -387,7 +404,7 @@ legend { padding: 0 6px; font-weight: 600; }
   .kpis { gap: 10px; }
   .kpi { padding: 12px 14px; }
   .kpi strong { font-size: 22px; }
-  .campos.dos, .detalle-grid, .producto-form { grid-template-columns: 1fr; }
+  .campos.dos, .detalle-grid, .producto-form { grid-template-columns: minmax(0, 1fr); }
   .producto-form .foto-sube { max-width: 220px; }
   .tabla { font-size: 13px; }
   .tabla td, .tabla th { padding: 9px 10px; }
@@ -626,7 +643,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .resena-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px !important; }
 .resena-cab small { color: var(--muted); font-size: 12px; }
 .resena-cab .link { margin-left: auto; font-size: 13px; }
-.estrellas { color: #e0a100; letter-spacing: .08em; font-size: 17px; }
+.estrellas { color: var(--estrella); letter-spacing: .08em; font-size: 17px; }
 .resena-detalle { margin-top: 8px; }
 .resena-pie { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin: 6px 0 0; }
 @media (max-width: 700px) { .resenas-grilla { grid-template-columns: 1fr; } }
@@ -812,9 +829,28 @@ legend { padding: 0 6px; font-weight: 600; }
   .alerta a, .caja-cab a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; }
   .op-mp { position: relative; }
   .op-mp::after { content: ""; position: absolute; inset: -12px -4px; }
+  /* V1.45: todos los botones chicos, los títulos del menú, los links-botón y las casillas llegan a 44 px al tacto. */
+  .btn.chico, button.nav-grupo { min-height: 44px; }
+  button.link { min-height: 44px; padding-inline: 6px; }
+  .tabla th input[type="checkbox"], .tabla td.marca input { width: 26px; height: 26px; }
+  .tabla td .acciones, .tabla td .botones-fila { gap: 12px; }
 }
 /* Ventas en el celular: los filtros de a uno por fila, las fechas enteras. */
 @media (max-width: 480px) {
-  #v-ventas .filtros > *, #v-productos .filtros > * { flex: 1 1 100%; }
+  #v-productos .filtros > * { flex: 1 1 100%; }
+  /* V1.45: Ventas en tres filas (búsqueda; estado y origen; fechas) en vez de seis. */
+  #v-ventas .filtros > * { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  #v-ventas #ventas-q, #v-ventas #ventas-csv { flex-basis: 100%; }
+  #v-ventas .fecha-filtro { display: grid; gap: 2px; font-size: 12px; }
 }
 .caja .tabla-caja { border: 0; border-radius: 0; } /* tabla dentro de una caja: sin segundo borde */
+.pos-ticket .caja-cab { align-items: center; gap: 8px; }
+/* Celular: Clientes, Usuarios y Reparto muestran lo principal y las acciones quedan fijas a la derecha (V1.45). */
+:is(.t-clientes, .t-usuarios, .t-reparto) :is(th, td):last-child { position: sticky; right: 0; background: var(--card); }
+@media (max-width: 700px) {
+  .t-clientes :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { display: none; }
+  .t-usuarios :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) { display: none; }
+  .t-reparto :is(th, td):nth-child(2) { display: none; }
+  :is(.t-clientes, .t-usuarios) td :is(.acciones, .botones-fila) { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  :is(.t-clientes, .t-usuarios, .t-reparto) :is(th, td) { padding-inline: 6px; }
+}

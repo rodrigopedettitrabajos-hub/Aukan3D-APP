@@ -23,7 +23,7 @@ const cant = new Map(); // id -> unidades
 
 // --- Servidor (o demo) ---
 async function llamar(ruta, body) {
-  const res = await fetch(API + ruta + E, { method: body ? "POST" : "GET", body: body && JSON.stringify(body),
+  const res = await fetch(API + ruta + (E && (ruta.includes("?") ? "&e=pruebas" : E)), { // con "?" ya en la ruta va "&" (antes quedaba "?…?e=pruebas") method: body ? "POST" : "GET", body: body && JSON.stringify(body),
     headers: { ...(leer(TOKEN) ? { Authorization: "Bearer " + leer(TOKEN) } : {}), ...(body ? { "Content-Type": "application/json" } : {}) } });
   const r = await res.json().catch(() => ({ ok: false, error: "servidor" }));
   if (res.status === 401 && ruta !== "/api/dist/login") { salir("Tu sesión venció. Volvé a ingresar."); throw new Error("sesion"); }
@@ -96,6 +96,7 @@ $("#f-cambiar").addEventListener("submit", async (e) => {
   try {
     const r = await llamar("/api/dist/clave", { actual: f.dataset.actual, nueva: f.nueva.value });
     if (!r.ok) return error(r.error === "actual" ? "La contraseña temporal no coincide: volvé a ingresar." : "No se pudo guardar. Probá de nuevo.");
+    if (r.token) escribir(TOKEN, r.token); // el pase viejo deja de valer al cambiar la contraseña
     delete f.dataset.actual; f.reset(); error("");
     await cargar();
   } catch (err) { if (err.message !== "sesion") error("No pudimos conectar. Probá de nuevo."); }
@@ -207,7 +208,7 @@ async function abrirInvitacion() {
   history.replaceState(null, "", location.pathname + E); // el link no queda en el historial ni en una captura
   if (!API) return salir("Las invitaciones funcionan con el servidor conectado.");
   let r;
-  try { r = await llamar("/api/dist/invitacion?t=" + encodeURIComponent(INVITA) + (E ? "&e=pruebas" : "")); } catch { r = { ok: false, error: "conexion" }; }
+  try { r = await llamar("/api/dist/invitacion?t=" + encodeURIComponent(INVITA)); } catch { r = { ok: false, error: "conexion" }; }
   if (!r.ok) return salir(r.error === "conexion" ? "No pudimos conectar. Revisá la conexión y volvé a abrir el link."
     : r.error === "limite" ? "Demasiados intentos. Probá de nuevo en 15 minutos." : "Este link ya se usó o venció. Pedile uno nuevo a Aukan3D, o ingresá si ya creaste tu acceso.");
   const f = $("#f-registro");

@@ -14,12 +14,20 @@ const nombreMes = (m) => new Date(m + "-15").toLocaleDateString("es-UY", { month
 const plural = (n, palabra, varias = palabra + "s") => `${n} ${n === 1 ? palabra : varias}`; // "1 venta", "3 ventas"
 const diasDesde = (iso) => Math.floor((Date.now() - new Date(iso)) / 864e5);
 // La primera foto de la lista "a|b"; las de la tienda están un nivel arriba. Las subidas acá son data:image/webp.
+// Las subidas que ya están en el servidor llegan como marca "data:guardada/<id>/<n>?v=…" (sin la foto adentro): se ven desde /api/fotos/.
 function foto(f) {
   const x = (f || "").split("|")[0].trim();
   if (x.startsWith("data:image/webp")) return x;
+  if (x.startsWith("data:guardada/")) {
+    const [ruta, v] = x.slice(14).split("?"), [id, n] = ruta.split("/");
+    return API + conEntorno(`/api/fotos/${encodeURIComponent(id)}${n === "1" ? "" : "/" + n}.webp?${v || ""}`);
+  }
   const ok = fotoSegura(x);
   return !ok || ok.startsWith("https:") ? ok : "../" + ok;
 }
+
+// Error de un formulario: va dentro de la barra fija de botones (abajo), así se ve aunque el formulario sea largo y esté arriba.
+for (const p of document.querySelectorAll("dialog form > p.error")) if (p.nextElementSibling?.tagName === "FOOTER") p.nextElementSibling.prepend(p);
 
 // --- Ingreso ---
 // Con apiUrl (config.js) el usuario y la contraseña se validan en el servidor, que da un token de 12 h.
@@ -56,6 +64,7 @@ const miVendedor = () => { const u = (cuentaActual().usuario || "").toLowerCase(
 function fijarVendedor(select) { const yo = miVendedor(); if (yo) select.value = yo.id; select.disabled = !!yo; }
 const conSesion = () => (API ? !!leerSesion() : leerSesion() === "1");
 function cerrarSesion(motivo = "") {
+  if (API && conSesion()) guardarPendiente(); // lo que no llegó al servidor queda en este navegador y se manda al volver a entrar
   try { for (const k of [SESION, USUARIO, CUENTA]) sessionStorage.removeItem(k); } catch { /* sin almacenamiento */ }
   if (API) { db = dbVacia(); enviado.clear(); hasta = 0; }
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
@@ -171,9 +180,17 @@ async function llamar(ruta, body) {
   return r;
 }
 async function traerServidor() {
+  if (cuentaActual().cambiarClave) return 0; // con clave temporal el servidor no da datos hasta cambiarla
   const r = await llamar("/api/admin/datos?desde=" + hasta);
   const primera = !hasta, antes = pagosMp(), tareasAntes = new Set(db.tareas.map((t) => t.id));
+  const pendiente = primera ? leerPendiente() : null;
+  // Cambios que quedaron sin mandar (sin señal, pestaña cerrada o sesión vencida): van arriba de lo del servidor y se mandan ahora.
+  if (pendiente) for (const x of pendiente.set) { const l = (db[x.col] ||= []), i = l.findIndex((d) => idDoc(x.col, d) === String(x.id)); if (i >= 0) l[i] = x.data; else l.push(x.data); }
   const n = aplicarServidor(db, r, enviado);
+  if (pendiente) {
+    for (const x of pendiente.del) db[x.col] = (db[x.col] || []).filter((d) => idDoc(x.col, d) !== String(x.id));
+    if (pendiente.set.length + pendiente.del.length) { setTimeout(guardar); avisar(`Se recuperaron ${plural(pendiente.set.length + pendiente.del.length, "cambio", "cambios")} que no habían llegado al servidor. Ya se están guardando.`); }
+  }
   hasta = r.hasta; servidorMensajes = "mensajes" in r; // servidor anterior a V0.51: no guarda mensajes
   // Permisos al día: si cambiaron (permiso nuevo en una versión o en Accesos) sin volver a entrar, se toman sin cerrar la sesión.
   const c = cuentaActual();
@@ -200,10 +217,60 @@ function sincronizar() {
   const cam = { set, del: todo.del.slice(0, Math.max(0, 400 - set.length)) };
   const quedan = cam.set.length + cam.del.length < todo.set.length + todo.del.length;
   enviando = llamar("/api/admin/lote", { set: cam.set.map(({ col, id, data }) => ({ col, id, data })), del: cam.del })
-    .then(() => { marcarEnviado(enviado, cam); if (quedan) otraVez = true; })
-    .catch((e) => { if (e.message !== "sesion") avisar("No se pudo guardar en el servidor. Reintentamos en unos segundos."); })
+    .then((r) => { marcarEnviado(enviado, cam); renumerar(r.renumerados); if (quedan) otraVez = true; estadoGuardado(quedan ? "pendiente" : "ok"); guardarPendiente(); })
+    .catch((e) => { if (e.message !== "sesion") { estadoGuardado("error"); avisar("No se pudo guardar en el servidor. Reintentamos en unos segundos."); } })
     .finally(() => { enviando = null; if (otraVez) { otraVez = false; sincronizar(); } });
   return enviando;
+}
+// Cambios sin mandar, guardados también en este navegador (localStorage), por cuenta y base: si se corta la señal en la feria y se
+// cierra la pestaña, o vence la sesión, no se pierden; se mandan la próxima vez que esa cuenta entra.
+const clavePendiente = () => `aukan_pendiente${PRUEBAS ? "_pruebas" : ""}:${cuentaActual().usuario || ""}`;
+function guardarPendiente() {
+  if (!API || !conSesion()) return;
+  const { set, del } = cambiosDb(db, enviado);
+  try {
+    if (!set.length && !del.length) return localStorage.removeItem(clavePendiente());
+    const guardar = (lista) => localStorage.setItem(clavePendiente(), JSON.stringify({ set: lista.map(({ col, id, data }) => ({ col, id, data })), del }));
+    try { guardar(set); } catch { guardar(set.filter((x) => !JSON.stringify(x.data).includes("data:image/"))); } // sin lugar: sin las fotos nuevas
+  } catch { /* sin almacenamiento */ }
+}
+function leerPendiente() {
+  try { const p = JSON.parse(localStorage.getItem(clavePendiente())); return p && Array.isArray(p.set) && Array.isArray(p.del) ? p : null; } catch { return null; }
+}
+// Cartel fijo arriba mientras haya cambios que no llegaron al servidor (el aviso de 3 segundos no alcanza en la feria).
+function estadoGuardado(estado) {
+  const c = $("#guardado");
+  if (!c) return;
+  clearTimeout(estadoGuardado.t);
+  if (estado === "error") {
+    const n = cambiosDb(db, enviado);
+    c.textContent = `Sin guardar: ${plural(n.set.length + n.del.length, "cambio", "cambios")} esperando conexión. Quedan guardados en este celular y reintentamos solos.`;
+    c.className = "guardado error"; c.hidden = false;
+  } else if (!c.hidden && estado === "ok") {
+    c.textContent = "Guardado en el servidor ✓"; c.className = "guardado ok";
+    estadoGuardado.t = setTimeout(() => { c.hidden = true; }, 3000);
+  }
+}
+// Cerrar la pestaña con cambios sin mandar: el navegador pregunta antes.
+addEventListener("beforeunload", (e) => {
+  if (!API || !conSesion()) return;
+  guardarPendiente();
+  const n = cambiosDb(db, enviado);
+  if (enviando || n.set.length || n.del.length) { e.preventDefault(); e.returnValue = ""; }
+});
+// Producto nuevo creado a la vez que otro en otro dispositivo, con el mismo número: el servidor lo guardó con el número libre siguiente.
+// Se cambia acá también, así no se vuelve a mandar con el número viejo.
+const marcaAlta = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function renumerar(lista) {
+  if (!Array.isArray(lista) || !lista.length) return;
+  for (const [viejo, nuevo] of lista) {
+    const p = db.productos.find((x) => String(x.id) === viejo && JSON.stringify(x) === enviado.get("productos " + viejo));
+    if (!p) continue;
+    enviado.delete("productos " + viejo);
+    p.id = nuevo;
+    enviado.set("productos " + nuevo, JSON.stringify(p));
+  }
+  repintar();
 }
 // Espera a que no quede nada sin mandar (si había un envío en curso, la venta nueva va en el siguiente).
 async function subirTodo() { do await sincronizar(); while (enviando); }
@@ -219,7 +286,7 @@ addEventListener("visibilitychange", actualizar); // al volver a la pestaña, si
 function guardar() {
   // Oferta: nunca más unidades en oferta que stock (si se restó a mano); en 0 se apaga y vuelve el precio normal.
   for (const p of db.productos) if (p.oferta && !(p.oferta.n = Math.min(p.oferta.n || 0, p.stock || 0))) delete p.oferta;
-  if (API) return void sincronizar();
+  if (API) { clearTimeout(guardarPendiente.t); guardarPendiente.t = setTimeout(guardarPendiente, 300); return void sincronizar(); }
   try { localStorage.setItem(CLAVE_DB, JSON.stringify(db)); }
   catch { avisar("No se pudo guardar: el navegador no tiene más lugar. Probá con fotos más livianas."); }
 }
@@ -263,7 +330,7 @@ function avisar(t, deshacer) {
   $("#aviso").replaceChildren(t, deshacer ? el("button", { type: "button", className: "link", textContent: "Deshacer", onclick: () => { deshacer(); guardar(); repintar(); mostrarAviso(false); } }) : "");
   mostrarAviso(true);
   clearTimeout(avisoT);
-  avisoT = setTimeout(() => mostrarAviso(false), deshacer ? 6000 : 3500);
+  avisoT = setTimeout(() => mostrarAviso(false), deshacer ? 10000 : 3500); // Deshacer: 10 s (V1.45)
 }
 
 // --- Navegación ---
@@ -439,7 +506,7 @@ PINTAR.panel = () => {
   const curso = db.ventas.filter((v) => v.estado < 4);
   $("#panel-sub").textContent = `Resumen de ${nombreMes(mesActual())}.`;
   $("#kpis").replaceChildren(
-    kpi("Vendido este mes", plata(r.vendido.UYU), `${plural(r.ventas.length, "venta")}${r.vendido.USD ? ` · ${plata(r.vendido.USD, "USD")}` : ""}`),
+    kpi("Vendido este mes", plata(r.vendido.UYU), `${plural(r.ventas.filter((v) => !aCotizar(v)).length, "venta")}${r.vendido.USD ? ` · ${plata(r.vendido.USD, "USD")}` : ""}`),
     kpi("Cobrado este mes", plata(r.cobrado.UYU), r.cobrado.USD ? plata(r.cobrado.USD, "USD") : "Pesos", "verde"),
     kpi("Pendiente de cobro", plata(pendiente.UYU), `${plural(db.ventas.filter(saldo).length, "venta")} con saldo`, "ambar"),
     kpi("Pedidos en curso", String(curso.length), plural(curso.filter((v) => v.estado === 3).length, "listo", "listos") + " para entregar"));
@@ -489,7 +556,7 @@ function imprimirPedido(numero, formato = leerLocal(FORMATO) || "a4", extra = {}
     el("table", {}, el("tbody", {}, ...v.items.map((i) => el("tr", {},
       td(`${i.cant} x ${i.nombre}`), td(plata(i.precio * i.cant, v.moneda), "num"))))),
     linea("Total", plata(totalVenta(v), v.moneda)),
-    ...v.pagos.map((p) => linea(`Pago ${medio(p.medio)}${p.mp ? ` · Op. ${p.mp}` : ""}`, plata(p.monto, v.moneda))),
+    ...v.pagos.map((p) => linea(`Pago ${medio(p.medio)}${p.mp ? ` · Op. ${p.mp}` : ""}${p.devuelto ? " · devuelto" : ""}`, plata(p.monto, v.moneda))),
     extra.recibido ? linea("Recibido", plata(extra.recibido, v.moneda)) : "", extra.recibido > totalVenta(v) ? linea("Vuelto", plata(extra.recibido - totalVenta(v), v.moneda)) : "",
     linea("Saldo", saldo(v) ? plata(saldo(v), v.moneda) : "Pagado"),
     v.nota ? el("p", { className: "nota", textContent: `Nota: ${v.nota}` }) : "",
@@ -544,7 +611,7 @@ function abrirDetalle(numero) {
         c.whatsapp ? el("p", { className: "sub", textContent: `WhatsApp ${c.whatsapp}` }) : "", c.zona ? el("p", { className: "sub", textContent: c.zona }) : "",
         c.whatsapp ? el("a", { className: "btn sec chico", href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(msg)}`, target: "_blank", rel: "noopener", textContent: "Escribirle por WhatsApp" }) : ""),
       el("div", {}, el("h3", { textContent: "Pagos" }),
-        ...(v.pagos.length ? v.pagos.map((p) => el("p", { className: "linea", textContent: `${fecha(p.fecha)} · ${medio(p.medio)}` }, p.mp ? opMp(p.mp) : "", el("b", { textContent: plata(p.monto, v.moneda) })))
+        ...(v.pagos.length ? v.pagos.map((p) => el("p", { className: "linea", textContent: `${fecha(p.fecha)} · ${medio(p.medio)}${p.devuelto ? " · devuelto por Mercado Pago" : ""}` }, p.mp ? opMp(p.mp) : "", el("b", { textContent: plata(p.monto, v.moneda) })))
           : [el("p", { className: "sub", textContent: "Todavía no pagó nada." })]),
         el("p", { className: "linea total-linea", textContent: "Saldo" }, el("b", { className: saldo(v) || aCotizar(v) ? "ambar" : "verde", textContent: aCotizar(v) ? "Falta el precio" : saldo(v) ? plata(saldo(v), v.moneda) : "Pagado" })),
         saldo(v) ? el("div", { className: "acciones-pago" }, el("button", { type: "button", className: "btn chico", textContent: "Registrar pago", onclick: () => abrirPago(numero) }),
@@ -570,6 +637,8 @@ function abrirEditarPedido(v) {
   fep.reset(); $("#editar-pedido-error").textContent = "";
   $("#d-editar-pedido-t").textContent = `Editar pedido N° ${v.numero}`;
   for (const k of ["nombre", "whatsapp", "email"]) fep[k].value = c[k] || "";
+  // Quien no ve los datos de clientes (feria) no ve ni cambia el WhatsApp ni el correo: el servidor los conserva.
+  fep.whatsapp.closest("label").hidden = fep.email.closest("label").hidden = !puede("ventas pendientes clientes reportes");
   if (![...fep.entrega.options].some((o) => o.value === tipo)) fep.entrega.append(el("option", { textContent: tipo }));
   fep.entrega.value = tipo; fep.donde.value = resto.join(" · "); fep.nota.value = v.nota || "";
   const fijas = cantidadesFijas(v);
@@ -1036,7 +1105,11 @@ function pintarVuelto() {
 $("#pos-recibido").addEventListener("input", pintarVuelto);
 $("#pos-q").addEventListener("input", pintarGrilla);
 $("#pos-vaciar").addEventListener("click", () => { ticket.clear(); $("#pos-recibido").value = ""; quitarDescuento(); pintarTicket(); marcarGrilla(); });
-$("#pos-barra").addEventListener("click", () => $("#pos-ticket").scrollIntoView({ behavior: "smooth" }));
+// Celular: el ticket se abre como hoja desde abajo y "Seguir agregando" la cierra (V1.45).
+const ticketAbierto = (si) => { $("#pos").classList.toggle("ticket-abierto", si); if (si) $("#pos-ticket").scrollTop = 0; };
+$("#pos-barra").addEventListener("click", () => ticketAbierto(true));
+$("#pos-seguir").addEventListener("click", () => ticketAbierto(false));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#pos").classList.contains("ticket-abierto") && !document.querySelector("dialog[open]")) ticketAbierto(false); });
 
 function consumidorFinal() {
   let c = db.clientes.find((x) => x.id === "cf");
@@ -1111,9 +1184,13 @@ $("#caja-cerrar").addEventListener("click", () => {
   f.reset();
   $("#cerrar-resumen").replaceChildren(el("div", { className: "pos-resumen" }, ...lineasCaja(caja)));
   $("#cerrar-dif").textContent = $("#cerrar-error").textContent = "";
+  cierreConfirmado("");
   $("#d-cerrar").showModal();
 });
+// Con diferencia, el primer "Cerrar caja" avisa y el segundo cierra igual (V1.45).
+const cierreConfirmado = (v) => { $("#f-cerrar").dataset.confirmado = v; $("#f-cerrar").querySelector('footer button[value="ok"]').textContent = v ? "Cerrar igual" : "Cerrar caja"; };
 $("#f-cerrar").contado.addEventListener("input", (e) => {
+  cierreConfirmado(""); $("#cerrar-error").textContent = "";
   const caja = cajaAbierta(db), dif = Math.round(+e.target.value || 0) - resumenCaja(db, caja).esperado;
   $("#cerrar-dif").className = "pos-vuelto " + (dif === 0 ? "verde" : dif < 0 ? "rojo" : "ambar");
   $("#cerrar-dif").textContent = e.target.value === "" ? "" : dif === 0 ? "La caja cierra justa." : dif < 0 ? `Faltan ${plata(-dif)}.` : `Sobran ${plata(dif)}.`;
@@ -1122,6 +1199,12 @@ $("#f-cerrar").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const f = e.target, caja = cajaAbierta(db);
   if (f.contado.value === "" || +f.contado.value < 0) { e.preventDefault(); $("#cerrar-error").textContent = "Contá el efectivo y poné cuánto hay."; return; }
+  const dif = Math.round(+f.contado.value) - resumenCaja(db, caja).esperado;
+  if (dif && f.dataset.confirmado !== f.contado.value) {
+    e.preventDefault(); cierreConfirmado(f.contado.value);
+    $("#cerrar-error").textContent = `${dif < 0 ? `Faltan ${plata(-dif)}` : `Sobran ${plata(dif)}`}. Volvé a contar o tocá "Cerrar igual".`;
+    return;
+  }
   caja.contado = Math.round(+f.contado.value);
   caja.cerrada = new Date().toISOString();
   ticket.clear();
@@ -1408,7 +1491,7 @@ PINTAR.clientes = () => {
     td(el("span", { className: "acciones" },
       el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirCliente(c) }), borrarFila("clientes", c),
       ventas.length ? el("button", { type: "button", className: "btn sec chico", textContent: "Pedidos", onclick: () => { $("#ventas-q").value = c.nombre; location.hash = "#ventas"; } }) : ""))))
-  , descat ? "No hay clientes descatalogados." : "No hay clientes con esa búsqueda."));
+  , descat ? "No hay clientes descatalogados." : "No hay clientes con esa búsqueda.", "t-clientes"));
 };
 let clienteEdit = null, alGuardarCliente = null;
 function abrirCliente(c, despues = null) {
@@ -1487,10 +1570,15 @@ async function enviarCelulares(e) {
   if (!novedadLista()) return;
   e.target.disabled = true;
   try {
-    const r = await llamar("/api/admin/novedades", { titulo: fnov.titulo.value.trim(), texto: conNombre(fnov.texto.value.trim(), ""), url: fnov.url.value, tipo: fnov.tipo.value });
+    let r = await llamar("/api/admin/novedades", { titulo: fnov.titulo.value.trim(), texto: conNombre(fnov.texto.value.trim(), ""), url: fnov.url.value, tipo: fnov.tipo.value });
+    // De a 40 celulares por vez (límite del plan gratis de Cloudflare): se sigue con los siguientes hasta llegar a todos.
+    for (let parte = 1; r.quedan > 0 && parte < 50; parte++) {
+      avisar(`Mandando… ${plural(r.celulares, "celular", "celulares")} hasta ahora.`);
+      r = await llamar("/api/admin/novedades", { id: r.novedad.id, parte });
+    }
     await traerServidor();
     const anotados = r.novedad?.anotados || r.celulares;
-    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}${anotados > r.celulares ? ` de ${anotados}` : ""}.${anotados > 40 ? " El plan gratis de Cloudflare manda hasta 40 por vez (a los más recientes)." : ""}`);
+    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}${anotados > r.celulares ? ` de ${anotados} (los otros ya no tienen los avisos activados)` : ""}.`);
   } catch (err) { if (err.message !== "sesion") avisar(err.message === "limite" ? "Mandaste muchas seguidas. Probá en un rato." : "No se pudo mandar. Probá de nuevo."); }
   PINTAR.novedades();
 }
@@ -1827,13 +1915,13 @@ function previaPrecios() {
     cambios.length > 8 ? el("p", { className: "sub chico", textContent: `y ${cambios.length - 8} más.` }) : ""));
 }
 $("#sel-bordes").addEventListener("click", async (e) => {
-  const lista = marcados().filter((p) => String(p.foto || "").startsWith("data:image/")), b = e.currentTarget;
+  const lista = marcados().filter((p) => String(p.foto || "").startsWith("data:")), b = e.currentTarget;
   if (!lista.length) return avisar("Los productos marcados no tienen fotos subidas desde el panel.");
   const antes = [];
   b.disabled = true;
   for (const [i, p] of lista.entries()) {
     b.textContent = `Revisando ${i + 1} de ${lista.length}…`;
-    try { const f = await sinBordeBlanco(p.foto); if (f) { antes.push([p, p.foto]); p.foto = f; p.fotoV = (p.fotoV || 0) + 1; } } catch { /* esa foto queda como estaba */ }
+    try { const f = await sinBordeBlanco(p.foto.startsWith("data:guardada/") ? URL.createObjectURL(await (await fetch(foto(p.foto))).blob()) : p.foto); if (f) { antes.push([p, p.foto]); p.foto = f; p.fotoV = (p.fotoV || 0) + 1; } } catch { /* esa foto queda como estaba */ }
   }
   b.disabled = false; b.textContent = "Quitar borde blanco";
   if (!antes.length) return avisar("Esas fotos no tienen borde blanco.");
@@ -1963,7 +2051,7 @@ $("#f-importar").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok" || !importacion) return;
   const { cambios, nuevos } = importacion;
   for (const c of cambios) Object.assign(c.producto, c.datos);
-  db.productos.push(...nuevos);
+  db.productos.push(...nuevos.map((p) => ({ ...p, alta: marcaAlta() })));
   importacion = null;
   guardar(); repintar();
   avisar(`Importación lista: ${plural(cambios.length, "producto actualizado", "productos actualizados")} y ${plural(nuevos.length, "nuevo", "nuevos")}.`);
@@ -2152,7 +2240,7 @@ fp.addEventListener("submit", (e) => {
   const ofertaPrecio = Math.max(Math.round(+d.ofertaPrecio || 0), 0), stock = Math.max(Math.round(+d.stock || 0), 0);
   if (ofertaPrecio && !(ofertaPrecio < Math.round(+d.precio || 0))) return error("El precio de oferta tiene que ser menor que el precio.");
   if (ofertaPrecio && !stock) return error("Para poner una oferta tiene que haber stock listo.");
-  const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "" };
+  const p = productoEdit || { id: String(Math.max(0, ...db.productos.map((x) => +x.id || 0)) + 1), foto: "", alta: marcaAlta() };
   Object.assign(p, { nombre: d.nombre.trim(), categoria, subcategoria: subcategoriaDe(fp), tamano: d.tamano.trim(), material: d.material.trim(),
     precio: Math.max(Math.round(+d.precio || 0), 0), costo: Math.max(Math.round(+d.costo || 0), 0), stock: Math.max(Math.round(+d.stock || 0), 0), minimo: Math.max(Math.round(+d.minimo || 0), 0), activo: fp.activo.checked });
   if (p.activo) delete p.descatalogado; // visible en la tienda: vuelve al catálogo
@@ -2450,7 +2538,7 @@ fc.addEventListener("submit", (e) => {
   if (sinNombre >= 0) { error("Hay productos sin nombre."); return $("#carga-filas").children[sinNombre].querySelector("[name=c-nombre]").focus(); }
   let id = Math.max(0, ...db.productos.map((x) => +x.id || 0));
   const base = { categoria: categoriaDe(fc), subcategoria: subcategoriaDe(fc), material: fc.material.value.trim(), tamano: "", activo: true };
-  for (const f of cargaFilas) db.productos.push({ id: String(++id), ...base, nombre: f.nombre, costo: f.costo, precio: f.precio, stock: f.stock,
+  for (const f of cargaFilas) db.productos.push({ id: String(++id), alta: marcaAlta(), ...base, nombre: f.nombre, costo: f.costo, precio: f.precio, stock: f.stock,
     foto: f.foto, ...(f.foto ? { fotoV: 1 } : {}), ...(f.masFotos.length ? { masFotos: f.masFotos } : {}) });
   const n = cargaFilas.length;
   $("#d-carga").close(); guardar(); repintar();
@@ -2916,7 +3004,7 @@ PINTAR.usuarios = () => {
     td(dosMonedas(u.vendido), "num"), td(dosMonedas(u.comision), "num verde"),
     td(el("span", { className: "botones-fila" }, el("button", { type: "button", className: "btn sec chico", textContent: "Detalle", onclick: () => abrirComisiones(u, mes) }),
       el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirUsuario(db.usuarios.find((x) => x.id === u.id)) }))))),
-  "Todavía no hay usuarios."),
+  "Todavía no hay usuarios.", "t-usuarios"),
   el("p", { className: "sub", textContent: `Comisiones de ${nombreMes(mes)}: ${plata(total)}. Se calculan sobre lo vendido; los pedidos de la tienda web no llevan comisión.` }));
 };
 // Detalle venta por venta y CSV (de un vendedor en la ventana, o de todos con el botón de arriba).
@@ -3324,10 +3412,12 @@ $("#f-mi-clave").addEventListener("submit", async (e) => {
   if (f.nueva.value !== f.nueva2.value) { $("#mi-clave-error").textContent = "Las dos contraseñas nuevas no coinciden."; return; }
   if (f.nueva.value.length < 10) { $("#mi-clave-error").textContent = "La contraseña nueva tiene que tener al menos 10 caracteres."; return; }
   try {
-    await llamar("/api/admin/mi-clave", { actual: f.actual.value, nueva: f.nueva.value });
+    const r = await llamar("/api/admin/mi-clave", { actual: f.actual.value, nueva: f.nueva.value });
     const c = cuentaActual(); c.cambiarClave = false;
-    try { sessionStorage.setItem(CUENTA, JSON.stringify(c)); } catch { /* sin almacenamiento */ }
-    f.reset(); $("#d-mi-clave").close(); avisar("Listo, cambiaste tu contraseña.");
+    // Cambiar la clave cierra las otras sesiones de la cuenta: esta sigue con el pase nuevo que manda el servidor.
+    try { sessionStorage.setItem(CUENTA, JSON.stringify(c)); if (r.token) sessionStorage.setItem(SESION, r.token); } catch { /* sin almacenamiento */ }
+    f.reset(); $("#d-mi-clave").close(); avisar("Listo, cambiaste tu contraseña. Las otras sesiones de tu cuenta se cerraron.");
+    try { await traerServidor(); repintar(); } catch { /* reintenta en la próxima vuelta */ }
   } catch (err) { if (err.message !== "sesion") $("#mi-clave-error").textContent = err.message === "actual" ? "La contraseña actual no es correcta." : "No pudimos cambiarla. Probá de nuevo."; }
 });
 $("#d-mi-clave").addEventListener("cancel", (e) => { if (cuentaActual().cambiarClave) e.preventDefault(); }); // no se puede saltear

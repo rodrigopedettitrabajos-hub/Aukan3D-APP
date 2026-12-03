@@ -57,11 +57,13 @@ async function rutear(req, env, url) {
     const quien = await sesionDe(req, env);
     if (!quien) return json({ ok: false, error: "sesion" }, 401);
     if (!(env.PRUEBAS ? quien.pruebas : quien.real)) return json({ ok: false, error: "entorno" }, 403);
+    if (quien.cambiarClave && p !== "/api/admin/mi-clave") return json({ ok: false, error: "cambiar-clave" }, 403); // clave temporal: primero la cambia
     const ip = req.headers.get("CF-Connecting-IP") || "";
     // Acciones sueltas del panel: se anotan en la auditoría si salieron bien (lote anota las suyas adentro).
     const cuerpo = m === "POST" && ACCIONES[p] ? await req.clone().json().catch(() => ({})) : null;
     const r = await rutaAdmin(req, env, url, p, m, quien, ip);
-    if (cuerpo && r.status === 200) await anotar(env, quien, ip, ...(await ACCIONES[p](cuerpo, env, await r.clone().json())));
+    // cuerpo puede ser 0 o "" (falso en JS): igual se anota. Lo que no es un objeto se lee como {} (ej. "0" quita la credencial).
+    if (cuerpo !== null && r.status === 200) await anotar(env, quien, ip, ...(await ACCIONES[p](cuerpo && typeof cuerpo === "object" ? cuerpo : {}, env, await r.clone().json())));
     return r;
   }
   return json({ ok: false, error: "no existe" }, 404);
@@ -97,7 +99,8 @@ async function rutaAdmin(req, env, url, p, m, quien, ip) {
   if (m === "POST" && p === "/api/admin/mp/cobro") return cobroMp(req, env);
   if (p.startsWith("/api/admin/distribuidores") && !quien.permisos.includes("accesos")) return no();
   if (m === "GET" && p === "/api/admin/distribuidores") return json({ ok: true, accesos: (await cuentasDist(env)).map(sinClave), invitaciones: await invitacionesDist(env) });
-  if (m === "POST" && p === "/api/admin/distribuidores/invitar") return invitarDist(req, env);
+  // La invitación abre los datos del distribuidor (WhatsApp, correo, zona): pide también ver clientes.
+  if (m === "POST" && p === "/api/admin/distribuidores/invitar") return algunoDe(quien, VE_CLIENTES) ? invitarDist(req, env) : no();
   if (m === "POST" && p === "/api/admin/distribuidores") return accesoDist(req, env);
   if (m === "POST" && p === "/api/admin/distribuidores/quitar") return quitarAccesoDist(req, env);
   if (p.startsWith("/api/admin/cuentas") && !quien.permisos.includes("accesos")) return no();
@@ -178,7 +181,9 @@ export function fichaPublica(p) {
 async function foto(env, id) {
   const extra = !id.startsWith("evento/") && id.match(/^(.+)\/(\d)$/); // "12/2" = segunda foto del producto 12
   const [col, clave] = id.startsWith("evento/") ? ["eventos", id.slice(7)] : ["productos", extra ? extra[1] : id];
-  const r = await env.DB.prepare("SELECT data FROM docs WHERE col = ? AND id = ?").bind(col, decodeURIComponent(clave)).first();
+  let idDoc;
+  try { idDoc = decodeURIComponent(clave); } catch { return new Response("No existe", { status: 404 }); } // "%zz" mal escrito
+  const r = await env.DB.prepare("SELECT data FROM docs WHERE col = ? AND id = ?").bind(col, idDoc).first();
   const d = r && JSON.parse(r.data), f = extra ? d?.masFotos?.[extra[2] - 2] : d?.foto;
   if (typeof f !== "string" || !f.startsWith("data:image/webp;base64,")) return new Response("No existe", { status: 404 });
   const bytes = Uint8Array.from(atob(f.slice(23)), (c) => c.charCodeAt(0));
@@ -288,7 +293,9 @@ async function nuevaResena(req, env) {
   const [v] = await pedidosDelCliente(env, [{ numero: b.numero, whatsapp: b.whatsapp }]);
   if (!v) return json({ ok: false, error: "pedido" }, 404);
   if (v.estado < 4) return json({ ok: false, error: "sin-entregar" }, 409);
-  const resena = { id: String(v.numero), numero: v.numero, cliente: v.cliente, estrellas, comentario, fecha: new Date().toISOString() };
+  // Si el negocio la ocultó, sigue oculta aunque el cliente la mande de nuevo.
+  const vieja = await env.DB.prepare("SELECT json_extract(data, '$.oculta') AS o FROM docs WHERE col = 'resenas' AND id = ?").bind(String(v.numero)).first();
+  const resena = { id: String(v.numero), numero: v.numero, cliente: v.cliente, estrellas, comentario, fecha: new Date().toISOString(), ...(vieja?.o ? { oculta: true } : {}) };
   await guardarDoc(env, "resenas", resena.id, resena).run();
   return json({ ok: true });
 }
@@ -299,7 +306,12 @@ async function nuevaResena(req, env) {
 const DESCUENTO = "descuento"; // id del renglón de descuento dentro de los items de la venta
 const hoyUy = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10); // Montevideo, UTC-3
 const descuentoDe = (c, total) => Math.min(c.tipo === "%" ? Math.round((total * c.valor) / 100) : c.valor, total);
-async function cuponValido(env, codigo) {
+// Usos de un cupón: los pedidos confirmados y los que esperan el pago desde hace menos de 2 horas, salvo los del mismo cliente
+// (si una clienta no terminó de pagar y vuelve a intentar, no le dice "agotado"). Misma condición al contar y al guardar el pedido.
+const USOS_CUPON = `col = 'ventas' AND json_extract(data, '$.cupon') = ?1 AND json_extract(data, '$._borrado') IS NULL
+  AND (json_extract(data, '$.espera') IS NULL OR (actualizado > ?2 AND json_extract(data, '$.cliente') IS NOT ?3))`;
+const ESPERA_CUPON = 2 * 3600_000;
+async function cuponValido(env, codigo, cliente = null) {
   const id = String(codigo || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{3,20}$/.test(id)) return { error: "no-existe" };
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'cupones' AND id = ?").bind(id).first();
@@ -308,11 +320,10 @@ async function cuponValido(env, codigo) {
   if (c.vence && c.vence < hoyUy()) return { error: "vencido" };
   if (c.max > 0) {
     // Cuentan también los pedidos que esperan el pago: si no, varios pedidos sin pagar usan un cupón de 1 uso.
-    const u = await env.DB.prepare(`SELECT COUNT(*) AS n FROM docs WHERE col = 'ventas' AND json_extract(data, '$.cupon') = ?
-      AND json_extract(data, '$._borrado') IS NULL`).bind(id).first();
+    const u = await env.DB.prepare(`SELECT COUNT(*) AS n FROM docs WHERE ${USOS_CUPON}`).bind(id, Date.now() - ESPERA_CUPON, cliente).first();
     if (u.n >= c.max) return { error: "agotado" };
   }
-  return { cupon: { codigo: id, tipo: c.tipo === "%" ? "%" : "$", valor: Math.round(c.valor) } };
+  return { cupon: { codigo: id, tipo: c.tipo === "%" ? "%" : "$", valor: Math.round(c.valor) }, max: c.max > 0 ? Math.round(c.max) : 0 };
 }
 async function consultaCupon(req, env, url) {
   if (!(await pasaLimite(env, "cup:" + (req.headers.get("CF-Connecting-IP") || ""), 30, 600_000))) return json({ ok: false, error: "limite" }, 429);
@@ -334,8 +345,8 @@ async function nuevoPedido(req, env) {
   const c = body.cliente || {};
   const nombre = limpio(c.nombre, 80), whatsapp = limpio(c.whatsapp, 20);
   if (c.web || !nombre || !/^\+?[0-9 ]{8,20}$/.test(whatsapp)) return json({ ok: false, error: "datos" }, 400); // web: campo trampa
-  if (!(await pasaLimite(env, "wa:" + digitos(whatsapp), 5, 600_000))) return json({ ok: false, error: "limite" }, 429);
-  if (!(await pasaLimite(env, "ped:" + (req.headers.get("CF-Connecting-IP") || ""), 20, 600_000))) return json({ ok: false, error: "limite" }, 429); // con otro WhatsApp cada vez
+  // Límite por conexión, no por WhatsApp: con el WhatsApp de otra persona se le podían bloquear los pedidos.
+  if (!(await pasaLimite(env, "ped:" + (req.headers.get("CF-Connecting-IP") || ""), 20, 600_000))) return json({ ok: false, error: "limite" }, 429);
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > MAX_ITEMS) return json({ ok: false, error: "items" }, 400);
 
   // Solicitud de presupuesto (V1.32): productos sin precio ("Ideas personalizadas"). Entra sin pago y el precio se carga en el panel.
@@ -348,58 +359,75 @@ async function nuevoPedido(req, env) {
     if (!p || !p.activo || (p.precio > 0) === presupuesto) return json({ ok: false, error: "producto" }, 400); // sin mezclar con precio y a cotizar
     cants.set(p, Math.min((cants.get(p) || 0) + Math.max(parseInt(i.cant, 10) || 0, 1), MAX_CANT));
   }
-  const items = [], enOferta = [];
+  // Cliente: el mismo si ya compró con ese WhatsApp (se guarda más abajo, cuando se sabe si el pedido espera el pago).
+  const tel = digitos(whatsapp), ahora = Date.now();
+  let cli = (await docs(env, "clientes")).find((x) => !x._borrado && mismoCel(x.whatsapp, tel));
+  let cupon = null;
+  const pedido = body.cupon && !presupuesto ? await cuponValido(env, body.cupon, cli?.id ?? null) : null;
+  if (pedido && !pedido.cupon) return json({ ok: false, error: "cupon", motivo: pedido.error }, 400);
+  const items = [], tomadas = [];
   for (const [p, cant] of cants) {
     const nombre = String(p.nombre).slice(0, 120);
     if (presupuesto) { items.push({ id: String(p.id), nombre, precio: 0, cant, cotizar: true }); continue; }
-    for (const l of lineasOferta(p, cant)) {
-      items.push({ id: String(p.id), nombre: l.oferta ? nombre + " (oferta)" : nombre, ...l });
-      if (l.oferta) enOferta.push([p, l.cant]);
-    }
+    // Unidades en oferta: se restan en la base en una sola consulta, solo si todavía quedan (dos pedidos a la vez no se llevan la misma).
+    let a = Math.min(cant, quedanEnOferta(p));
+    if (a && !(await env.DB.prepare(`UPDATE docs SET data = json_set(data, '$.oferta.n', json_extract(data, '$.oferta.n') - ?1), actualizado = ?2
+        WHERE col = 'productos' AND id = ?3 AND json_extract(data, '$.oferta.n') >= ?1 RETURNING id`).bind(a, ahora, String(p.id)).first())) a = 0;
+    if (a) tomadas.push({ id: String(p.id), precio: p.oferta.precio, cant: a });
+    if (a) items.push({ id: String(p.id), nombre: nombre + " (oferta)", precio: p.oferta.precio, cant: a, oferta: true });
+    if (cant - a) items.push({ id: String(p.id), nombre, precio: p.precio, cant: cant - a });
   }
-  let cupon = null;
-  if (body.cupon && !presupuesto) {
-    const r = await cuponValido(env, body.cupon);
-    if (!r.cupon) return json({ ok: false, error: "cupon", motivo: r.error }, 400);
-    const d = descuentoDe(r.cupon, items.reduce((s, i) => s + i.precio * i.cant, 0));
-    if (d > 0) { cupon = r.cupon.codigo; items.push({ id: DESCUENTO, nombre: `Descuento ${cupon}`, precio: -d, cant: 1 }); }
+  if (pedido) {
+    const d = descuentoDe(pedido.cupon, items.reduce((s, i) => s + i.precio * i.cant, 0));
+    if (d > 0) { cupon = pedido.cupon.codigo; items.push({ id: DESCUENTO, nombre: `Descuento ${cupon}`, precio: -d, cant: 1 }); }
   }
   const total = items.reduce((s, i) => s + i.precio * i.cant, 0);
   const sena = c.modo !== "total";
   const aPagar = sena ? Math.ceil(total / 2) : total; // igual que montoSena() de la tienda
 
-  // Cliente: el mismo si ya compró con ese WhatsApp.
-  const tel = digitos(whatsapp);
-  let cli = (await docs(env, "clientes")).find((x) => !x._borrado && mismoCel(x.whatsapp, tel));
-  const ahora = Date.now();
-  if (!cli || cli.descatalogado) { // descatalogado que vuelve a comprar: vuelve a la lista
-    if (cli) delete cli.descatalogado;
-    else cli = { id: "c" + ahora.toString(36) + Math.random().toString(36).slice(2, 6), nombre, whatsapp, email: limpio(c.email, 120), zona: limpio(c.envio, 80) };
-    await guardarDoc(env, "clientes", cli.id, cli, ahora).run();
-  }
   const numero = await contador(env);
   const pago = presupuesto ? "" : await linkPago(env, sena ? [{ title: `Seña 50% pedido AUKAN-${numero}`, quantity: 1, unit_price: aPagar, currency_id: "UYU" }]
     : cupon ? [{ title: `Pedido AUKAN-${numero}`, quantity: 1, unit_price: total, currency_id: "UYU" }] // Mercado Pago no acepta renglones negativos
     : items.map((i) => ({ title: i.nombre, quantity: i.cant, unit_price: i.precio, currency_id: "UYU" })), referencia(env, numero), volverATienda(env), DIAS_ESPERA);
+  // Cliente nuevo de un pedido que espera el pago: queda "pendiente" (el panel no lo ve) hasta que se paga; si nunca se paga, se borra con el pedido.
+  if (!cli || cli.descatalogado || (cli.pendiente && !pago)) { // descatalogado que vuelve a comprar: vuelve a la lista
+    if (cli) { delete cli.descatalogado; if (!pago) delete cli.pendiente; }
+    else cli = { id: "c" + ahora.toString(36) + Math.random().toString(36).slice(2, 6), nombre, whatsapp, email: limpio(c.email, 120), zona: limpio(c.envio, 80), ...(pago ? { pendiente: true } : {}) };
+    await guardarDoc(env, "clientes", cli.id, cli, ahora).run();
+  }
   const entrega = limpio(c.entrega, 40) + (c.envio ? " · " + limpio(c.envio, 160) : "");
   const venta = { numero: String(numero), fecha: new Date(ahora).toISOString(), origen: "web", cliente: cli.id, vendedor: "", moneda: "UYU", items, pagos: [],
     estado: 0, sena, entrega, nota: limpio(c.comentario, presupuesto ? 1000 : 500), pago, ...(cupon ? { cupon } : {}), ...(presupuesto ? { presupuesto: true } : {}) };
   // Con link de Mercado Pago el pedido espera el pago: no aparece en el panel hasta que Mercado Pago avisa que se acreditó.
   // Sin link (no hay credencial o Mercado Pago no respondió) entra igual, para no perderlo, y el pago se coordina.
   if (pago) venta.espera = true;
-  await guardarDoc(env, "ventas", numero, venta, ahora).run();
-  // Las unidades en oferta se descuentan al hacer el pedido. shortcut: un pedido que nunca se paga igual las gasta (se vuelven a cargar en la ficha);
-  // y si el panel guarda ese producto antes de leer el cambio (unos 20 s), pisa el número.
-  // Se cambia solo ese número en la base (el producto leído no trae las fotos y no se reescribe entero).
-  for (const [p, n] of enOferta) {
-    const quedan = quedanEnOferta(p) - n;
-    const donde = "actualizado = ? WHERE col = 'productos' AND id = ?";
-    await (quedan > 0 ? env.DB.prepare(`UPDATE docs SET data = json_set(data, '$.oferta.n', ?), ${donde}`).bind(quedan, ahora, String(p.id))
-      : env.DB.prepare(`UPDATE docs SET data = json_remove(data, '$.oferta'), ${donde}`).bind(ahora, String(p.id))).run();
+  // Con cupón de usos limitados, el pedido se guarda solo si el cupón todavía tiene usos, en la misma consulta que cuenta
+  // (así dos pedidos al mismo tiempo no se llevan el último uso).
+  const guardado = pedido?.max && cupon
+    ? await env.DB.prepare(`INSERT INTO docs (col, id, data, actualizado) SELECT 'ventas', ?4, ?5, ?6 WHERE (SELECT COUNT(*) FROM docs WHERE ${USOS_CUPON}) < ?7`)
+      .bind(cupon, ahora - ESPERA_CUPON, cli.id, String(numero), JSON.stringify(venta), ahora, pedido.max).run()
+    : await guardarDoc(env, "ventas", numero, venta, ahora).run();
+  if (!guardado.meta.changes) {
+    await devolverOferta(env, tomadas, ahora);
+    return json({ ok: false, error: "cupon", motivo: "agotado" }, 400);
   }
-  // Pedidos que esperaban el pago y nunca se pagaron: se borran cuando vence su link (DIAS_ESPERA) más un día de margen.
-  await env.DB.prepare(`DELETE FROM docs WHERE col = 'ventas' AND actualizado < ? AND data LIKE '%"espera":true%'`).bind(ahora - (DIAS_ESPERA + 1) * 86400_000).run();
+  await limpiarSinPagar(env, ahora);
   return json({ ok: true, total, aPagar, sena, numero, pago, descuento: cupon ? -items.at(-1).precio : 0 });
+}
+
+// Unidades en oferta que se llevó un pedido que no siguió (cupón agotado, o nunca se pagó): vuelven a la oferta del producto.
+const devolverOferta = (env, lista, ahora) => lista.length ? env.DB.batch(lista.map((x) => env.DB.prepare(`UPDATE docs SET data = json_set(data, '$.oferta',
+    json_object('precio', COALESCE(json_extract(data, '$.oferta.precio'), ?1), 'n', COALESCE(json_extract(data, '$.oferta.n'), 0) + ?2)), actualizado = ?3
+  WHERE col = 'productos' AND id = ?4 AND json_extract(data, '$._borrado') IS NULL`).bind(x.precio, x.cant, ahora, x.id))) : null;
+// Pedidos que esperaban el pago y nunca se pagaron: se borran cuando vence su link (DIAS_ESPERA) más un día de margen.
+// Devuelven sus unidades en oferta, y se va el cliente "pendiente" que no tiene otro pedido.
+async function limpiarSinPagar(env, ahora) {
+  const antes = ahora - (DIAS_ESPERA + 1) * 86400_000;
+  const { results } = await env.DB.prepare(`DELETE FROM docs WHERE col = 'ventas' AND actualizado < ? AND data LIKE '%"espera":true%' RETURNING data`).bind(antes).all();
+  const ofertas = results.flatMap((r) => (JSON.parse(r.data).items || []).filter((i) => i.oferta).map((i) => ({ id: String(i.id), precio: i.precio, cant: i.cant })));
+  await devolverOferta(env, ofertas, ahora);
+  await env.DB.prepare(`DELETE FROM docs WHERE col = 'clientes' AND actualizado < ? AND json_extract(data, '$.pendiente') IS NOT NULL
+    AND id NOT IN (SELECT CAST(json_extract(data, '$.cliente') AS TEXT) FROM docs WHERE col = 'ventas' AND json_extract(data, '$.cliente') IS NOT NULL)`).bind(antes).run();
 }
 
 // ---------- Mercado Pago ----------
@@ -475,7 +503,7 @@ async function guardarMp(req, env) {
 }
 
 const totalDe = (v) => v.items.reduce((t, i) => t + i.precio * i.cant, 0);
-const saldoDe = (v) => Math.max(totalDe(v) - v.pagos.reduce((t, x) => t + x.monto, 0), 0);
+const saldoDe = (v) => Math.max(totalDe(v) - v.pagos.reduce((t, x) => t + (x.devuelto ? 0 : x.monto), 0), 0);
 const ventaDoc = async (env, numero) => {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'ventas' AND id = ?").bind(String(numero)).first();
   const v = r && JSON.parse(r.data);
@@ -505,10 +533,13 @@ async function avisoMp(req, env, url) {
   if (tipo !== "payment" || !/^\d{1,20}$/.test(id)) return json({ ok: true, ignorado: true });
   const { token } = await credencialMp(env);
   if (!token) return json({ ok: true, ignorado: true });
-  const res = await pedirMp(env, token, "/v1/payments/" + id);
-  if (!res.ok) return json({ ok: true, ignorado: true });
+  const res = await pedirMp(env, token, "/v1/payments/" + id).catch(() => null);
+  if (res?.status === 404) return json({ ok: true, ignorado: true });
+  // Mercado Pago no respondió: se contesta con error para que vuelva a avisar más tarde (si se contesta "ok", no reintenta y el pago se pierde).
+  if (!res?.ok) return json({ ok: false, error: "mercadopago" }, 502);
   const x = await res.json();
   const numero = (String(x.external_reference || "").match(env.PRUEBAS ? /^AUKAN-P-(\d+)$/ : /^AUKAN-(\d+)$/) || [])[1]; // solo pagos de esta base
+  if (numero && ["refunded", "charged_back"].includes(x.status)) return json({ ok: true, devuelto: await anotarDevolucion(env, numero, x) });
   if (x.status !== "approved" || !numero) return json({ ok: true, estado: x.status });
   return json({ ok: true, registrado: await anotarPagoMp(env, numero, x) });
 }
@@ -518,13 +549,12 @@ async function anotarPagoMp(env, numero, x) {
   if (v && v.pagos.some((p) => p.mp === String(x.id))) return false; // ya anotado
   // Pago aprobado que no se puede anotar (pedido borrado o moneda distinta): queda en la Auditoría para revisarlo a mano.
   if (!v || (x.currency_id || "UYU") !== (v.moneda || "UYU")) {
-    const db = await tabla(baseAjustes(env), "auditoria");
-    if (await db.prepare("SELECT 1 FROM auditoria WHERE accion = 'Pago sin pedido' AND detalle LIKE ?").bind(`%operación ${x.id}`).first()) return false; // Mercado Pago avisa más de una vez
-    await anotar(env, { usuario: "mercadopago", nombre: "Mercado Pago" }, "", "Pago sin pedido", `Pedido N° ${numero} ${v ? "en otra moneda" : "no existe"} · ${x.currency_id || ""} ${x.transaction_amount} · operación ${x.id}`);
+    await anotarPagoRaro(env, "Pago sin pedido", `Pedido N° ${numero} ${v ? "en otra moneda" : "no existe"} · ${x.currency_id || ""} ${x.transaction_amount}`, x.id);
     return false;
   }
   const monto = Math.min(Math.round(x.transaction_amount), saldoDe(v));
-  if (!(monto > 0)) return false;
+  // Pagó de más (por ejemplo, el mismo link dos veces) y no quedaba saldo: queda en la Auditoría para devolverlo.
+  if (!(monto > 0)) { await anotarPagoRaro(env, "Pago de más", `Pedido N° ${numero} ya estaba pagado · $ ${x.transaction_amount}`, x.id); return false; }
   const medios = (await docs(env, "medios")).filter((m) => !m._borrado);
   const medio = (medios.find((m) => /mercado ?pago/i.test(m.nombre)) || { id: "m3" }).id;
   v.pagos.push({ fecha: x.date_approved || x.date_created || new Date().toISOString(), medio, monto, mp: String(x.id) });
@@ -533,7 +563,27 @@ async function anotarPagoMp(env, numero, x) {
   delete v.espera; // pagado: ahora sí entra al panel (llega como pedido nuevo)
   await guardarDoc(env, "ventas", String(v.numero), v).run();
   await anotar(env, { usuario: "mercadopago", nombre: "Mercado Pago" }, "", "Registró un pago", `Pedido N° ${v.numero} · $ ${monto} · operación ${x.id}`);
+  // Cliente nuevo que esperaba este pago: ahora sí entra a Clientes.
+  await env.DB.prepare("UPDATE docs SET data = json_remove(data, '$.pendiente'), actualizado = ? WHERE col = 'clientes' AND id = ? AND json_extract(data, '$.pendiente') IS NOT NULL")
+    .bind(Date.now(), String(v.cliente)).run();
   if (avanza) enSegundoPlano(env, avisarPush(env, v));
+  return true;
+}
+// Pagos que no se anotan en el pedido (sin pedido, de más, devueltos): una fila en la Auditoría por operación (Mercado Pago avisa más de una vez).
+async function anotarPagoRaro(env, accion, detalle, op) {
+  const db = await tabla(baseAjustes(env), "auditoria");
+  if (await db.prepare("SELECT 1 FROM auditoria WHERE accion = ? AND detalle LIKE ?").bind(accion, `%operación ${op}`).first()) return false;
+  await anotar(env, { usuario: "mercadopago", nombre: "Mercado Pago" }, "", accion, `${detalle} · operación ${op}`);
+  return true;
+}
+// Devolución o contracargo: el pedido no se toca solo (puede que ya se haya entregado); queda en la Auditoría y en la nota del pedido.
+async function anotarDevolucion(env, numero, x) {
+  const v = await ventaDoc(env, numero);
+  const pago = v?.pagos.find((p) => p.mp === String(x.id));
+  if (!pago) return false;
+  if (!(await anotarPagoRaro(env, "Pago devuelto", `Pedido N° ${numero} · $ ${pago.monto} · ${x.status === "refunded" ? "devolución" : "contracargo"}`, x.id))) return false;
+  pago.devuelto = true;
+  await guardarDoc(env, "ventas", String(v.numero), v).run();
   return true;
 }
 
@@ -632,21 +682,28 @@ async function login(req, env, dist = false) {
     return json({ ok: false, error: "credenciales" }, 401);
   }
   if (!dist) await anotar(env, cuenta, ip, "Entró al panel", "");
-  const datos = b64url(texto(JSON.stringify({ u: cuenta.usuario, exp: Date.now() + 12 * 3600_000, ...(dist ? { d: 1 } : {}) })));
-  if (dist) return json({ ok: true, nombre: cuenta.nombre, cambiarClave: !!cuenta.cambiarClave, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
+  const token = await firmarToken(env, cuenta.usuario, dist);
+  if (dist) return json({ ok: true, nombre: cuenta.nombre, cambiarClave: !!cuenta.cambiarClave, token });
   return json({ ok: true, usuario: cuenta.usuario, nombre: cuenta.nombre, permisos: cuenta.permisos, real: cuenta.real, pruebas: cuenta.pruebas,
-    cambiarClave: !!cuenta.cambiarClave, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
+    cambiarClave: !!cuenta.cambiarClave, token });
 }
+// Pase de 12 horas con la fecha en que se dio (iat): cambiar o reiniciar la contraseña invalida los pases anteriores.
+async function firmarToken(env, usuario, dist = false) {
+  const ahora = Date.now(), datos = b64url(texto(JSON.stringify({ u: usuario, iat: ahora, exp: ahora + 12 * 3600_000, ...(dist ? { d: 1 } : {}) })));
+  return `${datos}.${await hmac(env.FIRMA, datos)}`;
+}
+const paseVigente = (c, t) => !c.claveDesde || (t.iat || 0) >= c.claveDesde;
 // Devuelve { u: usuario, d: es del portal de distribuidores } o null si no es válido o venció.
 async function tokenValido(req, env) {
   const [datos, firma] = (req.headers.get("Authorization") || "").replace(/^Bearer /, "").split(".");
   if (!datos || !firma || !env.FIRMA || !mismo(await hmac(env.FIRMA, datos), firma)) return null;
-  try { const t = JSON.parse(new TextDecoder().decode(deB64(datos))); return t.exp > Date.now() ? { u: String(t.u), d: !!t.d } : null; } catch { return null; }
+  try { const t = JSON.parse(new TextDecoder().decode(deB64(datos))); return t.exp > Date.now() ? { u: String(t.u), d: !!t.d, iat: Number(t.iat) || 0 } : null; } catch { return null; }
 }
 // La cuenta se relee en cada pedido: si la desactivan o le cambian permisos, vale al instante.
 async function sesionDe(req, env) {
   const t = await tokenValido(req, env);
-  return t && !t.d ? buscarCuenta(env, t.u) : null;
+  const c = t && !t.d ? await buscarCuenta(env, t.u) : null;
+  return c && paseVigente(c, t) ? c : null;
 }
 const sinClave = ({ hash, ...c }) => c;
 async function listarCuentas(env) {
@@ -690,6 +747,7 @@ async function guardarCuenta(req, env, quien) {
   let clave = "";
   if (!antes) { clave = claveTemporal(); c.hash = await hashClave(clave); c.cambiarClave = true; }
   await escribirCuenta(env, c);
+  if (!c.activo) await quitarPushPanel(env, usuario);
   return json({ ok: true, cuenta: sinClave(c), ...(clave ? { clave } : {}) });
 }
 async function reiniciarClave(req, env, quien) {
@@ -699,7 +757,7 @@ async function reiniciarClave(req, env, quien) {
   if (!c || c.distribuidor) return json({ ok: false, error: "no existe" }, 404);
   if (!abarca(quien, c)) return json({ ok: false, error: "permiso" }, 403);
   const clave = claveTemporal();
-  await escribirCuenta(env, { ...c, hash: await hashClave(clave), cambiarClave: true });
+  await nuevaClave(env, c.usuario, await hashClave(clave), true);
   return json({ ok: true, clave });
 }
 // Borrar: solo cuentas ya desactivadas (primero se desactiva, así no se borra una por error).
@@ -711,18 +769,27 @@ async function borrarCuenta(req, env, quien) {
   if (!abarca(quien, c)) return json({ ok: false, error: "permiso" }, 403);
   if (c.activo) return json({ ok: false, error: "activa" }, 400);
   await (await tablaCuentas(env)).prepare("DELETE FROM cuentas WHERE usuario = ?").bind(c.usuario).run();
+  await quitarPushPanel(env, c.usuario);
   return json({ ok: true });
 }
-async function cambiarMiClave(req, env, quien) {
+// Cuenta desactivada o borrada: su celular deja de recibir avisos del panel (tareas nuevas), en las dos bases.
+async function quitarPushPanel(env, usuario) {
+  for (const db of new Set([env.DB_REAL || env.DB, env.DB_PRUEBAS, env.DB].filter(Boolean)))
+    await (await tabla(db, "push")).prepare("DELETE FROM push WHERE numero = ?").bind("panel:" + usuario).run();
+}
+// Cambia solo la clave (no reescribe la cuenta entera: si en el mismo momento la desactivan, sigue desactivada) y anota desde cuándo vale.
+const nuevaClave = async (env, usuario, hash, temporal) => (await tablaCuentas(env)).prepare(`UPDATE cuentas SET data = json_set(data, '$.hash', ?1,
+  '$.cambiarClave', json(?2), '$.claveDesde', ?3), actualizado = ?3 WHERE usuario = ?4`).bind(hash, temporal ? "true" : "false", Date.now(), usuario).run();
+async function cambiarMiClave(req, env, quien, dist = false) {
   if (quien.fija) return json({ ok: false, error: "fija" }, 400); // las fijas se cambian con wrangler secret
   let b;
   try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const nueva = String(b.nueva || "");
   if (nueva.length < 10 || nueva.length > 200) return json({ ok: false, error: "corta" }, 400);
   if (!(await claveCorrecta(String(b.actual || ""), quien.hash))) return json({ ok: false, error: "actual" }, 400);
-  const c = await cuentaGuardada(env, quien.usuario);
-  await escribirCuenta(env, { ...c, hash: await hashClave(nueva), cambiarClave: false });
-  return json({ ok: true });
+  await nuevaClave(env, quien.usuario, await hashClave(nueva), false);
+  await new Promise((r) => setTimeout(r, 2)); // el pase nuevo sale después de claveDesde
+  return json({ ok: true, token: await firmarToken(env, quien.usuario, dist) }); // los otros pases de esta cuenta dejan de valer
 }
 
 // ---------- portal de distribuidores ----------
@@ -735,7 +802,7 @@ const MAX_CANT_DIST = 9999, MAX_ITEMS_DIST = 200;
 async function sesionDist(req, env) {
   const t = await tokenValido(req, env);
   const c = t && t.d ? await buscarCuenta(env, t.u, true) : null;
-  if (!c || !(env.PRUEBAS ? c.pruebas : c.real)) return null;
+  if (!c || !paseVigente(c, t) || !(env.PRUEBAS ? c.pruebas : c.real)) return null;
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'clientes' AND id = ?").bind(String(c.distribuidor)).first();
   const cli = r && JSON.parse(r.data);
   return cli && !cli._borrado && !cli.descatalogado && cli.dist ? { cuenta: c, cliente: cli } : null; // si deja de ser distribuidor, no entra más
@@ -746,10 +813,12 @@ async function portal(req, env, url, p, m) {
   if (m === "POST" && p === "/api/dist/invitacion") return aceptarInvitacion(req, env);
   const s = await sesionDist(req, env);
   if (!s) return json({ ok: false, error: "sesion" }, 401);
+  if (m === "POST" && p === "/api/dist/clave") return cambiarMiClave(req, env, s.cuenta, true);
+  if (s.cuenta.cambiarClave) return json({ ok: false, error: "cambiar-clave" }, 403); // clave temporal: primero la cambia
   if (m === "GET" && p === "/api/dist/catalogo") return catalogoDist(env, s, url);
   if (m === "POST" && p === "/api/dist/pedido") return pedidoDist(req, env, s);
   if (m === "GET" && p === "/api/dist/pedidos") return pedidosDist(env, s);
-  if (m === "POST" && p === "/api/dist/clave") return cambiarMiClave(req, env, s.cuenta);
+
   return json({ ok: false, error: "no existe" }, 404);
 }
 const tarifaDe = (cli) => ({ desc: Math.min(Math.max(+cli.dist.desc || 0, 0), 90),
@@ -879,8 +948,7 @@ async function aceptarInvitacion(req, env) {
     return json({ ok: false, error: "existe" }, 409);
   }
   await guardarDoc(env, "clientes", cli.id, { ...cli, nombre, whatsapp: limpio(b.whatsapp, 30).replace(/[^\d+ ]/g, ""), email: limpio(b.email, 120), zona: limpio(b.zona, 80) }, ahora).run();
-  const datos = b64url(texto(JSON.stringify({ u: usuario, exp: ahora + 12 * 3600_000, d: 1 })));
-  return json({ ok: true, nombre, token: `${datos}.${await hmac(env.FIRMA, datos)}` });
+  return json({ ok: true, nombre, token: await firmarToken(env, usuario, true) });
 }
 async function quitarAccesoDist(req, env) {
   let b;
@@ -927,21 +995,31 @@ async function respaldo(env, fecha) {
 }
 
 // ---------- datos del panel ----------
+// Las fotos subidas no viajan al panel: van como una marca "data:guardada/<id>/<n>?v=<fotoV>" (n = 1 la principal, 2… las demás),
+// el panel las muestra desde /api/fotos/ y al guardar el producto el servidor vuelve a poner la foto guardada (fotosGuardadas).
+// Con muchas fotos, armar la respuesta con ellas adentro pasaba el límite de CPU del plan gratis.
+const MARCA_FOTO = "data:guardada/";
 async function datos(env, desde, quien) {
-  const { results } = await env.DB.prepare("SELECT col, data, actualizado FROM docs WHERE actualizado >= ?").bind(desde).all();
+  const { results } = await env.DB.prepare(`SELECT col, actualizado, CASE WHEN col = 'productos' AND json_type(d, '$.masFotos') = 'array' THEN json_set(d, '$.masFotos',
+      json((SELECT json_group_array(CASE WHEN value LIKE 'data:%' THEN '${MARCA_FOTO}' || id || '/' || (key + 2) || '?v=' || v ELSE value END)
+        FROM (SELECT key, value FROM json_each(d, '$.masFotos') ORDER BY key)))) ELSE d END AS data
+    FROM (SELECT col, id, actualizado, COALESCE(json_extract(data, '$.fotoV'), 1) AS v, CASE WHEN col = 'productos' AND json_extract(data, '$.foto') LIKE 'data:%'
+      THEN json_set(data, '$.foto', '${MARCA_FOTO}' || id || '/1?v=' || COALESCE(json_extract(data, '$.fotoV'), 1)) ELSE data END AS d FROM docs WHERE actualizado >= ?)`).bind(desde).all();
   const r = Object.fromEntries(COLECCIONES.map((c) => [c, []]));
   const veClientes = algunoDe(quien, VE_CLIENTES), veGastos = algunoDe(quien, ["reportes"]), veCosto = algunoDe(quien, VE_COSTO);
   let hasta = desde;
   for (const x of results) {
     let d = JSON.parse(x.data);
-    if ((x.col === "gastos" && !veGastos) || ((x.col === "avisos" || x.col === "suscriptores") && !veClientes && !d?._borrado)) d = null;
+    // Avisos y suscriptores: tampoco borrados (su id lleva el WhatsApp).
+    if ((x.col === "gastos" && !veGastos) || ((x.col === "avisos" || x.col === "suscriptores") && !veClientes)) d = null;
     if ((x.col === "productos" || x.col === "materiales") && !veCosto && d) delete d.costo;
     if (x.col === "clientes" && !veClientes && d) d = { id: d.id, nombre: d.nombre, ...(d._borrado ? { _borrado: true } : {}), ...(d.descatalogado ? { descatalogado: d.descatalogado } : {}) };
     // Dirección y WhatsApp del reparto: los ve quien ve clientes y el repartidor de ese pedido.
     if (x.col === "ventas" && d?.reparto && !veClientes && !deSuRuta(d, quien)) { const { dir: _, tel: __, ...r } = d.reparto; d.reparto = r; }
-    // Pedido de la tienda: la dirección que escribió el cliente (después de " · ") y su nota, tampoco.
-    if (x.col === "ventas" && d?.origen === "web" && !veClientes && !deSuRuta(d, quien)) d = { ...d, entrega: String(d.entrega || "").split(" · ")[0], nota: "" };
-    if (d && r[x.col] && !d.espera) r[x.col].push(d); // pedidos de la tienda sin pagar: el panel no los ve hasta que se pagan
+    // La dirección del pedido (después de " · ") y su nota, tampoco (pedidos de la tienda y del panel).
+    if (x.col === "ventas" && d && !d._borrado && !veClientes && !deSuRuta(d, quien)) d = { ...d, entrega: String(d.entrega || "").split(" · ")[0], nota: "" };
+    // Pedidos de la tienda sin pagar y sus clientes nuevos: el panel no los ve hasta que se pagan.
+    if (d && r[x.col] && !(x.col === "ventas" && d.espera) && !(x.col === "clientes" && d.pendiente)) r[x.col].push(d);
     hasta = Math.max(hasta, x.actualizado);
   }
   return json({ ok: true, hasta, permisos: quien.permisos, ...r }); // >= desde: puede repetir algo ya visto; el panel lo reemplaza por id
@@ -960,6 +1038,7 @@ async function lote(req, env, quien, ip) {
   if (set.length + del.length > 500) return json({ ok: false, error: "muchos" }, 400);
   const valido = (x) => x && COLECCIONES.includes(x.col) && /^[\w.-]{1,60}$/.test(String(x.id));
   if (![...set, ...del].every(valido) || !set.every((x) => x.data && typeof x.data === "object")) return json({ ok: false, error: "datos" }, 400);
+  await fotosGuardadas(env, set);
   // Repartidor sin permiso de Ventas: solo marca entregado (o lo deshace) en los pedidos de su ruta; el resto del pedido sale de la base.
   const soloReparto = !puedeEscribir(quien, "ventas") && quien.permisos.includes("reparto");
   if (![...set, ...del].every((x) => puedeEscribir(quien, x.col) || (soloReparto && x.col === "ventas" && set.includes(x)))) return json({ ok: false, error: "permiso" }, 403);
@@ -986,19 +1065,58 @@ async function lote(req, env, quien, ip) {
     const prev = new Map((await docsPorId(env, "ventas", sinDir.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).reparto]));
     for (const x of sinDir) { const r = prev.get(String(x.id)); if (r) x.data = { ...x.data, reparto: { ...x.data.reparto, dir: r.dir, tel: r.tel } }; }
   }
-  // Igual con la dirección y la nota de los pedidos de la tienda (datos() no se las mandó).
-  const sinNota = algunoDe(quien, VE_CLIENTES) ? [] : set.filter((x) => x.col === "ventas" && x.data.origen === "web" && !deSuRuta(x.data, quien));
+  // Igual con la dirección y la nota de los pedidos (datos() no se las mandó): si llegan como se mandaron, quedan las guardadas.
+  const sinNota = algunoDe(quien, VE_CLIENTES) ? [] : set.filter((x) => x.col === "ventas" && !deSuRuta(x.data, quien));
   if (sinNota.length) {
     const prev = new Map((await docsPorId(env, "ventas", sinNota.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data)]));
-    for (const x of sinNota) { const v = prev.get(String(x.id)); if (v) x.data = { ...x.data, entrega: v.entrega, nota: v.nota }; }
+    for (const x of sinNota) {
+      const v = prev.get(String(x.id));
+      if (!v) continue;
+      if (x.data.entrega === String(v.entrega || "").split(" · ")[0]) x.data.entrega = v.entrega;
+      if (!x.data.nota) x.data.nota = v.nota;
+    }
+  }
+  // Clientes: a quien no los ve le llegan solo con id y nombre. Si guarda uno (Editar datos de un pedido, feria), lo que llega vacío
+  // queda como estaba: así no borra el WhatsApp, el correo, la zona ni la tarifa de distribuidor.
+  const sinDatos = algunoDe(quien, VE_CLIENTES) ? [] : set.filter((x) => x.col === "clientes" && !x.data._borrado);
+  if (sinDatos.length) {
+    const prev = new Map((await docsPorId(env, "clientes", sinDatos.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data)]));
+    for (const x of sinDatos) {
+      const c = prev.get(String(x.id));
+      if (!c) continue;
+      const junto = { ...c, ...x.data };
+      for (const [k, v] of Object.entries(c)) if (junto[k] === "" || junto[k] == null) junto[k] = v;
+      x.data = junto;
+    }
+  }
+  // Producto nuevo con un número que ya tiene otro (dos personas cargando a la vez): el nuevo va al número libre siguiente y el que
+  // estaba se vuelve a guardar tal cual, así los dos paneles lo leen de nuevo. El panel marca los nuevos con `alta`.
+  const altas = set.filter((x) => x.col === "productos" && x.data.alta), renumerados = [];
+  if (altas.length) {
+    const prev = new Map();
+    for (let i = 0; i < altas.length; i += 90) {
+      const parte = altas.slice(i, i + 90).map((x) => String(x.id));
+      const { results } = await env.DB.prepare(`SELECT id, json_extract(data, '$.alta') AS alta FROM docs WHERE col = 'productos' AND id IN (${parte.map(() => "?").join(",")})`).bind(...parte).all();
+      for (const r of results) prev.set(r.id, r.alta);
+    }
+    const choques = altas.filter((x) => prev.has(String(x.id)) && prev.get(String(x.id)) !== x.data.alta);
+    if (choques.length) {
+      let max = (await env.DB.prepare("SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) AS n FROM docs WHERE col = 'productos'").first()).n;
+      max = Math.max(max, ...set.filter((x) => x.col === "productos").map((x) => +x.id || 0));
+      const tocar = [];
+      for (const x of choques) { tocar.push(String(x.id)); renumerados.push([String(x.id), String(++max)]); x.id = String(max); x.data = { ...x.data, id: x.id }; }
+      for (const r of await docsPorId(env, "productos", tocar)) set.push({ col: "productos", id: r.id, data: JSON.parse(r.data) });
+    }
   }
   // Pagos de Mercado Pago que anotó el servidor y el panel todavía no tenía (guardó una copia vieja del pedido): se conservan.
   const conPagos = set.filter((x) => x.col === "ventas" && Array.isArray(x.data.pagos));
   if (conPagos.length) {
     const prev = new Map((await docsPorId(env, "ventas", conPagos.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).pagos]));
     for (const x of conPagos) {
-      const faltan = (prev.get(String(x.id)) || []).filter((p) => p.mp && !x.data.pagos.some((q) => q.mp === p.mp));
-      if (faltan.length) x.data = { ...x.data, pagos: [...x.data.pagos, ...faltan], estado: x.data.estado === 0 ? 1 : x.data.estado };
+      const guardados = prev.get(String(x.id)) || [], faltan = guardados.filter((p) => p.mp && !x.data.pagos.some((q) => q.mp === p.mp));
+      const devueltos = new Set(guardados.filter((p) => p.mp && p.devuelto).map((p) => p.mp)); // la marca de devolución la pone el servidor
+      const pagos = [...x.data.pagos.map((p) => (devueltos.has(p.mp) ? { ...p, devuelto: true } : p)), ...faltan];
+      x.data = { ...x.data, pagos, estado: faltan.length && x.data.estado === 0 ? 1 : x.data.estado };
     }
   }
   // Borrar un producto o cliente que ya está en una venta (o un proveedor con materiales) no lo borra: lo descataloga (queda oculto, con su historial).
@@ -1024,7 +1142,34 @@ async function lote(req, env, quien, ip) {
   const nuevas = tareasSet.filter((x) => !yaHabia.has(String(x.id)));
   if (nuevas.length) enSegundoPlano(env, Promise.all(nuevas.map((x) => enviarPush(env, "numero LIKE 'panel:%' AND numero <> ?", ["panel:" + quien.usuario],
     { titulo: "Aukan3D · Tarea nueva", texto: `${limpio(x.data.creadaPor, 40) || "Alguien"} cargó: ${limpio(x.data.titulo, 100)}`, url: "admin/#tareas", tag: "tarea-" + x.id }))));
-  return json({ ok: true, hasta: ahora });
+  return json({ ok: true, hasta: ahora, ...(renumerados.length ? { renumerados } : {}) });
+}
+
+// Productos que vuelven del panel con la marca de foto guardada (ver datos()): se reemplaza por la foto que tiene la base.
+// La marca dice de qué producto y de qué lugar era, así que vale aunque se haya cambiado el orden de las fotos. Una marca sin foto se saca.
+async function fotosGuardadas(env, set) {
+  const marca = (f) => typeof f === "string" && f.startsWith(MARCA_FOTO);
+  const con = set.filter((x) => x.col === "productos" && (marca(x.data.foto) || (Array.isArray(x.data.masFotos) && x.data.masFotos.some(marca))));
+  if (!con.length) return;
+  const ids = [...new Set(con.flatMap((x) => [x.data.foto, ...(x.data.masFotos || [])].filter(marca).map((f) => f.slice(MARCA_FOTO.length).split("/")[0])))];
+  const guardadas = new Map();
+  for (let i = 0; i < ids.length; i += 90) {
+    const parte = ids.slice(i, i + 90);
+    const { results } = await env.DB.prepare(`SELECT id, json_extract(data, '$.foto') AS foto, json_extract(data, '$.masFotos') AS mas FROM docs
+      WHERE col = 'productos' AND id IN (${parte.map(() => "?").join(",")})`).bind(...parte).all();
+    for (const r of results) { let mas = []; try { mas = JSON.parse(r.mas || "[]"); } catch { /* sin más fotos */ } guardadas.set(r.id, [r.foto, ...mas]); }
+  }
+  const real = (f) => {
+    if (!marca(f)) return f;
+    const [id, n] = f.slice(MARCA_FOTO.length).split("?")[0].split("/");
+    const g = guardadas.get(id)?.[Number(n) - 1];
+    return typeof g === "string" && g.startsWith("data:image/") ? g : "";
+  };
+  for (const x of con) {
+    const d = { ...x.data, foto: real(x.data.foto) };
+    if (Array.isArray(d.masFotos)) d.masFotos = d.masFotos.map(real).filter(Boolean);
+    x.data = d;
+  }
 }
 
 export const descatalogar = (col, d) => ({ ...d, descatalogado: d.descatalogado || new Date().toISOString().slice(0, 10), ...(col === "productos" ? { activo: false } : {}) });
@@ -1127,11 +1272,14 @@ async function avisarPush(env, v) {
 }
 // Manda el aviso a los navegadores de las filas de `push` que cumplen el filtro (numero = pedido, "novedades" o "panel:<usuario>").
 // El texto queda en `ultimo` para que el service worker lo pida. Devuelve a cuántos navegadores se mandó.
-async function enviarPush(env, filtro, valores, aviso) {
+// `parte`: el plan gratis de Workers deja 50 pedidos a otros servidores por llamada, así que se manda de a MAX_PUSH celulares
+// (los anotados más recientemente primero); la novedad vuelve a llamar con parte 1, 2… hasta llegar a todos.
+// `actualizado` es cuándo se anotó el celular: no se toca al mandar (si no, el orden no significaría nada).
+async function enviarPush(env, filtro, valores, aviso, parte = 0) {
   await tablaPush(env);
-  await env.DB.prepare(`UPDATE push SET ultimo = ?, actualizado = ? WHERE ${filtro}`).bind(JSON.stringify(aviso), Date.now(), ...valores).run();
-  // El plan gratis de Workers deja 50 pedidos a otros servidores por llamada: van los MAX_PUSH celulares más recientes.
-  const { results } = await env.DB.prepare(`SELECT endpoint FROM push WHERE ${filtro} GROUP BY endpoint ORDER BY MAX(actualizado) DESC LIMIT ${MAX_PUSH}`).bind(...valores).all();
+  if (!parte) await env.DB.prepare(`UPDATE push SET ultimo = ? WHERE ${filtro}`).bind(JSON.stringify(aviso), ...valores).run();
+  const { results } = await env.DB.prepare(`SELECT endpoint FROM push WHERE ${filtro} GROUP BY endpoint ORDER BY MAX(actualizado) DESC, endpoint
+    LIMIT ${MAX_PUSH} OFFSET ${Math.max(0, parte | 0) * MAX_PUSH}`).bind(...valores).all();
   if (!results.length) return 0;
   const claves = await clavesPush(env), firmas = new Map(); // una firma por servicio (FCM, Apple…), no por celular
   const firma = (origen) => { if (!firmas.has(origen)) firmas.set(origen, jwtVapid(claves, origen)); return firmas.get(origen); };
@@ -1204,6 +1352,8 @@ async function altaNovedades(req, env) {
   if (canales.includes("celular") && !endpointValido(env, endpoint)) return json({ ok: false, error: "endpoint" }, 400);
   const ahora = Date.now();
   if (canales.includes("celular")) {
+    // Pocos celulares por conexión y por día: con muchos inventados se llenaba la lista de envío.
+    if (!(await pasaLimite(env, "novcel:" + (req.headers.get("CF-Connecting-IP") || ""), 3, 86400_000))) return json({ ok: false, error: "limite" }, 429);
     await tablaPush(env);
     await env.DB.prepare("INSERT INTO push (endpoint, numero, actualizado) VALUES (?, 'novedades', ?) ON CONFLICT (endpoint, numero) DO UPDATE SET actualizado = excluded.actualizado").bind(endpoint, ahora).run();
   }
@@ -1242,13 +1392,23 @@ async function enviarNovedad(req, env, quien) {
   let b;
   try { b = await leerJson(req, 5_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const titulo = limpio(b.titulo, 80), texto = limpio(b.texto, 300), url = /^#[\w-]{0,40}$|^\?p=[\w.-]{1,40}$/.test(String(b.url || "")) ? String(b.url) : "";
+  const anotados = (await env.DB.prepare("SELECT COUNT(DISTINCT endpoint) AS n FROM push WHERE numero = 'novedades'").first()).n;
+  // Tandas siguientes de la misma novedad (parte 1, 2…): se manda a los 40 celulares siguientes y se suman al total.
+  const parte = Math.max(0, Math.round(+b.parte || 0));
+  if (parte) {
+    const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'novedades' AND id = ?").bind(limpio(b.id, 30)).first();
+    const doc = r && JSON.parse(r.data);
+    if (!doc || parte * MAX_PUSH >= anotados) return json({ ok: false, error: "datos" }, 400);
+    doc.celulares = (doc.celulares || 0) + (await enviarPush(env, "numero = 'novedades'", [], {}, parte));
+    await guardarDoc(env, "novedades", doc.id, doc).run();
+    return json({ ok: true, celulares: doc.celulares, novedad: doc, quedan: Math.max(0, anotados - (parte + 1) * MAX_PUSH) });
+  }
   if (!titulo || !texto) return json({ ok: false, error: "datos" }, 400);
   if (!(await pasaLimite(env, "novenv:" + quien.usuario, 10, 3600_000))) return json({ ok: false, error: "limite" }, 429);
-  const anotados = (await env.DB.prepare("SELECT COUNT(DISTINCT endpoint) AS n FROM push WHERE numero = 'novedades'").first()).n;
   const celulares = await enviarPush(env, "numero = 'novedades'", [], { titulo, texto, url: "./" + url, tag: "novedad" });
   const ahora = Date.now(), doc = { id: "n" + ahora.toString(36), titulo, texto, url, tipo: limpio(b.tipo, 30), fecha: new Date(ahora).toISOString(), por: quien.nombre, celulares, anotados };
   await guardarDoc(env, "novedades", doc.id, doc, ahora).run();
-  return json({ ok: true, celulares, novedad: doc });
+  return json({ ok: true, celulares, novedad: doc, quedan: Math.max(0, anotados - MAX_PUSH) });
 }
 async function jwtVapid(claves, aud) {
   const cab = b64url(texto(JSON.stringify({ typ: "JWT", alg: "ES256" })));
@@ -1284,7 +1444,7 @@ const ACCIONES = {
   "/api/admin/distribuidores/invitar": async (b, env) => ["Invitó a un distribuidor", await nombreCliente(env, b.cliente)],
   "/api/admin/distribuidores": async (b, env, r) => ["Dio acceso a un distribuidor", `${await nombreCliente(env, b.cliente)} · usuario ${r.usuario}`],
   "/api/admin/distribuidores/quitar": (b) => ["Quitó el acceso a un distribuidor", limpio(b.usuario, 30)],
-  "/api/admin/novedades": (b) => ["Envió una novedad a clientes", limpio(b.titulo, 80)],
+  "/api/admin/novedades": (b) => [b.parte ? "Siguió mandando una novedad" : "Envió una novedad a clientes", limpio(b.titulo || b.id, 80)],
   "/api/admin/respaldos": () => ["Hizo un respaldo", ""],
 };
 // Cambios del lote: una fila por registro creado, modificado o borrado, con los campos que cambiaron.
@@ -1316,7 +1476,8 @@ const tituloDoc = (col, id, d) => col === "ventas" ? "N° " + (d?.numero || id) 
 const valorCorto = (k, v) => k === "estado" && Number.isInteger(v) ? ESTADOS[v] || v : v === true ? "sí" : v === false ? "no" : v == null || v === "" ? "vacío"
   : limpio(v, 40);
 // Datos personales: en la Auditoría va solo el nombre del campo, no el valor (la puede leer quien no ve clientes).
-const PRIVADOS = new Set(["whatsapp", "email", "tel", "dir", "direccion", "zona", "entrega", "pin"]); // pin: hash del PIN de feria (V1.43)
+// costo, monto y nota: la Auditoría la ve quien tiene Accesos, que puede no ver costos, gastos ni notas de clientes.
+const PRIVADOS = new Set(["whatsapp", "email", "tel", "dir", "direccion", "zona", "entrega", "pin", "costo", "monto", "nota"]); // pin: hash del PIN de feria (V1.43)
 const simple = (v) => v == null || (typeof v !== "object" && !String(v).startsWith("data:")); // listas y objetos: solo el nombre del campo
 export function cambiosDoc(col, id, antes, despues) {
   const borrado = !despues || despues._borrado, nuevo = !antes || antes._borrado;
@@ -1334,7 +1495,17 @@ async function filasLote(env, q, ip, set, del, viejos, ahora) {
   else { // lote grande: cuántos de cada cosa; pedidos y códigos de descuento (plata) igual van uno por uno, sin el detalle de campos
     const n = new Map(), unoPorUno = (x) => x.col === "ventas" || x.col === "cupones";
     for (const x of set) if (!unoPorUno(x)) n.set(x.col, (n.get(x.col) || 0) + 1);
-    filas = [...set.filter(unoPorUno).map((x) => ["Guardó en bloque " + COL_AUDITORIA[x.col], tituloDoc(x.col, x.id, x.data)]),
+    // Precios: se leen solo esos números (sin las fotos) y cada cambio va en su fila.
+    const prods = set.filter((x) => x.col === "productos");
+    const precios = new Map();
+    for (let i = 0; i < prods.length; i += 90) {
+      const parte = prods.slice(i, i + 90).map((x) => String(x.id));
+      const { results } = await env.DB.prepare(`SELECT id, json_extract(data, '$.precio') AS precio FROM docs WHERE col = 'productos' AND id IN (${parte.map(() => "?").join(",")})`).bind(...parte).all();
+      for (const r of results) precios.set(r.id, r.precio);
+    }
+    const cambioPrecio = prods.filter((x) => precios.has(String(x.id)) && precios.get(String(x.id)) !== x.data.precio)
+      .map((x) => ["Cambió un precio en bloque", `${tituloDoc("productos", x.id, x.data)} · precio: ${valorCorto("precio", precios.get(String(x.id)))} → ${valorCorto("precio", x.data.precio)}`]);
+    filas = [...cambioPrecio, ...set.filter(unoPorUno).map((x) => ["Guardó en bloque " + COL_AUDITORIA[x.col], tituloDoc(x.col, x.id, x.data)]),
       ...del.filter(unoPorUno).map((x) => ["Borró en bloque " + COL_AUDITORIA[x.col], tituloDoc(x.col, x.id, null)]),
       ...(n.size ? [["Guardó en bloque", [...n].map(([c, k]) => `${k} × ${COL_AUDITORIA[c]}`).join(", ")]] : []),
       ...(del.some((x) => !unoPorUno(x)) ? [["Borró en bloque", `${del.filter((x) => !unoPorUno(x)).length} registros`]] : [])];

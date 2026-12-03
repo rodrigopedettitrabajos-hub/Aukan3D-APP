@@ -2,6 +2,35 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.45 · 2026-12-03
+Arreglos de la auditoría completa de V1.44 (informe en `auditorias/V1.44-auditorias.md`, puntos 1 a 34).
+- **Clientes protegidos (1):** una cuenta sin permiso de clientes (por ejemplo, solo Feria) ya no borra el WhatsApp, el correo ni la dirección de un cliente al guardar.
+- **Modo feria sin señal (2, 24):** las ventas sin guardar quedan en el celular aunque se cierre la pestaña o venza la sesión, y se mandan solas al volver a entrar. Una etiqueta fija dice "Sin guardar · reintentando…" hasta que pasa a "Guardado". Cerrar la pestaña con algo sin guardar pide confirmación.
+- **Dos personas cargando productos (3):** si dos paneles crean un producto con el mismo número, el segundo pasa al número libre siguiente y no pisa al primero.
+- **Mercado Pago (4, 7):** si Mercado Pago falla al consultar un pago, el servidor le pide que vuelva a avisar (antes se perdía). Las devoluciones y contracargos marcan el pago como "devuelto" y quedan en la Auditoría; los pagos de más también.
+- **Códigos de descuento y ofertas (5, 6):** un pedido sin pagar cuenta como uso solo por 2 horas, y dos pedidos a la vez no pasan el límite del código. Las unidades en oferta se descuentan de a una sin carreras; las de pedidos sin pagar vuelven solas.
+- **Panel más liviano (8):** al abrir, el panel ya no baja todas las fotos subidas (las pide aparte, como la tienda).
+- **Clientes fantasma (9):** un cliente nuevo de un pedido sin pagar no aparece en Clientes hasta que paga; si el pedido vence, se borra.
+- **Novedades por push (10):** se mandan en tandas hasta llegar a todos, y solo 3 altas por día desde el mismo lugar.
+- **Otros arreglos del servidor (11, 13, 19, 20):** una reseña oculta sigue oculta si el cliente la reenvía; una dirección de foto mal escrita da "no existe"; la Auditoría anota cuando se borra la credencial de Mercado Pago y cada precio en cambios grandes; se sacó el límite por WhatsApp (alguien podía bloquear el número de otro).
+- **Portal de distribuidores (12):** la invitación en modo pruebas funciona.
+- **Sesiones (14):** cambiar o resetear una contraseña cierra las sesiones viejas. Con una contraseña temporal solo se puede cambiarla.
+- **Tienda, privacidad (15):** "Salir y borrar mis datos" borra todo lo guardado en el celular.
+- **Cuentas desactivadas (16):** dejan de recibir avisos push del panel.
+- **Permisos (17, 18):** Reparto ve solo lo que necesita para entregar. Accesos ya no ve costos, montos ni notas en la Auditoría, y no puede invitar distribuidores.
+- **Errores a la vista (21):** en los formularios largos, el error aparece junto a los botones de abajo.
+- **Celular (22, 26):** "Editar usuario" entra entero. Clientes, Usuarios y Reparto muestran lo principal y Editar / Borrar quedan siempre a la vista.
+- **Modo feria (23):** en el celular el ticket se abre como hoja desde abajo con "Seguir agregando"; en la PC, "Cobrar" se ve sin bajar.
+- **Aviso con Deshacer (25):** más ancho en el celular, botón de 44 px y dura 10 segundos.
+- **Áreas de toque (27):** botones chicos, títulos del menú, casillas y opciones de la tienda de al menos 44 px en pantallas táctiles; más espacio entre Editar y Borrar.
+- **Carrito (28):** vacío ya no muestra el formulario (ofrece "Ver el catálogo") y siempre abre arriba.
+- **Inicio en el celular (29):** invitación en una línea y portada más baja: la primera figura se ve sin bajar.
+- **Formularios de la tienda (30):** cada campo con error se marca en rojo con el texto en español abajo.
+- **Mis pedidos (31):** un pedido hecho sin cuenta aparece al crear la cuenta, aunque se haya recargado la página.
+- **Editar pedido (32):** la ayuda dice "Lo que cambies acá se guarda en la ficha del cliente y se ve en todos sus pedidos".
+- **Contraste (33):** estrellas de reseñas y "Sin foto" más oscuros en el tema claro.
+- **Pulido (34):** links con el color de la marca; filtros de Ventas en tres filas en el celular; el Panel principal no cuenta una cotización sin precio como venta; cerrar una caja con diferencia pide tocar "Cerrar igual".
+
 ## V1.44 · 2026-12-03
 Arreglos de la auditoría completa de V1.40 (informe en `auditorias/V1.40-auditorias.md`).
 - **Tienda, carrito:** ya no dice "Con descuento" en productos sin oferta (salía en todos).

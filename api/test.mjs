@@ -52,10 +52,10 @@ assert.ok(ped.j.numero > 1000);
 assert.strictEqual((await pedir("/api/pedidos", { body: { cliente: { ...cliente, web: "x" }, items: [{ id: idProd, cant: 1 }] } })).r.status, 400);
 assert.strictEqual((await pedir("/api/pedidos", { body: { cliente, items: [{ id: "no-existe", cant: 1 }] } })).r.status, 400);
 assert.strictEqual((await pedir("/api/pedidos", { body: { cliente: { ...cliente, whatsapp: "abc" }, items: [{ id: idProd }] } })).r.status, 400);
-// Límite: 5 pedidos por WhatsApp cada 10 minutos (ya van 2 intentos con este número).
+// Límite por conexión (20 cada 10 minutos), no por WhatsApp: pedidos con el WhatsApp de otra persona no le bloquean los suyos (V1.45).
 const sigue = [];
-for (let i = 0; i < 4; i++) sigue.push((await pedir("/api/pedidos", { body: { cliente, items: [{ id: idProd, cant: 1 }] } })).r.status);
-assert.deepStrictEqual(sigue, [200, 200, 200, 429]);
+for (let i = 0; i < 6; i++) sigue.push((await pedir("/api/pedidos", { body: { cliente, items: [{ id: idProd, cant: 1 }] }, ip: "10.60." + (unico % 200) + "." + i })).r.status);
+assert.deepStrictEqual(sigue, [200, 200, 200, 200, 200, 200]);
 
 // Solicitud de presupuesto (productos sin precio): entra sin pago, a $0 y marcada; no se mezcla con productos con precio.
 const sinPrecio = cat.t.split("\r\n").slice(1).map((l) => l.split(",")).find((c) => c[4] === "")?.[0];
@@ -261,6 +261,13 @@ mock.close();
 // Accesos: cuentas creadas desde el panel, con permisos y base.
 const cu = (body, tok = token, ruta = "/api/admin/cuentas") => pedir(ruta, { token: tok, body });
 const usu = "probador" + unico.slice(-5);
+// Entra con la clave temporal y la cambia (el servidor no da datos con clave temporal, V1.45). Devuelve el login con el pase nuevo.
+const entrar = async (usuario, clave, ip, dist = false) => {
+  const l = (await pedir(dist ? "/api/dist/login" : "/api/login", { body: { usuario, clave }, ip })).j;
+  if (!l.ok || !l.cambiarClave) return l;
+  const c = (await pedir(dist ? "/api/dist/clave" : "/api/admin/mi-clave" + (l.real === false ? "?e=pruebas" : ""), { token: l.token, body: { actual: clave, nueva: clave + "-nueva" } })).j;
+  return { ...l, token: c.token };
+};
 const PROBADOR = ["ventas", "feria", "pendientes", "clientes", "productos", "reportes", "usuarios", "medios"];
 assert.strictEqual((await cu({ nueva: true, usuario: "dev", nombre: "x" })).j.error, "reservado");
 assert.strictEqual((await cu({ nueva: true, usuario: "a b", nombre: "x" })).j.error, "usuario");
@@ -275,12 +282,17 @@ const lp = (await pedir("/api/login", { body: { usuario: usu, clave: alta.clave 
 assert.ok(lp.ok && lp.cambiarClave && lp.pruebas && !lp.real && lp.permisos.length === PROBADOR.length, JSON.stringify(lp));
 // Solo pruebas: la base real le dice que no; en pruebas entra, sin Mercado Pago, base ni accesos.
 assert.strictEqual((await pedir("/api/admin/datos", { token: lp.token })).j.error, "entorno");
-assert.strictEqual((await pedir("/api/admin/datos?e=pruebas", { token: lp.token })).r.status, 200);
-for (const r of ["/api/admin/mp?e=pruebas", "/api/admin/estado?e=pruebas", "/api/admin/cuentas?e=pruebas"]) assert.strictEqual((await pedir(r, { token: lp.token })).j.error, "permiso", r);
+// Con la clave temporal el servidor no da nada hasta cambiarla (V1.45).
+assert.strictEqual((await pedir("/api/admin/datos?e=pruebas", { token: lp.token })).j.error, "cambiar-clave");
 // Cambio de clave propio.
 assert.strictEqual((await cu({ actual: "mala", nueva: "nueva-clave-123" }, lp.token, "/api/admin/mi-clave?e=pruebas")).j.error, "actual");
 assert.strictEqual((await cu({ actual: alta.clave, nueva: "corta" }, lp.token, "/api/admin/mi-clave?e=pruebas")).j.error, "corta");
-assert.ok((await cu({ actual: alta.clave, nueva: "nueva-clave-123" }, lp.token, "/api/admin/mi-clave?e=pruebas")).j.ok);
+const cambio = (await cu({ actual: alta.clave, nueva: "nueva-clave-123" }, lp.token, "/api/admin/mi-clave?e=pruebas")).j;
+assert.ok(cambio.ok && cambio.token);
+// El pase anterior al cambio deja de valer; el nuevo que manda el servidor sí vale.
+assert.strictEqual((await pedir("/api/admin/datos?e=pruebas", { token: lp.token })).r.status, 401);
+assert.strictEqual((await pedir("/api/admin/datos?e=pruebas", { token: cambio.token })).r.status, 200);
+for (const r of ["/api/admin/mp?e=pruebas", "/api/admin/estado?e=pruebas", "/api/admin/cuentas?e=pruebas"]) assert.strictEqual((await pedir(r, { token: cambio.token })).j.error, "permiso", r);
 const lp2 = (await pedir("/api/login", { body: { usuario: usu, clave: "nueva-clave-123" }, ip: ipP })).j;
 assert.ok(lp2.ok && !lp2.cambiarClave);
 // Sin permiso de Medios no escribe medios; con Ventas sí escribe ventas.
@@ -289,6 +301,7 @@ assert.strictEqual((await pedir("/api/admin/lote?e=pruebas", { token: lp2.token,
 // Reinicio de clave y desactivar: la sesión abierta deja de valer al instante.
 const re = (await cu({ usuario: usu }, token, "/api/admin/cuentas/clave")).j;
 assert.ok(re.ok && re.clave.length === 12);
+assert.strictEqual((await pedir("/api/admin/datos?e=pruebas", { token: lp2.token })).r.status, 401); // reiniciar la clave cierra sus sesiones (V1.45)
 assert.strictEqual((await pedir("/api/login", { body: { usuario: usu, clave: "nueva-clave-123" }, ip: ipP })).r.status, 401);
 await cu({ usuario: usu, nombre: "Probador Uno", entorno: "pruebas", permisos: PROBADOR, activo: false });
 assert.strictEqual((await pedir("/api/admin/datos?e=pruebas", { token: lp2.token })).r.status, 401);
@@ -296,7 +309,7 @@ assert.strictEqual((await pedir("/api/login", { body: { usuario: usu, clave: re.
 
 // Accesos con límites: una cuenta de pruebas con Accesos no da la base real ni maneja cuentas que la superan.
 const usA = "acc" + unico.slice(-5), altaA = (await cu({ nueva: true, usuario: usA, nombre: "Con accesos", entorno: "pruebas", permisos: ["ventas", "accesos"] })).j;
-const la = (await pedir("/api/login", { body: { usuario: usA, clave: altaA.clave }, ip: ipP })).j;
+const la = await entrar(usA, altaA.clave, ipP);
 assert.strictEqual((await cu({ nueva: true, usuario: "esc" + unico.slice(-5), nombre: "X", entorno: "ambos", permisos: ["ventas"] }, la.token, "/api/admin/cuentas?e=pruebas")).r.status, 403);
 assert.strictEqual((await cu({ nueva: true, usuario: "esc" + unico.slice(-5), nombre: "X", entorno: "real", permisos: ["ventas"] }, la.token, "/api/admin/cuentas?e=pruebas")).r.status, 403);
 const hija = (await cu({ nueva: true, usuario: "hij" + unico.slice(-5), nombre: "Hija", entorno: "pruebas", permisos: ["ventas"] }, la.token, "/api/admin/cuentas?e=pruebas")).j;
@@ -310,7 +323,7 @@ assert.ok((await cu({ usuario: "hij" + unico.slice(-5) }, token, "/api/admin/cue
 assert.ok(!(await pedir("/api/admin/cuentas", { token })).j.cuentas.some((c) => c.usuario === "hij" + unico.slice(-5)));
 // Lectura según permisos: sin Ventas/Clientes/Reportes, clientes sin datos de contacto y sin gastos.
 const usF = "fer" + unico.slice(-5), altaF = (await cu({ nueva: true, usuario: usF, nombre: "Feria", entorno: "real", permisos: ["feria"] })).j;
-const lf = (await pedir("/api/login", { body: { usuario: usF, clave: altaF.clave }, ip: ipP })).j;
+const lf = await entrar(usF, altaF.clave, ipP);
 const df = (await pedir("/api/admin/datos", { token: lf.token })).j;
 assert.deepStrictEqual(df.permisos, ["feria"]); // el panel toma los permisos al día sin volver a entrar
 assert.ok(df.clientes.length > 0 && df.clientes.every((c) => !c.whatsapp && !c.email) && df.gastos.length === 0, JSON.stringify(df.clientes[0]));
@@ -326,7 +339,7 @@ assert.ok(pa.costo === 120 && pa.stock === 0, JSON.stringify(pa));
 assert.ok(!(await (await fetch(API + "/api/productos.csv")).text()).split("\n")[0].includes("costo"));
 // Reparto: quien solo tiene Reparto marca entregado sus pedidos (el resto del pedido no lo toca) y ve dirección y WhatsApp solo de los suyos.
 const usR = "rep" + unico.slice(-5), altaR = (await cu({ nueva: true, usuario: usR, nombre: "Reparto", entorno: "real", permisos: ["reparto"] })).j;
-const lr = (await pedir("/api/login", { body: { usuario: usR, clave: altaR.clave }, ip: ipP })).j;
+const lr = await entrar(usR, altaR.clave, ipP);
 const vR = (n, cuenta) => ({ numero: n, fecha: "2026-12-01T12:00:00Z", origen: "local", cliente: "x", moneda: "UYU", items: [{ id: "1", nombre: "Gato", precio: 500, cant: 1 }], pagos: [], estado: 3,
   reparto: { cuenta, orden: 1, dir: "Av. Italia 1234", tel: "099 111 222", entregado: null } });
 const nR = "r" + unico, nO = "o" + unico;
@@ -532,6 +545,9 @@ assert.strictEqual((await pedir("/api/dist/login", { body: { usuario: usu, clave
 const ld = (await pedir("/api/dist/login", { body: { usuario: usuD, clave: acc.clave }, ip: ipD })).j;
 assert.ok(ld.ok && ld.cambiarClave && ld.nombre === "Tienda Dist", JSON.stringify(ld));
 assert.strictEqual((await pedir("/api/admin/datos", { token: ld.token })).r.status, 401); // su token no sirve para el panel
+assert.strictEqual((await pedir("/api/dist/catalogo", { token: ld.token })).j.error, "cambiar-clave"); // con la clave temporal, primero la cambia
+ld.token = (await pedir("/api/dist/clave", { token: ld.token, body: { actual: acc.clave, nueva: acc.clave + "-nueva" } })).j.token;
+acc.clave += "-nueva";
 assert.strictEqual((await pedir("/api/dist/catalogo", { token: token })).r.status, 401);
 const cd = (await pedir("/api/dist/catalogo", { token: ld.token })).j;
 assert.ok(cd.ok && cd.tarifa.desc === 20 && cd.productos.length > 100 && !JSON.stringify(cd).includes("costo"), JSON.stringify(cd).slice(0, 200));
@@ -603,12 +619,12 @@ const pag = await aud("?antes=" + a1.filas[0].id);
 assert.ok(pag.filas.length && pag.filas.every((f) => f.id < a1.filas[0].id)); // "Ver más" sigue desde la última
 assert.strictEqual((await aud("?desde=" + (Date.now() + 3600_000))).filas.length, 0);
 const usuV = "vend" + unico.slice(-5), altaV = (await cu({ nueva: true, usuario: usuV, nombre: "Vendedora", entorno: "real", permisos: ["ventas"] })).j;
-const lv = (await pedir("/api/login", { body: { usuario: usuV, clave: altaV.clave }, ip: "10.8." + (unico % 250) + ".1" })).j;
+const lv = await entrar(usuV, altaV.clave, "10.8." + (unico % 250) + ".1");
 assert.strictEqual((await aud("", lv.token)).error, "permiso"); // sin Accesos no la ve
 
 // Respaldos: llevan todos los datos de clientes, así que Accesos solo no alcanza (pide también Reportes).
 const login = async (permisos, n) => { const u = "z" + n + unico.slice(-5), a = (await cu({ nueva: true, usuario: u, nombre: "Z" + n, entorno: "real", permisos })).j;
-  return (await pedir("/api/login", { body: { usuario: u, clave: a.clave }, ip: "10.77." + n + "." + (unico % 250) })).j.token; };
+  return (await entrar(u, a.clave, "10.77." + n + "." + (unico % 250))).token; };
 assert.strictEqual((await pedir("/api/admin/respaldos", { token: await login(["accesos"], 1), body: {} })).r.status, 403);
 // Sin permiso de clientes (Feria): la dirección y la nota del pedido web no llegan, y al guardar el pedido no se pierden.
 const pDir = (await pedir("/api/pedidos", { body: { cliente: { ...cliente, whatsapp: "+598 95" + unico.slice(-6), entrega: "Envío por agencia", envio: "Calle Falsa 123", comentario: "timbre 2" }, items: [{ id: idProd, cant: 1 }] }, ip: "10.5.9.1" })).j;
@@ -633,4 +649,93 @@ assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "ventas"
 assert.ok((await aud("?q=" + encodeURIComponent("N° " + vAd.numero))).filas.some((f) => f.accion === "Guardó en bloque pedido"));
 await pedir("/api/admin/lote", { token, body: { del: relleno.map(({ col, id }) => ({ col, id })) } });
 
+{
+// ---------- V1.45: arreglos de la auditoría de V1.44 ----------
+const guardarL = async (tok, body, e = "") => (await pedir("/api/admin/lote" + e, { token: tok, body })).j;
+const datosDe = async (tok) => (await pedir("/api/admin/datos", { token: tok })).j;
+// 1. La feria guarda un cliente que le llega sin WhatsApp: no le borra el contacto ni la tarifa de distribuidor.
+const cliF = { id: "cf" + unico, nombre: "Dist F", whatsapp: "099 111 " + unico.slice(-3), email: "f@x.uy", zona: "Salto", dist: { desc: 15 } };
+assert.ok((await guardarL(token, { set: [{ col: "clientes", id: cliF.id, data: cliF }] })).ok);
+const cF = (await datosDe(tF)).clientes.find((c) => c.id === cliF.id);
+assert.ok(cF && !cF.whatsapp && !cF.dist, JSON.stringify(cF));
+assert.ok((await guardarL(tF, { set: [{ col: "clientes", id: cliF.id, data: { ...cF, nombre: "Dist F2", whatsapp: "", email: "" } }] })).ok);
+const cA = (await datosDe(token)).clientes.find((c) => c.id === cliF.id);
+assert.ok(cA.nombre === "Dist F2" && cA.whatsapp === cliF.whatsapp && cA.email === "f@x.uy" && cA.zona === "Salto" && cA.dist?.desc === 15, JSON.stringify(cA));
+// 3. Dos paneles crean un producto con el mismo número: el segundo va al número libre siguiente y el primero queda.
+const pid3 = String(800000 + (unico % 90000)), base3 = { categoria: "X", precio: 100, stock: 0, activo: false };
+assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid3, data: { id: pid3, nombre: "GATO", alta: "a" + unico, ...base3 } }] })).ok);
+const r3 = await guardarL(dev.token, { set: [{ col: "productos", id: pid3, data: { id: pid3, nombre: "DRAGON", alta: "b" + unico, ...base3 } }] });
+assert.ok(r3.ok && r3.renumerados?.[0]?.[0] === pid3, JSON.stringify(r3));
+const nuevo3 = r3.renumerados[0][1], prods3 = (await datosDe(token)).productos;
+assert.ok(prods3.find((p) => p.id === pid3).nombre === "GATO" && prods3.find((p) => p.id === nuevo3).nombre === "DRAGON");
+assert.ok(!(await guardarL(token, { set: [{ col: "productos", id: pid3, data: { id: pid3, nombre: "GATO 2", alta: "a" + unico, ...base3 } }] })).renumerados); // editar el suyo no renumera
+await guardarL(token, { del: [{ col: "productos", id: pid3 }, { col: "productos", id: nuevo3 }] });
+// 8. El panel recibe una marca en vez de la foto subida, y al guardar el producto con la marca la foto queda.
+const pid8 = "f8" + unico, img8 = "data:image/webp;base64," + "D".repeat(4000);
+assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid8, data: { id: pid8, nombre: "FOTO8", precio: 50, foto: img8, masFotos: [img8, "fotos/x.webp"] } }] })).ok);
+const p8 = (await datosDe(token)).productos.find((p) => p.id === pid8);
+assert.ok(p8.foto.startsWith(`data:guardada/${pid8}/1`) && p8.masFotos[0].startsWith(`data:guardada/${pid8}/2`) && p8.masFotos[1] === "fotos/x.webp", JSON.stringify(p8));
+assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid8, data: { ...p8, precio: 60 } }, { col: "productos", id: pid8 + "c", data: { ...p8, id: pid8 + "c" } }] })).ok); // la copia de un producto se lleva su foto
+assert.strictEqual((await pedir(`/api/fotos/${pid8}.webp`)).r.status, 200);
+assert.strictEqual((await pedir(`/api/fotos/${pid8}/2.webp`)).r.status, 200);
+assert.strictEqual((await pedir(`/api/fotos/${pid8}c.webp`)).r.status, 200);
+const p8b = (await datosDe(token)).productos.find((p) => p.id === pid8);
+assert.ok(p8b.precio === 60 && p8b.foto.startsWith(`data:guardada/${pid8}/1`) && p8b.masFotos.length === 2, JSON.stringify(p8b));
+await guardarL(token, { del: [{ col: "productos", id: pid8 }, { col: "productos", id: pid8 + "c" }] });
+// 11 y 13. Reseña oculta que se reenvía sigue oculta; una foto con "%" mal escrito da 404, no 500.
+assert.ok((await guardarL(token, { set: [{ col: "ventas", id: vAd.numero, data: { ...vAd, estado: 4 } }] })).ok);
+const resena = () => pedir("/api/resenas", { body: { numero: vAd.numero, whatsapp: "091 000 111", estrellas: 2, comentario: "x" }, ip: "10.61.0." + (unico % 200) });
+assert.ok((await resena()).j.ok, "reseña");
+const res1 = (await datosDe(token)).resenas.find((x) => x.id === String(vAd.numero));
+assert.ok((await guardarL(token, { set: [{ col: "resenas", id: res1.id, data: { ...res1, oculta: true } }] })).ok);
+await resena();
+assert.strictEqual((await datosDe(token)).resenas.find((x) => x.id === String(vAd.numero)).oculta, true);
+assert.strictEqual((await pedir("/api/fotos/%zz.webp")).r.status, 404);
+// Con Mercado Pago de mentira: aviso cuando Mercado Pago falla, pago de más, devolución, cliente pendiente, cupón y oferta a la vez.
+const pagos3 = new Map();
+const mock3 = http.createServer((q, s) => {
+  const enviar = (st, o) => { s.writeHead(st, { "Content-Type": "application/json" }); s.end(JSON.stringify(o)); };
+  if (q.url === "/users/me") return enviar(200, { id: 123, nickname: "AUKAN3D", tags: ["test_user"] });
+  if (q.url.startsWith("/v1/payments/search")) return enviar(200, { results: [] });
+  const m = q.url.match(/^\/v1\/payments\/(\d+)$/);
+  if (m) return m[1] === "7770" ? enviar(500, {}) : pagos3.has(m[1]) ? enviar(200, pagos3.get(m[1])) : enviar(404, {});
+  if (q.url === "/checkout/preferences") { q.resume(); q.on("end", () => enviar(201, { init_point: "https://x/1", sandbox_init_point: "https://x/1" })); return; }
+  enviar(404, {});
+}).listen(8799);
+assert.ok((await mp({ token: BUENA })).j.configurado);
+const telP = "094 " + unico.slice(-6), pP = (await pedir("/api/pedidos", { body: { cliente: { nombre: "Pendiente " + unico, whatsapp: telP, entrega: "Retiro", modo: "total" }, items: [{ id: idProd, cant: 1 }] }, ip: "10.62.0.1" })).j;
+assert.ok(pP.ok && pP.pago, JSON.stringify(pP));
+assert.ok(!(await datosDe(token)).clientes.some((c) => c.nombre === "Pendiente " + unico)); // 9: el cliente nuevo no aparece hasta que paga
+const avisoMp = (id) => pedir("/api/mp/aviso", { body: { type: "payment", data: { id } }, ip: "10.62.0.2" });
+assert.strictEqual((await avisoMp("7770")).r.status, 502); // 4: Mercado Pago falló: error, así vuelve a avisar
+const pagar = (id, status = "approved") => pagos3.set(id, { id: +id, status, external_reference: "AUKAN-" + pP.numero, transaction_amount: pP.aPagar, currency_id: "UYU", date_approved: new Date().toISOString() });
+pagar("7771"); assert.strictEqual((await avisoMp("7771")).j.registrado, true);
+assert.ok((await datosDe(token)).clientes.some((c) => c.nombre === "Pendiente " + unico && !c.pendiente)); // pagó: ahora sí entra
+pagar("7772"); assert.strictEqual((await avisoMp("7772")).j.registrado, false); // 7: pago de más
+await avisoMp("7772");
+assert.strictEqual((await aud("?q=" + encodeURIComponent("operación 7772"))).filas.filter((f) => f.accion === "Pago de más").length, 1);
+pagar("7771", "refunded"); assert.strictEqual((await avisoMp("7771")).j.devuelto, true); // 7: devolución
+const vDev = (await datosDe(token)).ventas.find((v) => v.numero === String(pP.numero));
+assert.ok(vDev.pagos[0].devuelto && (await aud("?q=" + encodeURIComponent("operación 7771"))).filas.some((f) => f.accion === "Pago devuelto"));
+// El panel guarda una copia sin la marca: la marca queda.
+assert.ok((await guardarL(token, { set: [{ col: "ventas", id: vDev.numero, data: { ...vDev, pagos: vDev.pagos.map(({ devuelto, ...p }) => p) } }] })).ok);
+assert.ok((await datosDe(token)).ventas.find((v) => v.numero === String(pP.numero)).pagos[0].devuelto);
+// 5. Cupón de 1 uso con 5 pedidos a la vez: uno solo se lo lleva. La misma clienta puede reintentar sin pagar el primero.
+const cup = "UNO" + unico.slice(-6);
+assert.ok((await guardarL(token, { set: [{ col: "cupones", id: cup, data: { id: cup, tipo: "%", valor: 10, max: 1, activo: true, vence: "" } }] })).ok);
+const conCupon = (i) => pedir("/api/pedidos", { body: { cupon: cup, cliente: { nombre: "Cupon " + i, whatsapp: "093 " + i + unico.slice(-5), entrega: "Retiro", modo: "total" }, items: [{ id: idProd, cant: 1 }] }, ip: "10.63.0." + i });
+const r5 = await Promise.all([1, 2, 3, 4, 5].map(conCupon));
+const gano = r5.findIndex((x) => x.j.ok);
+assert.strictEqual(r5.filter((x) => x.j.ok).length, 1, JSON.stringify(r5.map((x) => x.j)));
+assert.ok(r5.every((x) => x.j.ok || x.j.motivo === "agotado"));
+assert.ok((await conCupon(gano + 1)).j.ok); // la misma clienta reintenta (el primero no se pagó): no dice "agotado"
+// 6. Una unidad en oferta y 4 pedidos a la vez: solo uno paga el precio de oferta.
+const pid6 = "of" + unico;
+assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid6, data: { id: pid6, nombre: "OFERTA", categoria: "X", precio: 1000, stock: 5, activo: true, oferta: { precio: 500, n: 1 } } }] })).ok);
+const r6 = await Promise.all([1, 2, 3, 4].map((i) => pedir("/api/pedidos", { body: { cliente: { nombre: "Of " + i, whatsapp: "092 " + i + unico.slice(-5), entrega: "Retiro", modo: "total" }, items: [{ id: pid6, cant: 1 }] }, ip: "10.64.0." + i })));
+assert.deepStrictEqual(r6.map((x) => x.j.total).sort(), [1000, 1000, 1000, 500], JSON.stringify(r6.map((x) => x.j)));
+await mp({ token: "" });
+mock3.close();
+
+}
 console.log("api ok");
