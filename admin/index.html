@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.47">
-  <link rel="stylesheet" href="admin.css?v=1.47">
-  <script src="../tema.js?v=1.47"></script>
+  <link rel="icon" href="../favicon.png?v=1.48">
+  <link rel="stylesheet" href="admin.css?v=1.48">
+  <script src="../tema.js?v=1.48"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -56,6 +56,7 @@
       <a href="#eventos" data-permiso="mensajes">Eventos</a>
       <button type="button" class="nav-grupo" aria-expanded="false">Administración</button>
       <a href="#reportes" data-permiso="reportes">Estadísticas</a>
+      <a href="#gastos" data-permiso="reportes">Gastos</a>
       <a href="#usuarios" data-permiso="usuarios">Usuarios y comisiones</a>
       <a href="#medios" data-permiso="medios">Medios de pago</a>
       <a href="#accesos" data-permiso="accesos" data-solo-servidor hidden>Accesos al panel</a>
@@ -394,9 +395,19 @@
         <p class="sub chico">Las lecturas y escrituras del día (límites de 5 millones y 100 mil) se ven en el tablero de Cloudflare: Storage &amp; Databases → D1 → aukan3d → Metrics.</p>
       </section>
 
+      <section id="v-gastos" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Finanzas</p><h1>Gastos</h1><p class="sub">Filamento, luz, envíos, ferias: todo lo que pagás. Los gráficos están en Estadísticas.</p></div>
+          <div class="botones"><button class="btn" type="button" id="nuevo-gasto">+ Registrar gasto</button><button class="btn sec" type="button" id="gastos-excel">Exportar Excel</button></div></div>
+        <div class="filtros">
+          <select id="gastos-mes" aria-label="Mes"></select>
+          <select id="gastos-prov" aria-label="Proveedor"></select>
+        </div>
+        <p class="sub" id="gastos-total" aria-live="polite"></p>
+        <div id="gastos-lista"></div>
+      </section>
+
       <section id="v-reportes" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Finanzas</p><h1>Estadísticas</h1><p class="sub">Ventas, márgenes, reseñas y gastos del período, en pesos y en dólares por separado.</p></div>
-          <button class="btn" type="button" id="nuevo-gasto">+ Registrar gasto</button></div>
+        <div class="cabeza"><div><p class="eyebrow">Finanzas</p><h1>Estadísticas</h1><p class="sub">Ventas, márgenes, reseñas y gastos del período, en pesos y en dólares por separado.</p></div></div>
         <div class="filtros periodo">
           <select id="rep-tipo" aria-label="Período">
             <option value="dia">Día</option><option value="mes" selected>Mes</option><option value="trimestre">Trimestre</option>
@@ -445,7 +456,11 @@
         </div>
         <div role="tabpanel" id="rep-gastos" aria-labelledby="tab-gastos" hidden>
           <div class="kpis" id="kpis-gastos"></div>
-          <div class="caja"><h2>Gastos del período</h2><div id="gastos-lista"></div></div>
+          <div class="grilla">
+            <div class="caja"><h2>Gastos por concepto</h2><p class="sub">Pesos gastados en el período</p><div id="gastos-concepto"></div></div>
+            <div class="caja"><h2>Gastos por proveedor</h2><p class="sub">Pesos gastados en el período</p><div id="gastos-proveedor"></div></div>
+          </div>
+          <p class="sub chico">Para cargar, editar o borrar un gasto, andá a <a href="#gastos">Gastos</a>.</p>
         </div>
         <div role="tabpanel" id="rep-visitas" aria-labelledby="tab-visitas" hidden>
           <p class="sub" id="visitas-nota" aria-live="polite"></p>
@@ -970,6 +985,7 @@
       <label>Fecha <input name="fecha" type="date" required></label>
       <label>Monto <input name="monto" type="number" min="1" step="1" inputmode="numeric" required></label>
       <label>Moneda <select name="moneda"><option value="UYU">Pesos ($)</option><option value="USD">Dólares (USD)</option></select></label>
+      <label class="todo">Proveedor <select name="proveedor"></select></label>
     </div>
     <p class="error" id="gasto-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
@@ -1029,11 +1045,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.47"></script>
-<script src="../productos.js?v=1.47"></script>
-<script src="../catalogo.js?v=1.47"></script>
-<script src="datos.js?v=1.47"></script>
-<script src="excel.js?v=1.47"></script>
-<script src="admin.js?v=1.47"></script>
+<script src="../config.js?v=1.48"></script>
+<script src="../productos.js?v=1.48"></script>
+<script src="../catalogo.js?v=1.48"></script>
+<script src="datos.js?v=1.48"></script>
+<script src="excel.js?v=1.48"></script>
+<script src="admin.js?v=1.48"></script>
 </body>
 </html>

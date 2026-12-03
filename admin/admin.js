@@ -335,7 +335,7 @@ function avisar(t, deshacer) {
 
 // --- Navegación ---
 const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", proveedores: "Proveedores", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
-  productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
+  productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", gastos: "Gastos", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto" };
 const PINTAR = {};
 // Grupos del menú: plegados de entrada (menos Ventas); se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
@@ -364,7 +364,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classL
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "gastos" ? "reportes" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -2623,7 +2623,7 @@ fpv.addEventListener("submit", (e) => {
   if (d.whatsapp && !/^\+?[0-9 ]{8,20}$/.test(d.whatsapp)) return error("El WhatsApp tiene que tener solo números (ej. 099 123 456).");
   if (d.email && !fpv.email.checkValidity()) return error("Revisá el correo.");
   const p = proveedorEdit || { id: "pv" + Date.now().toString(36) };
-  if (proveedorEdit && p.nombre !== d.nombre) for (const m of db.materiales) if (m.proveedor === p.nombre) m.proveedor = d.nombre;
+  if (proveedorEdit && p.nombre !== d.nombre) for (const m of [...db.materiales, ...db.gastos]) if (m.proveedor === p.nombre) m.proveedor = d.nombre;
   Object.assign(p, d);
   if (!proveedorEdit) db.proveedores.push(p);
   guardar(); PINTAR.proveedores();
@@ -3300,24 +3300,63 @@ PINTAR.reportes = () => {
     kpi("3 o menos", String(rr.por.slice(2).reduce((t, x) => t + x[1], 0)), "Para revisar", rr.por.slice(2).some((x) => x[1]) ? "rojo" : ""));
   $("#resenas-dist").replaceChildren(barras(rr.cantidad ? rr.por.map(([n, c]) => [estrellasTxt(n), c, plural(c, "reseña")]) : []));
   $("#resenas-lista").replaceChildren(...(rr.lista.length ? rr.lista.map((x) => tarjetaResena(x, true)) : [el("p", { className: "vacio", textContent: "Todavía no hay reseñas en este período." })]));
-  $("#gastos-lista").replaceChildren(tabla(["Fecha", "Concepto", "#Monto", ""], [...r.gastos].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((g) => el("tr", {},
-    td(fecha(g.fecha + "T12:00")), td(el("span", {}, g.concepto, el("small", { className: "fecha-movil", textContent: fecha(g.fecha + "T12:00") }))), td(plata(g.monto, g.moneda), "num"),
-    td(el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar gasto ${g.concepto}`, onclick: () => confirmar(`¿Borrar el gasto "${g.concepto}"?`, `${plata(g.monto, g.moneda)} del ${fecha(g.fecha + "T12:00")}. Si te arrepentís, tocá Deshacer en el aviso.`, "Borrar", () => borrarGasto(g)) })))),
-  "No hay gastos cargados en este período.", "t-gastos"));
+  const porProv = {};
+  for (const g of r.gastos.filter((g) => g.moneda === "UYU")) porProv[g.proveedor || "Sin proveedor"] = (porProv[g.proveedor || "Sin proveedor"] || 0) + g.monto;
+  $("#gastos-concepto").replaceChildren(barrasDe(porConcepto));
+  $("#gastos-proveedor").replaceChildren(barrasDe(porProv));
 };
+
+// --- Gastos (V1.48): se cargan y se ven acá; Estadísticas solo muestra los números. El gasto guarda el nombre del proveedor. ---
+const opcion = (value, textContent) => el("option", { value, textContent });
+function filtroGastos() {
+  const mes = $("#gastos-mes").value, prov = $("#gastos-prov").value;
+  return db.gastos.filter((g) => (!mes || mesDe(g.fecha) === mes) && (!prov || (g.proveedor || "-") === prov)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+PINTAR.gastos = () => {
+  const sel = (s, ops) => { const v = s.value; s.replaceChildren(...ops); s.value = [...s.options].some((o) => o.value === v) ? v : ""; };
+  sel($("#gastos-mes"), [opcion("", "Todos los meses"), ...[...new Set(db.gastos.map((g) => mesDe(g.fecha)))].sort().reverse().map((m) => opcion(m, nombreMes(m)))]);
+  sel($("#gastos-prov"), [opcion("", "Todos los proveedores"), ...[...new Set(db.gastos.map((g) => g.proveedor).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")).map((p) => opcion(p, p)),
+    ...(db.gastos.some((g) => !g.proveedor) ? [opcion("-", "Sin proveedor")] : [])]);
+  const lista = filtroGastos(), tot = porMoneda(lista, (g) => g.monto);
+  $("#gastos-total").textContent = lista.length ? `${plural(lista.length, "gasto")} · ${plata(tot.UYU)}${tot.USD ? ` y ${plata(tot.USD, "USD")}` : ""}` : "";
+  $("#gastos-lista").replaceChildren(tabla(["Fecha", "Concepto", "Proveedor", "#Monto", ""], lista.map((g) => el("tr", {},
+    td(fecha(g.fecha + "T12:00")), td(el("span", {}, g.concepto, el("small", { className: "fecha-movil", textContent: [fecha(g.fecha + "T12:00"), g.proveedor].filter(Boolean).join(" · ") }))), td(g.proveedor || "—"), td(plata(g.monto, g.moneda), "num"),
+    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar gasto ${g.concepto}`, onclick: () => abrirGasto(g) }),
+      el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar gasto ${g.concepto}`, onclick: () => confirmar(`¿Borrar el gasto "${g.concepto}"?`, `${plata(g.monto, g.moneda)} del ${fecha(g.fecha + "T12:00")}. Si te arrepentís, tocá Deshacer en el aviso.`, "Borrar", () => borrarGasto(g)) })), "num"))),
+  db.gastos.length ? "No hay gastos con ese filtro." : "Todavía no hay gastos. Cargá el primero con \"+ Registrar gasto\".", "t-gastos"));
+};
+for (const s of ["#gastos-mes", "#gastos-prov"]) $(s).addEventListener("input", () => PINTAR.gastos());
+$("#gastos-excel").addEventListener("click", () => bajarArchivo(crearXlsx([["Fecha", "Concepto", "Proveedor", "Monto", "Moneda"],
+  ...filtroGastos().map((g) => [g.fecha, g.concepto, g.proveedor || "", g.monto, g.moneda])], { hoja: "Gastos", anchos: [12, 30, 24, 12, 8] }), `gastos-aukan3d-${hoy()}.xlsx`));
 function borrarGasto(g) {
   const i = db.gastos.indexOf(g);
-  db.gastos.splice(i, 1); guardar(); PINTAR.reportes();
+  db.gastos.splice(i, 1); guardar(); PINTAR.gastos();
   avisar(`Borramos "${g.concepto}".`, () => db.gastos.splice(i, 0, g));
 }
-$("#nuevo-gasto").addEventListener("click", () => { const f = $("#f-gasto"); f.reset(); f.fecha.value = hoy(); $("#gasto-error").textContent = ""; $("#d-gasto").showModal(); });
+let gastoEdit = null;
+function abrirGasto(g) {
+  gastoEdit = g;
+  const f = $("#f-gasto"); f.reset();
+  const provs = nombresProveedores();
+  if (g?.proveedor && !provs.includes(g.proveedor)) provs.push(g.proveedor); // uno descatalogado sigue en su gasto
+  f.proveedor.replaceChildren(opcion("", "Sin proveedor"), ...provs.map((p) => opcion(p, p)));
+  for (const k of ["concepto", "fecha", "monto", "moneda", "proveedor"]) f[k].value = g?.[k] ?? "";
+  if (!g) { f.fecha.value = hoy(); f.moneda.value = "UYU"; }
+  $("#d-gasto-t").textContent = g ? "Editar gasto" : "Registrar gasto";
+  $("#gasto-error").textContent = "";
+  $("#d-gasto").showModal();
+}
+$("#nuevo-gasto").addEventListener("click", () => abrirGasto(null));
 $("#f-gasto").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const f = e.target, monto = Math.round(+f.monto.value);
   if (!f.concepto.value.trim() || !f.fecha.value || !(monto > 0)) { e.preventDefault(); $("#gasto-error").textContent = "Completá concepto, fecha y un monto mayor a 0."; return; }
-  db.gastos.push({ id: "g" + Date.now().toString(36), concepto: f.concepto.value.trim(), fecha: f.fecha.value, monto, moneda: f.moneda.value });
-  guardar(); PINTAR.reportes();
-  avisar("Gasto registrado.");
+  const g = gastoEdit || { id: "g" + Date.now().toString(36) };
+  Object.assign(g, { concepto: f.concepto.value.trim(), fecha: f.fecha.value, monto, moneda: f.moneda.value, proveedor: f.proveedor.value });
+  if (!g.proveedor) delete g.proveedor;
+  if (!gastoEdit) db.gastos.push(g);
+  guardar(); PINTAR.gastos();
+  avisar(gastoEdit ? "Gasto guardado." : "Gasto registrado.");
 });
 
 $("#reiniciar").addEventListener("click", () => {

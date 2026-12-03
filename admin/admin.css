@@ -846,11 +846,12 @@ legend { padding: 0 6px; font-weight: 600; }
 .caja .tabla-caja { border: 0; border-radius: 0; } /* tabla dentro de una caja: sin segundo borde */
 .pos-ticket .caja-cab { align-items: center; gap: 8px; }
 /* Celular: Clientes, Usuarios y Reparto muestran lo principal y las acciones quedan fijas a la derecha (V1.45). */
-:is(.t-clientes, .t-usuarios, .t-reparto) :is(th, td):last-child { position: sticky; right: 0; background: var(--card); }
+:is(.t-clientes, .t-usuarios, .t-reparto, .t-gastos) :is(th, td):last-child { position: sticky; right: 0; background: var(--card); }
 @media (max-width: 700px) {
   .t-clientes :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { display: none; }
   .t-usuarios :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) { display: none; }
-  .t-reparto :is(th, td):nth-child(2) { display: none; }
-  :is(.t-clientes, .t-usuarios) td :is(.acciones, .botones-fila) { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-  :is(.t-clientes, .t-usuarios, .t-reparto) :is(th, td) { padding-inline: 6px; }
+  .t-reparto :is(th, td):nth-child(2), .t-gastos :is(th, td):nth-child(3) { display: none; }
+  :is(.t-clientes, .t-usuarios, .t-gastos) td :is(.acciones, .botones-fila) { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  :is(.t-clientes, .t-usuarios, .t-reparto, .t-gastos) :is(th, td) { padding-inline: 6px; }
 }
+#gastos-total { margin: 0 0 10px; }
