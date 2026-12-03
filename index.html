@@ -16,14 +16,15 @@
   <meta property="og:image" content="https://aukan3d.uy/icono-512.png">
   <meta property="og:locale" content="es_UY">
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png?v=1.43">
+  <link rel="icon" href="favicon.png?v=1.44">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.43">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.44">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.43">
-  <script src="tema.js?v=1.43"></script>
+  <link rel="stylesheet" href="styles.css?v=1.44">
+  <script src="tema.js?v=1.44"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -80,7 +81,7 @@
         <p class="hero-sub">Proyectos personalizados y modelos listos para imprimir.</p>
         <p class="hero-tags">Anime · Videojuegos · Películas · Series · Decoración · Artículos útiles</p>
         <p>Elegí, hacé tu pedido y pagalo con Mercado Pago.</p>
-        <a id="hero-idea" class="hero-idea" target="_blank" rel="noopener">¿Tenés una idea? Cuéntanos</a>
+        <a id="hero-idea" class="hero-idea" target="_blank" rel="noopener">¿Tenés una idea? Contanos</a>
       </div>
       <img src="fotos/mascota-hecho-en-aukan3d.webp" alt="" width="367" height="480" aria-hidden="true">
     </div>
@@ -185,7 +186,7 @@
     <p class="seccion-intro">Tus pedidos en curso y en qué paso está cada uno.</p>
     <div id="pedidos-curso" class="pedidos"></div>
     <button id="pedidos-ejemplo" class="link-btn" type="button">Ver con pedidos de ejemplo</button>
-    <p class="fine izq nota-estado">Vista previa: tus datos y pedidos se guardan solo en este dispositivo. El estado lo va a actualizar Aukan3D cuando esté el sistema de pedidos.</p>
+    <p class="fine izq nota-estado">Tus datos y esta lista de pedidos se guardan en este dispositivo. El estado de cada pedido lo actualiza Aukan3D.</p>
   </section>
 
   <section id="historial" class="seccion wrap panel" hidden aria-labelledby="historial-titulo">
@@ -214,7 +215,7 @@
       <p id="datos-ok" class="ok" role="status"></p>
       <button class="primary azul" type="submit">Guardar cambios</button>
     </form>
-    <p class="fine izq nota-estado">Vista previa: tus datos y pedidos se guardan solo en este dispositivo. El estado lo va a actualizar Aukan3D cuando esté el sistema de pedidos.</p>
+    <p class="fine izq nota-estado">Tus datos y esta lista de pedidos se guardan en este dispositivo. El estado de cada pedido lo actualiza Aukan3D.</p>
   </section>
 
   <section class="wrap novedades-banda" aria-labelledby="novedades-t">
@@ -296,8 +297,6 @@
     <p id="plazo" class="plazo"></p>
 
     <form id="checkout" class="checkout">
-      <div id="invitado" class="invitado"><p><strong>Con tu cuenta te enterás primero de las promos</strong>, seguís tus pedidos y tus datos se completan solos.</p>
-        <p><button id="invitado-registro" class="enlace" type="button">Crear cuenta gratis</button> · <button id="invitado-ingresar" class="enlace" type="button">Ya tengo cuenta</button> · También podés pedir sin cuenta.</p></div>
       <label>Nombre *<input name="nombre" required maxlength="80" autocomplete="name" data-falta="Escribí tu nombre."></label>
       <label>WhatsApp *<input name="whatsapp" required maxlength="20" inputmode="tel" pattern="\+?[0-9 ]{8,20}" autocomplete="tel" placeholder="099 123 456" data-falta="Escribí tu WhatsApp para coordinar el pedido." data-formato="Escribí tu WhatsApp con 8 o 9 números, por ejemplo 099 123 456."><small class="ayuda-campo">Con o sin +598, por ejemplo 099 123 456.</small></label>
       <label>Correo electrónico<input name="email" type="email" maxlength="120" autocomplete="email" data-formato="Revisá el correo: falta la @ o el dominio (ej. ana@gmail.com)."></label>
@@ -412,7 +411,7 @@
           <p id="ingreso-error" class="error" role="alert"></p>
           <button class="primary azul" type="submit">Ingresar</button>
         </form>
-        <p class="fine aviso-previa">Vista previa: la cuenta se guarda solo en este dispositivo y la contraseña todavía no se verifica. No la uses en un dispositivo compartido.</p>
+        <p class="fine aviso-previa">Tu cuenta se guarda en este dispositivo (celular o computadora), no en internet. Si lo compartís con otra persona, mejor pedí sin cuenta.</p>
       </div>
     </div>
   </dialog>
@@ -480,11 +479,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.43"></script>
-  <script src="catalogo.js?v=1.43"></script>
-  <script src="productos.js?v=1.43"></script>
-  <script src="app.js?v=1.43"></script>
-  <script src="cuenta.js?v=1.43"></script>
-  <script src="novedades.js?v=1.43"></script>
+  <script src="config.js?v=1.44"></script>
+  <script src="catalogo.js?v=1.44"></script>
+  <script src="productos.js?v=1.44"></script>
+  <script src="app.js?v=1.44"></script>
+  <script src="cuenta.js?v=1.44"></script>
+  <script src="novedades.js?v=1.44"></script>
 </body>
 </html>

@@ -111,11 +111,18 @@ assert.ok((await pedir("/api/admin/lote", { token, body: { set: muchas.map((x) =
 const { lineasOferta } = await import("./src/index.js");
 assert.deepStrictEqual(lineasOferta({ precio: 500, stock: 1, oferta: { precio: 400, n: 3 } }, 2), [{ precio: 400, cant: 1, oferta: true }, { precio: 500, cant: 1 }]);
 const idOf = "9" + unico; // id alto: queda al final del catálogo
-assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "productos", id: idOf, data: { id: idOf, nombre: "Oferta prueba", categoria: "Pruebas", precio: 500, stock: 5, activo: true, oferta: { precio: 400, n: 2 } } }] } })).j.ok);
+const fotoOf = "data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==";
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "productos", id: idOf, data: { id: idOf, nombre: "Oferta prueba", categoria: "Pruebas", precio: 500, stock: 5, activo: true, foto: fotoOf, oferta: { precio: 400, n: 2 } } }] } })).j.ok);
 assert.match((await pedir("/api/productos.csv")).t, new RegExp(`^${idOf},.*,400,2$`, "m"));
 const pOf = await pedir("/api/pedidos", { body: { cliente: { ...cliente, whatsapp: "+598 97" + unico.slice(-6) }, items: [{ id: idOf, cant: 2 }, { id: idOf, cant: 1 }] }, ip: "10.5.0.1" });
 assert.strictEqual(pOf.j.total, 1300, pOf.t);
 assert.match((await pedir("/api/productos.csv")).t, new RegExp(`^${idOf},.*,,$`, "m")); // sin unidades en oferta
+assert.strictEqual((await fetch(`${API}/api/fotos/${idOf}.webp`)).status, 200); // descontar la oferta no borra la foto (el catálogo la lee sin la foto)
+// El mismo celular escrito de otra forma es el mismo cliente.
+const pOf2 = await pedir("/api/pedidos", { body: { cliente: { ...cliente, whatsapp: "097" + unico.slice(-6) }, items: [{ id: idOf, cant: 1 }] }, ip: "10.5.0.2" });
+const vsOf = (await pedir("/api/admin/datos", { token })).j.ventas, clienteDe = (n) => vsOf.find((v) => v.numero === String(n)).cliente;
+assert.strictEqual(clienteDe(pOf2.j.numero), clienteDe(pOf.j.numero));
+assert.strictEqual((await pedir("/api/pedidos/estado", { body: { pedidos: [{ numero: String(pOf.j.numero), whatsapp: "097" + unico.slice(-6) }] }, ip: "10.8.2.1" })).j.estados[pOf.j.numero], 0);
 await pedir("/api/admin/lote", { token, body: { del: [{ col: "productos", id: idOf }] } });
 assert.ok((await pedir("/api/admin/lote", { token, body: { del: muchas.map(({ col, id }) => ({ col, id })) } })).j.ok);
 // Borrar un producto o cliente que está en una venta lo descataloga (oculto, con su historial); si no se usó, se borra.
@@ -190,11 +197,12 @@ const mock = http.createServer((q, s) => {
   if (q.url === "/v1/payments/555") return enviar(200, { id: 555, status: "approved", external_reference: "AUKAN-" + numMp, transaction_amount: montoMp, currency_id: "UYU", date_approved: "2026-11-28T10:00:00Z" });
   if (q.url === "/v1/payments/556") return enviar(200, { id: 556, status: "rejected", external_reference: "AUKAN-" + numMp, transaction_amount: montoMp, currency_id: "UYU" });
   if (q.url === "/v1/payments/557") return enviar(200, { id: 557, status: "approved", external_reference: "AUKAN-P-" + numMp, transaction_amount: montoMp, currency_id: "UYU" });
-  if (q.url === "/checkout/preferences") { let t = ""; q.on("data", (c) => { t += c; }); q.on("end", () => { refs.push(JSON.parse(t).external_reference); enviar(201, { init_point: "https://www.mercadopago.com.uy/checkout/v1/redirect?pref_id=1", sandbox_init_point: "https://sandbox.mercadopago.com.uy/checkout/v1/redirect?pref_id=1" }); }); return; }
+  if (q.url === "/v1/payments/558") return enviar(200, { id: 558, status: "approved", external_reference: "AUKAN-99999999", transaction_amount: 300, currency_id: "UYU" }); // pedido que ya no existe
+  if (q.url === "/checkout/preferences") { let t = ""; q.on("data", (c) => { t += c; }); q.on("end", () => { prefs.push(JSON.parse(t)); refs.push(JSON.parse(t).external_reference); enviar(201, { init_point: "https://www.mercadopago.com.uy/checkout/v1/redirect?pref_id=1", sandbox_init_point: "https://sandbox.mercadopago.com.uy/checkout/v1/redirect?pref_id=1" }); }); return; }
   enviar(404, {});
 }).listen(8799);
 let numMp = "0", montoMp = 0;
-const refs = [];
+const refs = [], prefs = [];
 const mp = (body, tok = token, e = "") => pedir("/api/admin/mp" + e, { token: tok, body });
 assert.strictEqual((await pedir("/api/admin/mp")).r.status, 401); // sin sesión
 assert.strictEqual((await mp({ token: "" })).j.configurado, false);
@@ -236,6 +244,17 @@ assert.ok(vMp && !vMp.espera && vMp.estado === 1 && vMp.pagos.length === 1 && vM
 // El cliente ve el pago con su N° de operación (sin el medio interno).
 const estMp = (await pedir("/api/pedidos/estado", { body: { pedidos: [{ numero: numMp, whatsapp: "+598 97" + unico.slice(-6) }] }, ip: "10.8.1." + (unico % 250) })).j;
 assert.ok(estMp.estados[numMp] === 1 && estMp.pagos[numMp].length === 1 && estMp.pagos[numMp][0].mp === "555" && estMp.pagos[numMp][0].monto === montoMp && !("medio" in estMp.pagos[numMp][0]), JSON.stringify(estMp));
+// El panel guarda una copia vieja del pedido (sin el pago de Mercado Pago que llegó mientras): el pago no se pierde.
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "ventas", id: numMp, data: { ...vMp, pagos: [], estado: 0, nota: "editada" } }] } })).j.ok);
+const vViejo = (await pedir("/api/admin/datos", { token })).j.ventas.find((v) => v.numero === numMp);
+assert.ok(vViejo.nota === "editada" && vViejo.pagos.length === 1 && vViejo.pagos[0].mp === "555" && vViejo.estado === 1, JSON.stringify(vViejo));
+// El link de la tienda vence antes de que se borre el pedido sin pagar; el del QR del panel no vence.
+const prefTienda = prefs.find((x) => x.external_reference === "AUKAN-" + numMp && x.expires);
+assert.ok(prefTienda && new Date(prefTienda.expiration_date_to) > Date.now() + 5 * 86400_000, JSON.stringify(prefs));
+// Pago aprobado de un pedido que ya no existe: queda en la Auditoría una sola vez.
+assert.strictEqual((await aviso("558")).j.registrado, false);
+await aviso("558");
+assert.strictEqual((await pedir("/api/admin/auditoria?q=" + encodeURIComponent("operación 558"), { token })).j.filas.filter((f) => f.accion === "Pago sin pedido").length, 1);
 assert.strictEqual((await mp({ token: "" })).j.configurado, false);
 mock.close();
 
@@ -406,7 +425,9 @@ assert.strictEqual((await nov({ acepto: false })).j.error, "datos");
 assert.strictEqual((await nov({ whatsapp: "abc" })).j.error, "whatsapp");
 assert.strictEqual((await nov({ canales: ["correo"], email: "mal" })).j.error, "email");
 assert.strictEqual((await nov({ endpoint: "https://evil.example.com/x" })).j.error, "endpoint");
-assert.ok((await nov()).j.ok);
+const altaNov = (await nov()).j;
+assert.ok(altaNov.ok && altaNov.clave, JSON.stringify(altaNov)); // la clave para darse de baja va solo a este navegador
+assert.ok((await nov({ nombre: "Otro", canales: ["whatsapp"] })).j.clave === undefined); // otro con el mismo WhatsApp no la recibe ni cambia nada
 const sus = (await pedir("/api/admin/datos", { token })).j.suscriptores.find((x) => x.whatsapp === "099 55" + unico.slice(-4));
 assert.ok(sus && sus.email === "" && sus.canales.join() === "whatsapp,celular" && !sus.baja, JSON.stringify(sus)); // el correo no se guarda si no lo eligió
 assert.ok((await pedir("/api/admin/novedades", { token })).j.celulares >= 1);
@@ -418,7 +439,10 @@ assert.ok(recibidos.slice(antesNov).some((x) => x.url === "/nov/" + unico), "pus
 assert.strictEqual((await pedir("/api/push/ultimo", { body: { endpoint: ep2 } })).j.aviso.titulo, "Friki Fest");
 assert.strictEqual((await pedir("/api/admin/novedades", { token, body: { titulo: "x", texto: "y", url: "https://evil.com" } })).j.novedad.url, ""); // solo links de la tienda
 assert.ok((await pedir("/api/admin/datos", { token })).j.novedades.some((n) => n.id === env1.novedad.id));
-assert.ok((await pedir("/api/novedades/baja", { body: { endpoint: ep2, whatsapp: "099 55" + unico.slice(-4) }, ip: ipN })).j.ok);
+assert.strictEqual((await pedir("/api/admin/datos", { token })).j.suscriptores.find((x) => x.id === sus.id).nombre, "Luz");
+assert.ok((await pedir("/api/novedades/baja", { body: { whatsapp: "099 55" + unico.slice(-4) }, ip: ipN })).j.ok); // sin la clave: no da de baja
+assert.ok(!(await pedir("/api/admin/datos", { token })).j.suscriptores.find((x) => x.id === sus.id).baja);
+assert.ok((await pedir("/api/novedades/baja", { body: { endpoint: ep2, whatsapp: "099 55" + unico.slice(-4), clave: altaNov.clave }, ip: ipN })).j.ok);
 assert.ok((await pedir("/api/admin/datos", { token })).j.suscriptores.find((x) => x.id === sus.id).baja);
 // Panel: tarea nueva -> aviso al celular del resto del equipo, no a quien la cargó.
 const ep3 = "http://localhost:8799/panel/" + unico;
@@ -468,6 +492,10 @@ const vCupon = (await pedir("/api/admin/datos", { token })).j.ventas.find((v) =>
 assert.ok(vCupon.cupon === cod && vCupon.items.at(-1).id === "descuento" && vCupon.items.at(-1).precio === -desc, JSON.stringify(vCupon));
 const otra = await pedir("/api/pedidos", { body: { cliente: cliCupon, items: [{ id: idProd, cant: 1 }], cupon: cod }, ip: "10.5.0." + (unico % 250) });
 assert.ok(otra.r.status === 400 && otra.j.error === "cupon" && otra.j.motivo === "agotado", otra.t);
+// Un pedido que espera el pago ya usa el cupón (si no, varios pedidos sin pagar usaban uno de 1 uso).
+assert.ok((await cupon({ id: "E" + unico, tipo: "%", valor: 10, vence: "", max: 1, activo: true })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "ventas", id: "8" + unico, data: { numero: "8" + unico, cliente: "x", items: [], pagos: [], estado: 0, cupon: "E" + unico, espera: true } }] } })).j.ok);
+assert.strictEqual((await consulta("E" + unico)).error, "agotado");
 
 // "Avisame cuando esté listo": se guarda para el panel (con WhatsApp) y la tienda solo ve qué productos tienen stock.
 const avisame = (x) => pedir("/api/avisos", { body: { id: idProd, nombre: "Ana", whatsapp: "+598 7" + unico, ...x }, ip: "10.4.0." + (unico % 250) });
@@ -577,5 +605,32 @@ assert.strictEqual((await aud("?desde=" + (Date.now() + 3600_000))).filas.length
 const usuV = "vend" + unico.slice(-5), altaV = (await cu({ nueva: true, usuario: usuV, nombre: "Vendedora", entorno: "real", permisos: ["ventas"] })).j;
 const lv = (await pedir("/api/login", { body: { usuario: usuV, clave: altaV.clave }, ip: "10.8." + (unico % 250) + ".1" })).j;
 assert.strictEqual((await aud("", lv.token)).error, "permiso"); // sin Accesos no la ve
+
+// Respaldos: llevan todos los datos de clientes, así que Accesos solo no alcanza (pide también Reportes).
+const login = async (permisos, n) => { const u = "z" + n + unico.slice(-5), a = (await cu({ nueva: true, usuario: u, nombre: "Z" + n, entorno: "real", permisos })).j;
+  return (await pedir("/api/login", { body: { usuario: u, clave: a.clave }, ip: "10.77." + n + "." + (unico % 250) })).j.token; };
+assert.strictEqual((await pedir("/api/admin/respaldos", { token: await login(["accesos"], 1), body: {} })).r.status, 403);
+// Sin permiso de clientes (Feria): la dirección y la nota del pedido web no llegan, y al guardar el pedido no se pierden.
+const pDir = (await pedir("/api/pedidos", { body: { cliente: { ...cliente, whatsapp: "+598 95" + unico.slice(-6), entrega: "Envío por agencia", envio: "Calle Falsa 123", comentario: "timbre 2" }, items: [{ id: idProd, cant: 1 }] }, ip: "10.5.9.1" })).j;
+const tF = await login(["feria"], 2), vFe = (await pedir("/api/admin/datos", { token: tF })).j.ventas.find((v) => v.numero === String(pDir.numero));
+assert.ok(vFe.entrega === "Envío por agencia" && vFe.nota === "", JSON.stringify(vFe));
+assert.ok((await pedir("/api/admin/lote", { token: tF, body: { set: [{ col: "ventas", id: vFe.numero, data: { ...vFe, estado: 1 } }] } })).j.ok);
+const vAd = (await pedir("/api/admin/datos", { token })).j.ventas.find((v) => v.numero === String(pDir.numero));
+assert.ok(vAd.estado === 1 && vAd.entrega === "Envío por agencia · Calle Falsa 123" && vAd.nota === "timbre 2", JSON.stringify(vAd));
+// La Auditoría no guarda el WhatsApp ni la dirección, solo que cambiaron.
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "clientes", id: vAd.cliente, data: { id: vAd.cliente, nombre: "Priv " + unico, whatsapp: "091 000 111" } }] } })).j.ok);
+const aPr = (await aud("?q=" + encodeURIComponent("Priv " + unico))).filas[0].detalle;
+assert.ok(aPr.includes("whatsapp") && !aPr.includes("091 000 111") && !aPr.includes("95" + unico.slice(-6)), aPr);
+// Tampoco guarda el hash del PIN de feria (V1.43), solo que cambió.
+const uPin = { id: "upin" + unico, nombre: "Pin " + unico, rol: "Vendedor", comision: 0, pin: "a".repeat(64) };
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "usuarios", id: uPin.id, data: uPin }] } })).j.ok);
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "usuarios", id: uPin.id, data: { ...uPin, pin: "b".repeat(64) } }] } })).j.ok);
+const aPin = (await aud("?q=" + encodeURIComponent("Pin " + unico))).filas.map((f) => f.detalle).join(" | ");
+assert.ok(aPin.includes("pin") && !aPin.includes("aaaa") && !aPin.includes("bbbb"), aPin);
+// Lote grande (más de 60): los pedidos igual quedan uno por uno en la Auditoría.
+const relleno = Array.from({ length: 61 }, (_, i) => ({ col: "tareas", id: "rel" + i + unico, data: { id: "rel" + i + unico, titulo: "r", creada: new Date().toISOString(), hecha: null } }));
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "ventas", id: vAd.numero, data: { ...vAd, estado: 2 } }, ...relleno] } })).j.ok);
+assert.ok((await aud("?q=" + encodeURIComponent("N° " + vAd.numero))).filas.some((f) => f.accion === "Guardó en bloque pedido"));
+await pedir("/api/admin/lote", { token, body: { del: relleno.map(({ col, id }) => ({ col, id })) } });
 
 console.log("api ok");

@@ -9,6 +9,7 @@ function el(tag, props = {}, ...hijos) {
 }
 const pesos = (n) => "$ " + Math.round(n).toLocaleString("es-UY");
 const API = String(window.AUKAN_CONFIG?.apiUrl || "").replace(/\/+$/, "");
+if (window.AUKAN_CONFIG?.whatsapp) document.querySelector("#ingreso-wa").href = `https://wa.me/${window.AUKAN_CONFIG.whatsapp}?text=${encodeURIComponent("¡Hola! Soy distribuidor y perdí la contraseña del portal.")}`;
 let pruebas = new URLSearchParams(location.search).get("e") === "pruebas";
 try { pruebas ||= localStorage.getItem("aukan_entorno") === "pruebas"; } catch { /* sin almacenamiento */ }
 const E = pruebas ? "?e=pruebas" : "";

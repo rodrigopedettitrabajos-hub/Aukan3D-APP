@@ -8,7 +8,7 @@ const MAX_ITEMS = 50, MAX_CANT = 99;
 
 export default {
   // Respaldo semanal (wrangler.toml: [triggers] crons): copia de la base real en la tabla `respaldos`.
-  async scheduled(evento, env, ctx) { ctx.waitUntil(Promise.all([respaldar(env), podarAuditoria(env)])); },
+  async scheduled(evento, env, ctx) { ctx.waitUntil(Promise.all([respaldar(env), podarAuditoria(env), ...[env.DB, env.DB_PRUEBAS].filter(Boolean).map(podarLimites)])); },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const origen = req.headers.get("Origin") || "";
@@ -82,7 +82,8 @@ async function rutaAdmin(req, env, url, p, m, quien, ip) {
     return json({ ok: true, celulares: (await env.DB.prepare("SELECT COUNT(DISTINCT endpoint) AS n FROM push WHERE numero = 'novedades'").first()).n });
   }
   if (p.startsWith("/api/admin/respaldos")) {
-    if (!quien.permisos.includes("accesos")) return no();
+    // El respaldo lleva todo (WhatsApp y correo de clientes, gastos, costos): pide Accesos y Reportes, que ve todo eso.
+    if (!quien.permisos.includes("accesos") || !quien.permisos.includes("reportes")) return no();
     if (env.PRUEBAS) return json({ ok: false, error: "entorno" }, 400); // solo la base real
     if (m === "GET" && p === "/api/admin/respaldos") return json({ ok: true, respaldos: await listaRespaldos(env) });
     if (m === "POST" && p === "/api/admin/respaldos") { await respaldar(env); return json({ ok: true, respaldos: await listaRespaldos(env) }); }
@@ -111,13 +112,20 @@ async function rutaAdmin(req, env, url, p, m, quien, ip) {
 const json = (o, status = 200, headers = {}) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
 const limpio = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 const digitos = (t) => String(t || "").replace(/\D/g, "");
+// Mismo celular escrito de dos formas ("099 123 456" y "+598 99 123 456"): se comparan los últimos 8 números.
+const mismoCel = (a, b) => digitos(a).length >= 8 && digitos(a).slice(-8) === digitos(b).slice(-8);
 async function leerJson(req, max = 2_000_000) {
   const t = await req.text();
   if (t.length > max) throw new Error("grande");
   return JSON.parse(t);
 }
+// Las fotos subidas (base64, ~200 KB cada una) llegan como "data:" a secas: con muchas, leerlas pasaría los 10 ms de CPU del plan gratis.
+// Alcanza para saber que es una foto subida (se sirve en /api/fotos/...). Quien necesita la foto la pide aparte (foto()).
 async function docs(env, col) {
-  const { results } = await env.DB.prepare("SELECT data FROM docs WHERE col = ?").bind(col).all();
+  const { results } = await env.DB.prepare(`SELECT CASE WHEN json_type(d, '$.masFotos') = 'array' THEN json_set(d, '$.masFotos',
+      json((SELECT json_group_array(CASE WHEN value LIKE 'data:%' THEN 'data:' ELSE value END) FROM (SELECT value FROM json_each(d, '$.masFotos') ORDER BY key))))
+    ELSE d END AS data FROM (SELECT CASE WHEN json_extract(data, '$.foto') LIKE 'data:%' THEN json_set(data, '$.foto', 'data:') ELSE data END AS d
+    FROM docs WHERE col = ?)`).bind(col).all();
   return results.map((r) => JSON.parse(r.data));
 }
 const guardarDoc = (env, col, id, data, ahora = Date.now()) =>
@@ -135,6 +143,9 @@ async function pasaLimite(env, clave, n, ventana) {
       RETURNING n`).bind(clave, ahora + ventana, ahora).first();
   return r.n <= n;
 }
+
+// Los límites vencidos ya no sirven (cada IP deja una fila): el cron del lunes los borra.
+const podarLimites = (db) => db.prepare("DELETE FROM limites WHERE hasta < ?").bind(Date.now()).run();
 
 // ---------- catálogo público ----------
 async function catalogoCsv(env, url) {
@@ -296,8 +307,9 @@ async function cuponValido(env, codigo) {
   if (!c || c._borrado || !c.activo || !(c.valor > 0) || (c.tipo === "%" && c.valor > 100)) return { error: "no-existe" };
   if (c.vence && c.vence < hoyUy()) return { error: "vencido" };
   if (c.max > 0) {
+    // Cuentan también los pedidos que esperan el pago: si no, varios pedidos sin pagar usan un cupón de 1 uso.
     const u = await env.DB.prepare(`SELECT COUNT(*) AS n FROM docs WHERE col = 'ventas' AND json_extract(data, '$.cupon') = ?
-      AND json_extract(data, '$._borrado') IS NULL AND json_extract(data, '$.espera') IS NULL`).bind(id).first();
+      AND json_extract(data, '$._borrado') IS NULL`).bind(id).first();
     if (u.n >= c.max) return { error: "agotado" };
   }
   return { cupon: { codigo: id, tipo: c.tipo === "%" ? "%" : "$", valor: Math.round(c.valor) } };
@@ -358,7 +370,7 @@ async function nuevoPedido(req, env) {
 
   // Cliente: el mismo si ya compró con ese WhatsApp.
   const tel = digitos(whatsapp);
-  let cli = (await docs(env, "clientes")).find((x) => !x._borrado && digitos(x.whatsapp) === tel);
+  let cli = (await docs(env, "clientes")).find((x) => !x._borrado && mismoCel(x.whatsapp, tel));
   const ahora = Date.now();
   if (!cli || cli.descatalogado) { // descatalogado que vuelve a comprar: vuelve a la lista
     if (cli) delete cli.descatalogado;
@@ -368,7 +380,7 @@ async function nuevoPedido(req, env) {
   const numero = await contador(env);
   const pago = presupuesto ? "" : await linkPago(env, sena ? [{ title: `Seña 50% pedido AUKAN-${numero}`, quantity: 1, unit_price: aPagar, currency_id: "UYU" }]
     : cupon ? [{ title: `Pedido AUKAN-${numero}`, quantity: 1, unit_price: total, currency_id: "UYU" }] // Mercado Pago no acepta renglones negativos
-    : items.map((i) => ({ title: i.nombre, quantity: i.cant, unit_price: i.precio, currency_id: "UYU" })), referencia(env, numero), volverATienda(env));
+    : items.map((i) => ({ title: i.nombre, quantity: i.cant, unit_price: i.precio, currency_id: "UYU" })), referencia(env, numero), volverATienda(env), DIAS_ESPERA);
   const entrega = limpio(c.entrega, 40) + (c.envio ? " · " + limpio(c.envio, 160) : "");
   const venta = { numero: String(numero), fecha: new Date(ahora).toISOString(), origen: "web", cliente: cli.id, vendedor: "", moneda: "UYU", items, pagos: [],
     estado: 0, sena, entrega, nota: limpio(c.comentario, presupuesto ? 1000 : 500), pago, ...(cupon ? { cupon } : {}), ...(presupuesto ? { presupuesto: true } : {}) };
@@ -378,12 +390,15 @@ async function nuevoPedido(req, env) {
   await guardarDoc(env, "ventas", numero, venta, ahora).run();
   // Las unidades en oferta se descuentan al hacer el pedido. shortcut: un pedido que nunca se paga igual las gasta (se vuelven a cargar en la ficha);
   // y si el panel guarda ese producto antes de leer el cambio (unos 20 s), pisa el número.
+  // Se cambia solo ese número en la base (el producto leído no trae las fotos y no se reescribe entero).
   for (const [p, n] of enOferta) {
-    const quedan = quedanEnOferta(p) - n, { oferta, ...resto } = p;
-    await guardarDoc(env, "productos", String(p.id), quedan > 0 ? { ...resto, oferta: { ...oferta, n: quedan } } : resto, ahora).run();
+    const quedan = quedanEnOferta(p) - n;
+    const donde = "actualizado = ? WHERE col = 'productos' AND id = ?";
+    await (quedan > 0 ? env.DB.prepare(`UPDATE docs SET data = json_set(data, '$.oferta.n', ?), ${donde}`).bind(quedan, ahora, String(p.id))
+      : env.DB.prepare(`UPDATE docs SET data = json_remove(data, '$.oferta'), ${donde}`).bind(ahora, String(p.id))).run();
   }
-  // Pedidos que esperaban el pago y nunca se pagaron: a los 7 días se borran.
-  await env.DB.prepare(`DELETE FROM docs WHERE col = 'ventas' AND actualizado < ? AND data LIKE '%"espera":true%'`).bind(ahora - 7 * 86400_000).run();
+  // Pedidos que esperaban el pago y nunca se pagaron: se borran cuando vence su link (DIAS_ESPERA) más un día de margen.
+  await env.DB.prepare(`DELETE FROM docs WHERE col = 'ventas' AND actualizado < ? AND data LIKE '%"espera":true%'`).bind(ahora - (DIAS_ESPERA + 1) * 86400_000).run();
   return json({ ok: true, total, aPagar, sena, numero, pago, descuento: cupon ? -items.at(-1).precio : 0 });
 }
 
@@ -500,7 +515,14 @@ async function avisoMp(req, env, url) {
 // shortcut: si el panel guarda ese mismo pedido en el mismo segundo, queda la última escritura (igual que entre dos dispositivos).
 async function anotarPagoMp(env, numero, x) {
   const v = await ventaDoc(env, numero);
-  if (!v || v.pagos.some((p) => p.mp === String(x.id)) || (x.currency_id || "UYU") !== (v.moneda || "UYU")) return false;
+  if (v && v.pagos.some((p) => p.mp === String(x.id))) return false; // ya anotado
+  // Pago aprobado que no se puede anotar (pedido borrado o moneda distinta): queda en la Auditoría para revisarlo a mano.
+  if (!v || (x.currency_id || "UYU") !== (v.moneda || "UYU")) {
+    const db = await tabla(baseAjustes(env), "auditoria");
+    if (await db.prepare("SELECT 1 FROM auditoria WHERE accion = 'Pago sin pedido' AND detalle LIKE ?").bind(`%operación ${x.id}`).first()) return false; // Mercado Pago avisa más de una vez
+    await anotar(env, { usuario: "mercadopago", nombre: "Mercado Pago" }, "", "Pago sin pedido", `Pedido N° ${numero} ${v ? "en otra moneda" : "no existe"} · ${x.currency_id || ""} ${x.transaction_amount} · operación ${x.id}`);
+    return false;
+  }
   const monto = Math.min(Math.round(x.transaction_amount), saldoDe(v));
   if (!(monto > 0)) return false;
   const medios = (await docs(env, "medios")).filter((m) => !m._borrado);
@@ -516,10 +538,13 @@ async function anotarPagoMp(env, numero, x) {
 }
 
 // Cobro de Checkout Pro con los precios de la base. Devuelve el link o "" si no hay token o falla.
-async function linkPago(env, items, referencia, volver = "") {
+// dias: el link vence a los N días (los pedidos de la tienda sin pagar se borran después; sin vencer, un pago tardío no tendría pedido).
+const DIAS_ESPERA = 6;
+async function linkPago(env, items, referencia, volver = "", dias = 0) {
   const { token } = await credencialMp(env);
   if (!token) return "";
   const pref = { items, external_reference: referencia };
+  if (dias) Object.assign(pref, { expires: true, expiration_date_to: new Date(Date.now() + dias * 86400_000).toISOString().replace("Z", "-00:00") });
   // Mercado Pago avisa cada pago a esta dirección (con ?e=pruebas si el pedido es de la base de pruebas). Solo https: en local no hay aviso.
   if (String(env.AQUI || "").startsWith("https://")) pref.notification_url = env.AQUI + "/api/mp/aviso" + (env.PRUEBAS ? "?e=pruebas" : "");
   // Sin payer.email: con una cuenta de prueba, un mail real del cliente hace fallar el pago ("una de las partes es de prueba").
@@ -593,7 +618,8 @@ async function buscarCuenta(env, usuario, dist = false) {
 }
 async function login(req, env, dist = false) {
   const ip = req.headers.get("CF-Connecting-IP") || "local";
-  if (!(await pasaLimite(env, "login:" + ip, 10, 900_000))) return json({ ok: false, error: "limite" }, 429);
+  // En la base real siempre: con ?e=pruebas serían otros 10 intentos contra las mismas cuentas.
+  if (!(await pasaLimite({ DB: baseAjustes(env) }, "login:" + ip, 10, 900_000))) return json({ ok: false, error: "limite" }, 429);
   let b;
   try { b = await leerJson(req, 2000); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const usuario = limpio(b.usuario, 60).toLowerCase();
@@ -913,6 +939,8 @@ async function datos(env, desde, quien) {
     if (x.col === "clientes" && !veClientes && d) d = { id: d.id, nombre: d.nombre, ...(d._borrado ? { _borrado: true } : {}), ...(d.descatalogado ? { descatalogado: d.descatalogado } : {}) };
     // Dirección y WhatsApp del reparto: los ve quien ve clientes y el repartidor de ese pedido.
     if (x.col === "ventas" && d?.reparto && !veClientes && !deSuRuta(d, quien)) { const { dir: _, tel: __, ...r } = d.reparto; d.reparto = r; }
+    // Pedido de la tienda: la dirección que escribió el cliente (después de " · ") y su nota, tampoco.
+    if (x.col === "ventas" && d?.origen === "web" && !veClientes && !deSuRuta(d, quien)) d = { ...d, entrega: String(d.entrega || "").split(" · ")[0], nota: "" };
     if (d && r[x.col] && !d.espera) r[x.col].push(d); // pedidos de la tienda sin pagar: el panel no los ve hasta que se pagan
     hasta = Math.max(hasta, x.actualizado);
   }
@@ -957,6 +985,21 @@ async function lote(req, env, quien, ip) {
   if (sinDir.length) {
     const prev = new Map((await docsPorId(env, "ventas", sinDir.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).reparto]));
     for (const x of sinDir) { const r = prev.get(String(x.id)); if (r) x.data = { ...x.data, reparto: { ...x.data.reparto, dir: r.dir, tel: r.tel } }; }
+  }
+  // Igual con la dirección y la nota de los pedidos de la tienda (datos() no se las mandó).
+  const sinNota = algunoDe(quien, VE_CLIENTES) ? [] : set.filter((x) => x.col === "ventas" && x.data.origen === "web" && !deSuRuta(x.data, quien));
+  if (sinNota.length) {
+    const prev = new Map((await docsPorId(env, "ventas", sinNota.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data)]));
+    for (const x of sinNota) { const v = prev.get(String(x.id)); if (v) x.data = { ...x.data, entrega: v.entrega, nota: v.nota }; }
+  }
+  // Pagos de Mercado Pago que anotó el servidor y el panel todavía no tenía (guardó una copia vieja del pedido): se conservan.
+  const conPagos = set.filter((x) => x.col === "ventas" && Array.isArray(x.data.pagos));
+  if (conPagos.length) {
+    const prev = new Map((await docsPorId(env, "ventas", conPagos.map((x) => String(x.id)))).map((r) => [r.id, JSON.parse(r.data).pagos]));
+    for (const x of conPagos) {
+      const faltan = (prev.get(String(x.id)) || []).filter((p) => p.mp && !x.data.pagos.some((q) => q.mp === p.mp));
+      if (faltan.length) x.data = { ...x.data, pagos: [...x.data.pagos, ...faltan], estado: x.data.estado === 0 ? 1 : x.data.estado };
+    }
   }
   // Borrar un producto o cliente que ya está en una venta (o un proveedor con materiales) no lo borra: lo descataloga (queda oculto, con su historial).
   const usados = await usadosDe(env, del);
@@ -1036,7 +1079,7 @@ async function pedidosDelCliente(env, lista) {
   const ids = [...new Set(ventas.map((v) => String(v.cliente)))];
   const clientes = ids.length ? (await env.DB.prepare(`SELECT id, data FROM docs WHERE col = 'clientes' AND id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results : [];
   const telDe = new Map(clientes.map((c) => [c.id, digitos(JSON.parse(c.data).whatsapp)]));
-  return ventas.filter((v) => telDe.get(String(v.cliente)) === pedidos.find((x) => x.numero === String(v.numero))?.tel);
+  return ventas.filter((v) => mismoCel(telDe.get(String(v.cliente)), pedidos.find((x) => x.numero === String(v.numero))?.tel));
 }
 async function altaPush(req, env) {
   let b;
@@ -1087,16 +1130,20 @@ async function avisarPush(env, v) {
 async function enviarPush(env, filtro, valores, aviso) {
   await tablaPush(env);
   await env.DB.prepare(`UPDATE push SET ultimo = ?, actualizado = ? WHERE ${filtro}`).bind(JSON.stringify(aviso), Date.now(), ...valores).run();
-  const { results } = await env.DB.prepare(`SELECT DISTINCT endpoint FROM push WHERE ${filtro}`).bind(...valores).all();
+  // El plan gratis de Workers deja 50 pedidos a otros servidores por llamada: van los MAX_PUSH celulares más recientes.
+  const { results } = await env.DB.prepare(`SELECT endpoint FROM push WHERE ${filtro} GROUP BY endpoint ORDER BY MAX(actualizado) DESC LIMIT ${MAX_PUSH}`).bind(...valores).all();
   if (!results.length) return 0;
-  const claves = await clavesPush(env);
-  await Promise.all(results.map(async ({ endpoint }) => {
+  const claves = await clavesPush(env), firmas = new Map(); // una firma por servicio (FCM, Apple…), no por celular
+  const firma = (origen) => { if (!firmas.has(origen)) firmas.set(origen, jwtVapid(claves, origen)); return firmas.get(origen); };
+  const ok = await Promise.all(results.map(async ({ endpoint }) => {
     const res = await fetch(endpoint, { method: "POST", headers: { TTL: "86400", Urgency: "normal", "Content-Length": "0",
-      Authorization: `vapid t=${await jwtVapid(claves, new URL(endpoint).origin)}, k=${claves.publica}` } }).catch(() => null);
+      Authorization: `vapid t=${await firma(new URL(endpoint).origin)}, k=${claves.publica}` } }).catch(() => null);
     if (res && (res.status === 404 || res.status === 410)) await env.DB.prepare("DELETE FROM push WHERE endpoint = ?").bind(endpoint).run(); // ya no existe
+    return !!res?.ok;
   }));
-  return results.length;
+  return ok.filter(Boolean).length; // a cuántos llegó de verdad
 }
+const MAX_PUSH = 40;
 // Panel: el celular o la compu del equipo recibe avisos (tareas nuevas) aunque el panel esté cerrado.
 async function altaPushPanel(req, env, quien) {
   let b;
@@ -1161,14 +1208,22 @@ async function altaNovedades(req, env) {
     await env.DB.prepare("INSERT INTO push (endpoint, numero, actualizado) VALUES (?, 'novedades', ?) ON CONFLICT (endpoint, numero) DO UPDATE SET actualizado = excluded.actualizado").bind(endpoint, ahora).run();
   }
   const tel = digitos(whatsapp), mail = canales.includes("correo") ? email : "";
+  let clave = "";
   if (tel || mail) { // solo celular (sin WhatsApp ni correo): no queda ningún dato personal, solo la suscripción del navegador
-    const doc = { id: idSuscriptor(canales.includes("whatsapp") ? tel : "", mail), nombre, whatsapp: canales.includes("whatsapp") ? whatsapp : "", email: mail,
-      canales, fecha: new Date(ahora).toISOString(), baja: "" };
+    const id = idSuscriptor(canales.includes("whatsapp") ? tel : "", mail);
+    const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'suscriptores' AND id = ?").bind(id).first(), antes = r && JSON.parse(r.data);
+    // Ya anotado (y sin baja): otra persona con ese WhatsApp o correo no le cambia nada; como mucho suma canales.
+    const sigue = antes && !antes._borrado && !antes.baja && antes.clave;
+    clave = sigue ? "" : b64url(crypto.getRandomValues(new Uint8Array(18))); // para darse de baja desde este navegador
+    const doc = sigue ? { ...antes, canales: CANALES.filter((c) => antes.canales?.includes(c) || canales.includes(c)) }
+      : { id, nombre, whatsapp: canales.includes("whatsapp") ? whatsapp : "", email: mail, canales, fecha: new Date(ahora).toISOString(), baja: "", clave: await hashToken(clave) };
     await guardarDoc(env, "suscriptores", doc.id, doc, ahora).run();
   }
-  return json({ ok: true, canales });
+  return json({ ok: true, canales, ...(clave ? { clave } : {}) });
 }
-// Baja: por el navegador (avisos al celular) o por WhatsApp / correo. Responde igual exista o no, para no revelar quién está anotado.
+// Baja: por el navegador (avisos al celular) o por WhatsApp / correo con la clave que recibió ese navegador al anotarse
+// (así nadie da de baja a otro sabiendo su número). Los anotados antes de V1.44 no tienen clave. Desde el panel se puede siempre.
+// Responde igual exista o no, para no revelar quién está anotado.
 async function bajaNovedades(req, env) {
   let b;
   try { b = await leerJson(req, 2_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
@@ -1177,7 +1232,8 @@ async function bajaNovedades(req, env) {
   const tel = digitos(b.whatsapp), mail = limpio(b.email, 120).toLowerCase();
   for (const id of [tel.length >= 8 && idSuscriptor(tel, ""), mail.includes("@") && idSuscriptor("", mail)].filter(Boolean)) {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'suscriptores' AND id = ?").bind(id).first();
-    if (r) await guardarDoc(env, "suscriptores", id, { ...JSON.parse(r.data), baja: new Date().toISOString() }).run();
+    const d = r && JSON.parse(r.data);
+    if (d && (!d.clave || d.clave === (await hashToken(b.clave)))) await guardarDoc(env, "suscriptores", id, { ...d, baja: new Date().toISOString() }).run();
   }
   return json({ ok: true });
 }
@@ -1188,8 +1244,9 @@ async function enviarNovedad(req, env, quien) {
   const titulo = limpio(b.titulo, 80), texto = limpio(b.texto, 300), url = /^#[\w-]{0,40}$|^\?p=[\w.-]{1,40}$/.test(String(b.url || "")) ? String(b.url) : "";
   if (!titulo || !texto) return json({ ok: false, error: "datos" }, 400);
   if (!(await pasaLimite(env, "novenv:" + quien.usuario, 10, 3600_000))) return json({ ok: false, error: "limite" }, 429);
+  const anotados = (await env.DB.prepare("SELECT COUNT(DISTINCT endpoint) AS n FROM push WHERE numero = 'novedades'").first()).n;
   const celulares = await enviarPush(env, "numero = 'novedades'", [], { titulo, texto, url: "./" + url, tag: "novedad" });
-  const ahora = Date.now(), doc = { id: "n" + ahora.toString(36), titulo, texto, url, tipo: limpio(b.tipo, 30), fecha: new Date(ahora).toISOString(), por: quien.nombre, celulares };
+  const ahora = Date.now(), doc = { id: "n" + ahora.toString(36), titulo, texto, url, tipo: limpio(b.tipo, 30), fecha: new Date(ahora).toISOString(), por: quien.nombre, celulares, anotados };
   await guardarDoc(env, "novedades", doc.id, doc, ahora).run();
   return json({ ok: true, celulares, novedad: doc });
 }
@@ -1258,6 +1315,8 @@ const largoFoto = (d) => { // igual que docsViejos
 const tituloDoc = (col, id, d) => col === "ventas" ? "N° " + (d?.numero || id) : limpio(d?.nombre || d?.titulo || d?.concepto || d?.texto || id, 60);
 const valorCorto = (k, v) => k === "estado" && Number.isInteger(v) ? ESTADOS[v] || v : v === true ? "sí" : v === false ? "no" : v == null || v === "" ? "vacío"
   : limpio(v, 40);
+// Datos personales: en la Auditoría va solo el nombre del campo, no el valor (la puede leer quien no ve clientes).
+const PRIVADOS = new Set(["whatsapp", "email", "tel", "dir", "direccion", "zona", "entrega", "pin"]); // pin: hash del PIN de feria (V1.43)
 const simple = (v) => v == null || (typeof v !== "object" && !String(v).startsWith("data:")); // listas y objetos: solo el nombre del campo
 export function cambiosDoc(col, id, antes, despues) {
   const borrado = !despues || despues._borrado, nuevo = !antes || antes._borrado;
@@ -1266,16 +1325,19 @@ export function cambiosDoc(col, id, antes, despues) {
   if (nuevo) return ["Creó " + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
   if (!antes.descatalogado !== !despues.descatalogado) return [(despues.descatalogado ? "Descatalogó " : "Reactivó ") + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
   const campos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(despues[k]))
-    .map((k) => k === "masFotos" ? "más fotos" : k !== "foto" && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k])} → ${valorCorto(k, despues[k])}` : k);
+    .map((k) => k === "masFotos" ? "más fotos" : k !== "foto" && !PRIVADOS.has(k) && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k])} → ${valorCorto(k, despues[k])}` : k);
   return campos.length ? ["Modificó " + COL_AUDITORIA[col], `${tituloDoc(col, id, despues)} · ${campos.join("; ")}`] : null;
 }
 async function filasLote(env, q, ip, set, del, viejos, ahora) {
   let filas;
   if (viejos) filas = [...set.map((x) => [x.col, x.id, largoFoto(x.data)]), ...del.map((x) => [x.col, x.id, null])].map(([col, id, d]) => cambiosDoc(col, id, viejos.get(col + "/" + id), d)).filter(Boolean);
-  else { // lote grande: cuántos de cada cosa
-    const n = new Map();
-    for (const x of set) n.set(x.col, (n.get(x.col) || 0) + 1);
-    filas = [...(set.length ? [["Guardó en bloque", [...n].map(([c, k]) => `${k} × ${COL_AUDITORIA[c]}`).join(", ")]] : []), ...(del.length ? [["Borró en bloque", `${del.length} registros`]] : [])];
+  else { // lote grande: cuántos de cada cosa; pedidos y códigos de descuento (plata) igual van uno por uno, sin el detalle de campos
+    const n = new Map(), unoPorUno = (x) => x.col === "ventas" || x.col === "cupones";
+    for (const x of set) if (!unoPorUno(x)) n.set(x.col, (n.get(x.col) || 0) + 1);
+    filas = [...set.filter(unoPorUno).map((x) => ["Guardó en bloque " + COL_AUDITORIA[x.col], tituloDoc(x.col, x.id, x.data)]),
+      ...del.filter(unoPorUno).map((x) => ["Borró en bloque " + COL_AUDITORIA[x.col], tituloDoc(x.col, x.id, null)]),
+      ...(n.size ? [["Guardó en bloque", [...n].map(([c, k]) => `${k} × ${COL_AUDITORIA[c]}`).join(", ")]] : []),
+      ...(del.some((x) => !unoPorUno(x)) ? [["Borró en bloque", `${del.filter((x) => !unoPorUno(x)).length} registros`]] : [])];
   }
   if (filas.length) await tabla(baseAjustes(env), "auditoria");
   return filas.map(([accion, detalle]) => filaAuditoria(env, q, ip, accion, detalle, ahora));

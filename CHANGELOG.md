@@ -2,6 +2,23 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.44 · 2026-12-03
+Arreglos de la auditoría completa de V1.40 (informe en `auditorias/V1.40-auditorias.md`).
+- **Tienda, carrito:** ya no dice "Con descuento" en productos sin oferta (salía en todos).
+- **Pagos de Mercado Pago:** si el panel guarda un pedido con una copia vieja (por ejemplo, editando mientras el cliente paga), el servidor conserva el pago de Mercado Pago y el pedido no vuelve a "Recibido". El link de pago de la tienda vence a los 6 días (el pedido sin pagar se borra al día 7); si igual llega un pago aprobado sin pedido, queda en la **Auditoría** como "Pago sin pedido".
+- **Códigos de descuento:** los pedidos que esperan el pago ya cuentan como uso. Un código de 1 uso no se puede usar en varios pedidos sin pagar.
+- **Respaldos:** bajarlos pide **Accesos y Estadísticas** (llevan WhatsApp y correo de todos los clientes, gastos y costos).
+- **Auditoría:** de WhatsApp, correo y direcciones guarda solo que cambiaron, no el valor. En un lote grande (más de 60 cambios) cada pedido y código de descuento igual queda anotado uno por uno. Lo mismo con el PIN de los vendedores (V1.43).
+- **Cuentas sin permiso de clientes** (Feria, Productos, Mensajes…): ya no ven la dirección de envío ni la nota de los pedidos de la tienda. Al guardar el pedido no se borran.
+- **Mismo cliente:** "099 123 456" y "+598 99 123 456" son el mismo (se comparan los últimos 8 números). Vale para la ficha y para "Mis pedidos".
+- **Servidor más liviano:** el catálogo, la tienda y los pedidos ya no leen las fotos subidas (pasaba el límite de CPU del plan gratis con muchas fotos). Al descontar unidades en oferta se cambia solo ese número.
+- **Avisos push:** se mandan a los 40 celulares más recientes por vez (límite del plan gratis de Cloudflare) y el panel dice a cuántos llegó de verdad.
+- **Novedades:** darse de baja por WhatsApp o correo pide la clave que recibe ese navegador al anotarse (nadie da de baja a otro sabiendo su número). Otro con el mismo número no cambia los datos del anotado.
+- **Seguridad:** el límite de 10 ingresos fallidos cuenta igual en la base real y en la de pruebas. El cron del lunes borra los límites vencidos.
+- **Tienda:** "¿Tenés una idea? Contanos" abre Ideas personalizadas (el formulario Pedir). Una búsqueda sin resultados ofrece "¿No está? Lo imprimimos a pedido". Evento sin foto: el nombre usa todo el ancho; los eventos sin fecha van al final. El carrito ya no invita a crear cuenta (sigue en la cabecera) y los textos de la cuenta dicen claro que se guarda en el dispositivo. "Mis pedidos" vacío lleva al catálogo y ya no muestra los pedidos de ejemplo. Botones redondos con área de toque de 44 px. Las primeras fotos del catálogo cargan primero.
+- **Panel:** Productos y precios en el celular muestra producto (con stock y si está visible), precio y Editar sin correr la tabla; en la PC la columna de Editar queda fija. Se sacó "+ Categoría" (está en Categorías → Nueva). "Cerrar sesión" pasó al pie del Menú en el celular. Tareas: "Hecha" tiene Deshacer, la columna se llama Origen ("Cargó Romina" / "Tienda web") y un registro incompleto ya no deja la lista en blanco. El grupo Ventas del menú viene abierto. "Más vendidos" no separa "(oferta)". Áreas de toque más grandes y filtros de a uno en el celular.
+- **Portal de distribuidores:** "¿Perdiste la contraseña? Escribinos por WhatsApp".
+
 ## V1.43 · 2026-12-03
 - Panel, **Modo feria**: al abrir la caja se elige quién vende (ya no queda fijo en la cuenta que entró). En el ticket, arriba de "Cómo paga", está **Quién vende**: se cambia en cada venta y la venta (y su comisión) queda a nombre de quien esté marcado.
 - **PIN por vendedor** (opcional), en Usuarios y comisiones > Editar: de 4 a 6 números. En el modo feria, para ponerse como quien vende (o abrir la caja a su nombre) hay que poner su PIN. Los que tienen PIN llevan un candado. Se puede cambiar o quitar desde la misma ficha.

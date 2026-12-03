@@ -48,7 +48,8 @@ function cuentaActual() {
   const dev = (c?.usuario || u) === "dev";
   return { usuario: c?.usuario || u, nombre: dev ? "Dev" : "Administrador", permisos: dev ? TODOS : TODOS.filter((x) => x !== "base"), real: true, pruebas: dev };
 }
-const puede = (x) => !x || x.split(" ").some((p) => cuentaActual().permisos?.includes(p)); // "ventas reparto": alcanza con uno
+const tiene = (p) => !!cuentaActual().permisos?.includes(p);
+const puede = (x) => !x || (x.includes("+") ? x.split("+").every(tiene) : x.split(" ").some(tiene)); // "ventas reparto": alcanza con uno; "accesos+reportes": los dos
 // Vendedor ligado a la cuenta que entró (Usuarios y comisiones > Cuenta de acceso): sus ventas quedan a su nombre.
 // shortcut: lo fija el panel, no el servidor; quien tenga permiso de Ventas puede editar ventas igual que antes.
 const miVendedor = () => { const u = (cuentaActual().usuario || "").toLowerCase(); return u ? db.usuarios.find((x) => x.cuenta === u) : null; };
@@ -270,10 +271,10 @@ const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", material
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", base: "Base de datos", mp: "Mercado Pago",
   accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto" };
 const PINTAR = {};
-// Grupos del menú: plegados de entrada; se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
+// Grupos del menú: plegados de entrada (menos Ventas); se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
 const ABIERTOS = "aukan_menu_abierto";
 const linksDe = (g) => { const r = []; for (let n = g.nextElementSibling; n && n.tagName === "A"; n = n.nextElementSibling) r.push(n); return r; };
-const abiertos = () => { try { return JSON.parse(leerLocal(ABIERTOS) || "[]"); } catch { return []; } };
+const abiertos = () => { try { return JSON.parse(leerLocal(ABIERTOS) || '["Ventas"]'); } catch { return []; } }; // Ventas abierto de entrada: es lo más usado
 function pintarGrupos() {
   for (const g of document.querySelectorAll(".nav-grupo")) {
     const abierto = abiertos().includes(g.textContent) || linksDe(g).some((a) => a.ariaCurrent === "page");
@@ -296,7 +297,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".side").classL
 function mostrarVista() {
   let v = location.hash.slice(1) in VISTAS ? location.hash.slice(1) : "panel";
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "respaldos" || v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === "#" + v ? "page" : null;
   pintarGrupos();
@@ -424,7 +425,7 @@ function pintarAlertas() {
     if (mat.length) a.push([`Por agotarse: ${mat.length === 1 ? mat[0].nombre : plural(mat.length, "material", "materiales")}. Hay que comprar.`, "#materiales", "Ver", () => { $("#materiales-filtro").value = "bajo"; }]);
     if (bajos.length) a.push([`Stock bajo: ${bajos.length === 1 ? bajos[0].nombre + " tiene" : plural(bajos.length, "producto") + " tienen"} menos que el mínimo.`, "#stock", "Ver", () => { $("#stock-filtro").value = "bajo"; }]);
   }
-  if (API && !PRUEBAS && puede("accesos")) {
+  if (API && !PRUEBAS && puede("accesos+reportes")) {
     if (respaldos === null) { respaldos = []; traerRespaldos().then(pintarAlertas); }
     const r = respaldos[0];
     if (r && r.fecha > (leerLocal(BAJADO) || "")) a.push([`Hay un respaldo nuevo de la base (${r.fecha.split("-").reverse().join("/")}). Bajalo a tu PC para tener una copia.`, "#respaldos", "Bajar"]);
@@ -1215,7 +1216,7 @@ PINTAR.tareas = () => {
   const hechas = $("#tareas-filtro").value === "hechas", puedo = escribeTareas();
   $("#nueva-tarea").hidden = !puedo;
   const lista = db.tareas.filter((t) => !t._borrado && !!t.hecha === hechas)
-    .sort((a, b) => (hechas ? b.hecha.localeCompare(a.hecha) : (a.para || "9").localeCompare(b.para || "9") || a.creada.localeCompare(b.creada)));
+    .sort((a, b) => (hechas ? String(b.hecha).localeCompare(String(a.hecha)) : String(a.para || "9").localeCompare(String(b.para || "9")) || String(a.creada || "").localeCompare(String(b.creada || "")))); // String: un registro raro no deja la lista en blanco
   const vencida = (t) => t.para && t.para < hoy();
   const pedidos = hechas ? [] : paraImprimir().map((v) => el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
@@ -1224,16 +1225,16 @@ PINTAR.tareas = () => {
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
         ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : ""), "num")));
-  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Cargó", ""], [...pedidos, ...lista.map((t) => el("tr", {},
+  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Origen", ""], [...pedidos, ...lista.map((t) => el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
     celdaPara(t, puedo && !hechas, t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "", vencida(t) && !hechas),
-    td(el("span", {}, t.creadaPor || "—", el("small", { textContent: hechas ? `Hecha por ${t.hechaPor || "—"} el ${fecha(t.hecha)}` : fecha(t.creada) }))),
+    td(el("span", {}, t.creadaPor ? `Cargó ${t.creadaPor}` : "—", el("small", { textContent: hechas ? `Hecha por ${t.hechaPor || "—"} el ${fecha(t.hecha)}` : fecha(t.creada) }))),
     td(puedo ? el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar: ${t.titulo}`, onclick: () => abrirTarea(t) }),
       el("button", { type: "button", className: hechas ? "btn sec chico" : "btn chico lleno-ok", textContent: hechas ? "Volver a abrir" : "Hecha",
       ariaLabel: `${hechas ? "Volver a abrir" : "Marcar hecha"}: ${t.titulo}`,
       onclick: () => { Object.assign(t, hechas ? { hecha: null, hechaPor: "" } : { hecha: new Date().toISOString(), hechaPor: cuentaActual().nombre }); guardar(); PINTAR.tareas();
-        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`); } })) : "", "num")))],
+        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`, () => Object.assign(t, { hecha: null, hechaPor: "" })); } })) : "", "num")))],
   hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
   pintarTareasN();
 };
@@ -1488,7 +1489,8 @@ async function enviarCelulares(e) {
   try {
     const r = await llamar("/api/admin/novedades", { titulo: fnov.titulo.value.trim(), texto: conNombre(fnov.texto.value.trim(), ""), url: fnov.url.value, tipo: fnov.tipo.value });
     await traerServidor();
-    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}.`);
+    const anotados = r.novedad?.anotados || r.celulares;
+    avisar(`Listo: le llegó a ${plural(r.celulares, "celular", "celulares")}${anotados > r.celulares ? ` de ${anotados}` : ""}.${anotados > 40 ? " El plan gratis de Cloudflare manda hasta 40 por vez (a los más recientes)." : ""}`);
   } catch (err) { if (err.message !== "sesion") avisar(err.message === "limite" ? "Mandaste muchas seguidas. Probá en un rato." : "No se pudo mandar. Probá de nuevo."); }
   PINTAR.novedades();
 }
@@ -1726,7 +1728,8 @@ fotoLinea.addEventListener("change", async () => {
   try { const f = await optimizarFoto(file); cambiarEnLinea(id, { foto: f, fotoV: (productoDe(id)?.fotoV || 0) + 1 }, () => { img.replaceWith(el("img", { src: f, alt: "", width: 44, height: 44, className: "mini-foto" })); }); }
   catch { avisar("No pudimos procesar esa imagen. Probá con JPG, PNG o WebP."); }
 });
-const marcaFila = (p) => td(el("input", { type: "checkbox", checked: seleccion.has(p.id), ariaLabel: `Marcar ${p.nombre}`, onchange: (e) => { e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); e.target.closest("tr").classList.toggle("marcado", e.target.checked); pintarSeleccion(); } }), "marca");
+// Toda la celda marca la casilla (en el celular la casilla sola es chica para el dedo).
+const marcaFila = (p) => Object.assign(td(el("input", { type: "checkbox", checked: seleccion.has(p.id), ariaLabel: `Marcar ${p.nombre}`, onchange: (e) => { e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); e.target.closest("tr").classList.toggle("marcado", e.target.checked); pintarSeleccion(); } }), "marca"), { onclick: (e) => { if (e.target.tagName === "TD") e.target.firstChild.click(); } });
 function filaEditable(p) {
   const fila = { ganancia: td(gan(p), "num") }, subCaja = el("span", { className: "sub-linea" });
   const nombre = enLinea({ type: "text", value: p.nombre, required: true, ariaLabel: "Nombre", onchange: (e) => {
@@ -1777,7 +1780,8 @@ PINTAR.productos = () => {
     tabla([todos, "", ...Object.keys(COLS_PROD).map(cabezaOrden), ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
     marcaFila(p),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
-    td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })),
+    td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }),
+      el("small", { className: "solo-cel", textContent: `Stock ${p.stock || 0} · ${estadoTienda(p)}` }))), td(p.categoria || el("span", { className: "rojo", textContent: "Sin categoría" })), // en el celular el stock y la tienda van acá
     td(p.costo ? plata(p.costo) : "—", "num"), td(quedanEnOferta(p) ? el("span", {}, plata(p.precio), el("small", { className: "oferta-en", textContent: `Oferta ${plata(p.oferta.precio)}` })) : p.precio ? plata(p.precio) : "Consultar", "num"), td(gan(p), "num"), tdStock(p),
     td(el("span", { className: "pill " + (p.activo ? "e4" : "e0"), textContent: p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto" })),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirProducto(p) }), borrarFila("productos", p))))),
@@ -2279,7 +2283,6 @@ const contarCategoria = () => { $("#cat-elegir-t").textContent = elegidosCat.siz
 fcat.q.addEventListener("input", productosCategoria);
 fcat.soloSin.addEventListener("change", productosCategoria);
 // "+ Categoría" abre directo la creación; "Volver" lleva a la lista para renombrar o sumar productos.
-$("#ver-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); editarCategoria("nueva"); });
 $("#lista-categorias").addEventListener("click", () => { pasoCategorias(false); $("#d-categorias").showModal(); });
 $("#cat-nueva").addEventListener("click", () => editarCategoria("nueva"));
 $("#cat-volver").addEventListener("click", () => pasoCategorias(false));
