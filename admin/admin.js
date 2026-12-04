@@ -478,7 +478,7 @@ const opMp = (id, texto = `MP ${id}`) => el("button", { type: "button", classNam
 const opsMp = (v) => v.pagos.filter((p) => p.mp).map((p) => opMp(p.mp));
 function filaVenta(v, extra = []) {
   const tr = el("tr", { className: "clic", tabIndex: 0, ariaLabel: `Abrir pedido ${v.numero}` },
-    td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: tipoVenta(v) }))),
+    td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: `${esVenta(v) ? "Venta" : "Pedido"} · ${tipoVenta(v)}` }))),
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
     td(aCotizar(v) ? el("span", { className: "pill e0", textContent: "A cotizar" }) : el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
     td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, pastilla(v), ...opsMp(v)) : pastilla(v)), ...extra);
@@ -536,7 +536,7 @@ $("#ventas-estado").append(...ESTADOS.map((e, i) => el("option", { value: i, tex
 for (const id of ["#ventas-q", "#ventas-estado", "#ventas-origen", "#ventas-desde", "#ventas-hasta"]) $(id).addEventListener("input", () => PINTAR.ventas());
 const ventasFiltradas = () => {
   const q = normalizar($("#ventas-q").value.trim()), est = $("#ventas-estado").value, org = $("#ventas-origen").value;
-  return db.ventas.filter((v) => (!org || v.origen === org) && enRango(v.fecha, $("#ventas-desde").value, $("#ventas-hasta").value)
+  return db.ventas.filter((v) => (!org || (org === "venta" ? esVenta(v) : org === "pedido" ? !esVenta(v) : v.origen === org)) && enRango(v.fecha, $("#ventas-desde").value, $("#ventas-hasta").value)
     && (est === "" || (est === "saldo" ? saldo(v) > 0 : v.estado === +est))
     && (!q || normalizar([v.numero, cliente(v.cliente).nombre, ...v.items.map((i) => i.nombre)].join(" ")).includes(q)));
 };

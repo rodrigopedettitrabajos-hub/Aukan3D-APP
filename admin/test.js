@@ -274,4 +274,7 @@ console.log("borrar ok");
   assert.ok(d.editarCantidades(v, { 0: 0, 1: 1, 2: 0 }).error); // 100 - 20 < 150 cobrado
   assert.ok(d.editarCantidades(v, { 0: 0, 1: 0, 2: 0 }).error); // solo quedaría el descuento
 }
+// V1.66: venta (entregada en el momento) o pedido
+assert.ok(d.esVenta({ origen: "feria" }) && d.esVenta({ origen: "local", entrega: "En el momento" }));
+assert.ok(!d.esVenta({ origen: "local", entrega: "Retiro coordinado" }) && !d.esVenta({ origen: "web", entrega: "En el momento" }));
 console.log("editar pedido ok");
