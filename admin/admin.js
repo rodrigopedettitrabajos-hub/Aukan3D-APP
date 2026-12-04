@@ -326,6 +326,8 @@ function mostrarAviso(si) {
   if (si) ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(a);
   a.hidden = !si;
 }
+// Si se cierra la ventana donde quedó el aviso (p. ej. Categorías, que avisa y después cierra), el aviso pasa afuera y se sigue viendo con su Deshacer.
+document.addEventListener("close", (e) => { if (e.target.contains?.($("#aviso"))) ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append($("#aviso")); }, true);
 function avisar(t, deshacer) {
   $("#aviso").replaceChildren(t, deshacer ? el("button", { type: "button", className: "link", textContent: "Deshacer", onclick: () => { deshacer(); guardar(); repintar(); mostrarAviso(false); } }) : "");
   mostrarAviso(true);
