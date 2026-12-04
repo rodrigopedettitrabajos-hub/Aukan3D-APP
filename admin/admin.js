@@ -2615,6 +2615,7 @@ $("#f-material").addEventListener("submit", (e) => {
   Object.assign(m, { tipo: f.tipo.value, nombre, material: f.material.value.trim(), color: f.color.value.trim(), proveedor: f.proveedor.value.trim(),
     costo: Math.round(num("costo")), unidad: f.unidad.value, stock: Math.round(num("stock") * 100) / 100, minimo: Math.round(num("minimo") * 100) / 100 });
   if (!materialEdit) db.materiales.push(m);
+  if ($("#d-gasto").open) { materialesGasto(m.id); $("#f-gasto").material.dispatchEvent(new Event("input")); } // creado desde un gasto
   guardar(); PINTAR.materiales();
   avisar(`${m.nombre} guardado.`);
 });
@@ -3335,7 +3336,8 @@ PINTAR.gastos = () => {
   const lista = filtroGastos(), tot = porMoneda(lista, (g) => g.monto);
   $("#gastos-total").textContent = lista.length ? `${plural(lista.length, "gasto")} · ${plata(tot.UYU)}${tot.USD ? ` y ${plata(tot.USD, "USD")}` : ""}` : "";
   $("#gastos-lista").replaceChildren(tabla(["Fecha", "Concepto", "Proveedor", "#Monto", ""], lista.map((g) => el("tr", {},
-    td(fecha(g.fecha + "T12:00")), td(el("span", {}, g.concepto, el("small", { className: "fecha-movil", textContent: [fecha(g.fecha + "T12:00"), g.proveedor].filter(Boolean).join(" · ") }))), td(g.proveedor || "—"), td(plata(g.monto, g.moneda), "num"),
+    td(fecha(g.fecha + "T12:00")), td(el("span", {}, g.concepto, el("small", { className: "fecha-movil", textContent: [fecha(g.fecha + "T12:00"), g.proveedor].filter(Boolean).join(" · ") }),
+      materialDeGasto(g) ? el("small", { textContent: `+${cantidad(g.cantidad, materialDeGasto(g).unidad)} a ${materialDeGasto(g).nombre}` }) : "")), td(g.proveedor || "—"), td(plata(g.monto, g.moneda), "num"),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar gasto ${g.concepto}`, onclick: () => abrirGasto(g) }),
       el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar gasto ${g.concepto}`, onclick: () => confirmar(`¿Borrar el gasto "${g.concepto}"?`, `${plata(g.monto, g.moneda)} del ${fecha(g.fecha + "T12:00")}. Si te arrepentís, tocá Deshacer en el aviso.`, "Borrar", () => borrarGasto(g)) })), "num"))),
   db.gastos.length ? "No hay gastos con ese filtro." : "Todavía no hay gastos. Cargá el primero con \"+ Registrar gasto\".", "t-gastos"));
@@ -3343,10 +3345,16 @@ PINTAR.gastos = () => {
 for (const s of ["#gastos-mes", "#gastos-prov"]) $(s).addEventListener("input", () => PINTAR.gastos());
 $("#gastos-excel").addEventListener("click", () => bajarArchivo(crearXlsx([["Fecha", "Concepto", "Proveedor", "Monto", "Moneda"],
   ...filtroGastos().map((g) => [g.fecha, g.concepto, g.proveedor || "", g.monto, g.moneda])], { hoja: "Gastos", anchos: [12, 30, 24, 12, 8] }), `gastos-aukan3d-${hoy()}.xlsx`));
+// V1.54: un gasto puede sumar stock a un material (ej. 5 kg de PLA negro). Editarlo o borrarlo corrige ese stock. Mueve materiales: pide Productos.
+const materialDeGasto = (g) => g?.material && db.materiales.find((m) => m.id === g.material);
+function stockGasto(g, signo) {
+  const m = materialDeGasto(g);
+  if (m && puede("productos")) m.stock = Math.max(0, Math.round(((+m.stock || 0) + signo * (g.cantidad || 0)) * 100) / 100);
+}
 function borrarGasto(g) {
   const i = db.gastos.indexOf(g);
-  db.gastos.splice(i, 1); guardar(); PINTAR.gastos();
-  avisar(`Borramos "${g.concepto}".`, () => db.gastos.splice(i, 0, g));
+  db.gastos.splice(i, 1); stockGasto(g, -1); guardar(); PINTAR.gastos();
+  avisar(`Borramos "${g.concepto}".${materialDeGasto(g) && puede("productos") ? ` Restamos ${cantidad(g.cantidad, materialDeGasto(g).unidad)} de ${materialDeGasto(g).nombre}.` : ""}`, () => { db.gastos.splice(i, 0, g); stockGasto(g, 1); });
 }
 let gastoEdit = null;
 function abrirGasto(g) {
@@ -3355,23 +3363,54 @@ function abrirGasto(g) {
   const provs = nombresProveedores();
   if (g?.proveedor && !provs.includes(g.proveedor)) provs.push(g.proveedor); // uno descatalogado sigue en su gasto
   f.proveedor.replaceChildren(opcion("", "Sin proveedor"), ...provs.map((p) => opcion(p, p)));
-  for (const k of ["concepto", "fecha", "monto", "moneda", "proveedor"]) f[k].value = g?.[k] ?? "";
+  $("#gasto-mat").hidden = $("#gasto-cant").hidden = !puede("productos");
+  materialesGasto(g?.material);
+  for (const k of ["concepto", "fecha", "monto", "moneda", "proveedor", "cantidad"]) f[k].value = g?.[k] ?? "";
   if (!g) { f.fecha.value = hoy(); f.moneda.value = "UYU"; }
   $("#d-gasto-t").textContent = g ? "Editar gasto" : "Registrar gasto";
   $("#gasto-error").textContent = "";
   $("#d-gasto").showModal();
 }
+// Lista de materiales del gasto (y como sugerencias de Concepto). "+ Material nuevo" abre la ficha de material encima y vuelve con él elegido.
+function materialesGasto(elegido) {
+  const f = $("#f-gasto"), mats = db.materiales.filter((m) => vivo(m) || m.id === elegido).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  f.material.replaceChildren(opcion("", "No suma stock"), ...mats.map((m) => opcion(m.id, m.nombre)), opcion("nuevo", "+ Material nuevo…"));
+  f.material.value = elegido || "";
+  $("#lista-gastos").replaceChildren(...[...new Set([...mats.map((m) => m.nombre), ...db.gastos.map((g) => g.concepto), "Filamento PLA", "Filamento PETG", "Luz", "Envíos", "Stand en feria", "Repuestos impresora"])].map((c) => el("option", { value: c })));
+  unidadGasto();
+}
+function unidadGasto() {
+  const m = db.materiales.find((x) => x.id === $("#f-gasto").material.value);
+  $("#gasto-unidad").textContent = m ? ` (${m.unidad === "unidad" ? "unidades" : m.unidad})` : "";
+  $("#gasto-cant").hidden = $("#gasto-mat").hidden || !m;
+}
+$("#f-gasto").material.addEventListener("input", (e) => {
+  const f = $("#f-gasto"), m = db.materiales.find((x) => x.id === e.target.value);
+  if (e.target.value === "nuevo") return abrirMaterial(null);
+  if (m && !f.concepto.value.trim()) f.concepto.value = m.nombre;
+  if (m?.proveedor && !f.proveedor.value && [...f.proveedor.options].some((o) => o.value === m.proveedor)) f.proveedor.value = m.proveedor;
+  unidadGasto();
+});
+$("#d-material").addEventListener("close", () => { if ($("#d-gasto").open && $("#f-gasto").material.value === "nuevo") materialesGasto(""); });
 $("#nuevo-gasto").addEventListener("click", () => abrirGasto(null));
 $("#f-gasto").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const f = e.target, monto = Math.round(+f.monto.value);
   if (!f.concepto.value.trim() || !f.fecha.value || !(monto > 0)) { e.preventDefault(); $("#gasto-error").textContent = "Completá concepto, fecha y un monto mayor a 0."; return; }
+  const conMat = !$("#gasto-mat").hidden && f.material.value !== "nuevo", cant = Math.round(Math.max(+f.cantidad.value || 0, 0) * 100) / 100;
+  if (conMat && f.material.value && !(cant > 0)) { e.preventDefault(); $("#gasto-error").textContent = "Poné cuánto material compraste (o elegí \"No suma stock\")."; return; }
   const g = gastoEdit || { id: "g" + Date.now().toString(36) };
+  if (conMat) stockGasto(g, -1); // al editar, primero se saca lo que había sumado
   Object.assign(g, { concepto: f.concepto.value.trim(), fecha: f.fecha.value, monto, moneda: f.moneda.value, proveedor: f.proveedor.value });
   if (!g.proveedor) delete g.proveedor;
+  if (conMat) {
+    if (f.material.value) Object.assign(g, { material: f.material.value, cantidad: cant }); else { delete g.material; delete g.cantidad; }
+    stockGasto(g, 1);
+  }
   if (!gastoEdit) db.gastos.push(g);
   guardar(); PINTAR.gastos();
-  avisar(gastoEdit ? "Gasto guardado." : "Gasto registrado.");
+  const m = conMat && materialDeGasto(g);
+  avisar((gastoEdit ? "Gasto guardado." : "Gasto registrado.") + (m ? ` ${m.nombre} queda con ${cantidad(m.stock, m.unidad)}.` : ""));
 });
 
 $("#reiniciar").addEventListener("click", () => {
