@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.53">
-  <link rel="stylesheet" href="admin.css?v=1.53">
-  <script src="../tema.js?v=1.53"></script>
+  <link rel="icon" href="../favicon.png?v=1.55">
+  <link rel="stylesheet" href="admin.css?v=1.55">
+  <script src="../tema.js?v=1.55"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -712,6 +712,7 @@
       <label class="todo">Correo (opcional) <input name="email" type="email" maxlength="120"></label>
       <label>Entrega <select name="entrega"><option>Retiro coordinado</option><option>Envío por agencia</option><option>En la feria</option></select></label>
       <label>Dirección o punto de retiro <input name="donde" maxlength="160" placeholder="Ej.: Shopping Tres Cruces"></label>
+      <label>Vendedor <select name="vendedor"></select></label>
       <label class="todo">Nota (opcional) <textarea name="nota" maxlength="1000" rows="2"></textarea></label>
       <fieldset class="todo editar-items"><legend>Cantidades</legend><div id="editar-items"></div></fieldset>
     </div>
@@ -1026,6 +1027,8 @@
     <div class="campos">
       <label>Concepto <input name="concepto" required maxlength="80" list="lista-gastos" placeholder="Ej. Filamento PLA"></label>
       <datalist id="lista-gastos"><option>Filamento PLA</option><option>Filamento PETG</option><option>Hilo para crochet</option><option>Luz</option><option>Envíos</option><option>Stand en feria</option><option>Repuestos impresora</option></datalist>
+      <label id="gasto-mat">Material comprado (suma al stock) <select name="material"></select></label>
+      <label id="gasto-cant"><span>Cantidad<span id="gasto-unidad"></span></span> <input name="cantidad" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Ej. 5"></label>
       <label>Fecha <input name="fecha" type="date" required></label>
       <label>Monto <input name="monto" type="number" min="1" step="1" inputmode="numeric" required></label>
       <label>Moneda <select name="moneda"><option value="UYU">Pesos ($)</option><option value="USD">Dólares (USD)</option></select></label>
@@ -1089,11 +1092,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.53"></script>
-<script src="../productos.js?v=1.53"></script>
-<script src="../catalogo.js?v=1.53"></script>
-<script src="datos.js?v=1.53"></script>
-<script src="excel.js?v=1.53"></script>
-<script src="admin.js?v=1.53"></script>
+<script src="../config.js?v=1.55"></script>
+<script src="../productos.js?v=1.55"></script>
+<script src="../catalogo.js?v=1.55"></script>
+<script src="datos.js?v=1.55"></script>
+<script src="excel.js?v=1.55"></script>
+<script src="admin.js?v=1.55"></script>
 </body>
 </html>

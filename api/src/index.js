@@ -1478,25 +1478,31 @@ const largoFoto = (d) => { // igual que docsViejos
   return Array.isArray(d?.masFotos) ? { ...d, masFotos: d.masFotos.reduce((s, f) => s + String(f).length, 0) } : d;
 };
 const tituloDoc = (col, id, d) => col === "ventas" ? "N° " + (d?.numero || id) : limpio(d?.nombre || d?.titulo || d?.concepto || d?.texto || id, 60);
-const valorCorto = (k, v) => k === "estado" && Number.isInteger(v) ? ESTADOS[v] || v : v === true ? "sí" : v === false ? "no" : v == null || v === "" ? "vacío"
+const valorCorto = (k, v, nombres) => k === "estado" && Number.isInteger(v) ? ESTADOS[v] || v : k === "vendedor" && nombres?.has(v) ? limpio(nombres.get(v), 40) : v === true ? "sí" : v === false ? "no" : v == null || v === "" ? "vacío"
   : limpio(v, 40);
 // Datos personales: en la Auditoría va solo el nombre del campo, no el valor (la puede leer quien no ve clientes).
 // costo, monto y nota: la Auditoría la ve quien tiene Accesos, que puede no ver costos, gastos ni notas de clientes.
 const PRIVADOS = new Set(["whatsapp", "email", "tel", "dir", "direccion", "zona", "entrega", "pin", "costo", "monto", "nota"]); // pin: hash del PIN de feria (V1.43)
 const simple = (v) => v == null || (typeof v !== "object" && !String(v).startsWith("data:")); // listas y objetos: solo el nombre del campo
-export function cambiosDoc(col, id, antes, despues) {
+// nombres: id -> nombre de los vendedores, para que el cambio de vendedor de un pedido se lea (V1.55).
+export function cambiosDoc(col, id, antes, despues, nombres) {
   const borrado = !despues || despues._borrado, nuevo = !antes || antes._borrado;
   if (borrado && nuevo) return null;
   if (borrado) return ["Borró " + COL_AUDITORIA[col], tituloDoc(col, id, antes)];
   if (nuevo) return ["Creó " + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
   if (!antes.descatalogado !== !despues.descatalogado) return [(despues.descatalogado ? "Descatalogó " : "Reactivó ") + COL_AUDITORIA[col], tituloDoc(col, id, despues)];
   const campos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(despues[k]))
-    .map((k) => k === "masFotos" ? "más fotos" : k !== "foto" && !PRIVADOS.has(k) && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k])} → ${valorCorto(k, despues[k])}` : k);
+    .map((k) => k === "masFotos" ? "más fotos" : k !== "foto" && !PRIVADOS.has(k) && simple(antes[k]) && simple(despues[k]) ? `${k}: ${valorCorto(k, antes[k], nombres)} → ${valorCorto(k, despues[k], nombres)}` : k);
   return campos.length ? ["Modificó " + COL_AUDITORIA[col], `${tituloDoc(col, id, despues)} · ${campos.join("; ")}`] : null;
 }
 async function filasLote(env, q, ip, set, del, viejos, ahora) {
   let filas;
-  if (viejos) filas = [...set.map((x) => [x.col, x.id, largoFoto(x.data)]), ...del.map((x) => [x.col, x.id, null])].map(([col, id, d]) => cambiosDoc(col, id, viejos.get(col + "/" + id), d)).filter(Boolean);
+  if (viejos) {
+    const ids = [...new Set(set.filter((x) => x.col === "ventas" && viejos.has("ventas/" + x.id) && viejos.get("ventas/" + x.id).vendedor !== x.data?.vendedor)
+      .flatMap((x) => [x.data?.vendedor, viejos.get("ventas/" + x.id).vendedor]).filter((v) => v && typeof v === "string"))];
+    const nombres = new Map(ids.length ? (await docsPorId(env, "usuarios", ids)).map((r) => [r.id, JSON.parse(r.data).nombre || r.id]) : []);
+    filas = [...set.map((x) => [x.col, x.id, largoFoto(x.data)]), ...del.map((x) => [x.col, x.id, null])].map(([col, id, d]) => cambiosDoc(col, id, viejos.get(col + "/" + id), d, nombres)).filter(Boolean);
+  }
   else { // lote grande: cuántos de cada cosa; pedidos y códigos de descuento (plata) igual van uno por uno, sin el detalle de campos
     const n = new Map(), unoPorUno = (x) => x.col === "ventas" || x.col === "cupones";
     for (const x of set) if (!unoPorUno(x)) n.set(x.col, (n.get(x.col) || 0) + 1);
