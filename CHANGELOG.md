@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.65 · 2026-12-04
+- **Feedback del equipo, hora:** en la bandeja y en "Lo que mandaste", debajo de la fecha de cada ticket aparece la hora en que se mandó.
+
 ## V1.62 · 2026-12-04
 - **Panel, botones de alta:** **+ Nueva venta** sigue en azul y **+ Nuevo pedido** pasa a naranja lleno, así se distinguen de un vistazo (en Ventas y pedidos y en el Panel principal).
 
