@@ -3013,7 +3013,15 @@ $("#f-feedback").addEventListener("submit", async (e) => {
   b.disabled = false;
 });
 // Detalle: texto, capturas (se abren en grande en otra pestaña) y la conversación. Dev además cambia el estado.
-const blobDe = (u) => { const [cab, b64] = u.split(","); return new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: cab.slice(5, -7) }); };
+// Zoom de capturas sobre el mismo panel: entra ajustada a la pantalla; tocarla la muestra a tamaño real (con scroll); afuera, × o Esc cierra.
+function zoomCaptura(u, i) {
+  const img = $("#zoom-img"), d = $("#d-zoom");
+  img.src = u; img.alt = `Captura ${i + 1}`; d.classList.remove("real");
+  d.showModal();
+}
+$("#zoom-img").addEventListener("click", (e) => { e.stopPropagation(); $("#d-zoom").classList.toggle("real"); });
+$("#d-zoom").addEventListener("click", () => $("#d-zoom").close());
+$("#d-zoom").addEventListener("close", () => { $("#zoom-img").src = ""; });
 async function abrirTicket(id) {
   let t;
   try { t = (await llamar("/api/admin/tickets/" + id)).ticket; } catch { return avisar("No pudimos abrir el ticket. Probá de nuevo."); }
@@ -3025,8 +3033,8 @@ async function abrirTicket(id) {
   $("#ticket-cuerpo").replaceChildren(
     el("p", { className: "sub chico tk-meta" }, `${t.nombre} · ${fechaHora(t.fecha)} `, pillTk(t.estado), ...(t.base === "pruebas" ? [" ", el("span", { className: "pill e2", textContent: "Desde pruebas" })] : [])),
     el("p", { className: "tk-texto-largo", textContent: t.texto }),
-    ...(t.capturas.length ? [el("div", { className: "tk-fotos" }, ...t.capturas.map((u, i) => el("button", { type: "button", ariaLabel: `Abrir la captura ${i + 1} en grande`,
-      onclick: () => open(URL.createObjectURL(blobDe(u)), "_blank", "noopener") }, el("img", { src: u, alt: `Captura ${i + 1}` }))))] : []),
+    ...(t.capturas.length ? [el("div", { className: "tk-fotos" }, ...t.capturas.map((u, i) => el("button", { type: "button", ariaLabel: `Ver la captura ${i + 1} en grande`,
+      onclick: () => zoomCaptura(u, i) }, el("img", { src: u, alt: `Captura ${i + 1}` }))))] : []),
     el("h3", { className: "tk-sub", textContent: "Respuestas" }),
     t.comentarios.length ? el("ol", { className: "tk-hilo" }, ...t.comentarios.map((c) => el("li", { className: c.dev ? "dev" : "" },
       el("small", {}, `${c.nombre} · ${fechaHora(c.fecha)}`, ...(c.estado ? [" · pasó a ", pillTk(c.estado)] : [])), ...(c.texto ? [el("p", { textContent: c.texto })] : []))))
@@ -3037,7 +3045,7 @@ $("#f-ticket").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "ok") return;
   e.preventDefault();
   const f = e.target, comentario = f.comentario.value.trim(), estado = puede("base") ? f.estado.value : "";
-  if (!comentario && (!estado || estado === tkAbierto.estado)) { $("#ticket-error").textContent = "Escribí una respuesta o cambiá el estado."; return; }
+  if (!comentario && (!estado || estado === tkAbierto.estado)) return $("#d-ticket").close(); // solo entró a mirar: Guardar cierra sin más
   e.submitter.disabled = true;
   try {
     await llamar("/api/admin/tickets/cambiar", { id: tkAbierto.id, comentario, estado });

@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.60">
-  <link rel="stylesheet" href="admin.css?v=1.60">
-  <script src="../tema.js?v=1.60"></script>
+  <link rel="icon" href="../favicon.png?v=1.61">
+  <link rel="stylesheet" href="admin.css?v=1.61">
+  <script src="../tema.js?v=1.61"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -386,7 +386,7 @@
       <section id="v-tickets" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Panel Developers</p><h1>Feedback del equipo</h1><p class="sub">Lo que manda el equipo desde "Enviar feedback". Abrí un ticket para ver las capturas, responder y cambiar el estado; quien lo mandó ve tu respuesta.</p></div></div>
         <div class="filtros">
-          <select id="tk-estado" aria-label="Estado"><option value="abiertos">Sin resolver</option><option value="nuevo">Nuevos</option><option value="curso">En curso</option><option value="resuelto">Resueltos</option><option value="">Todos</option></select>
+          <select id="tk-estado" aria-label="Estado"><option value="">Todos los estados</option><option value="abiertos">Sin resolver</option><option value="nuevo">Nuevos</option><option value="curso">En curso</option><option value="resuelto">Resueltos</option></select>
           <select id="tk-tipo" aria-label="Tipo"><option value="">Todos los tipos</option><option value="Error">Errores</option><option value="Mejora">Mejoras</option><option value="Otro">Otros</option></select>
         </div>
         <div id="tickets-lista"><p class="vacio">Cargando…</p></div>
@@ -681,6 +681,11 @@
     <p class="error" id="fb-error" aria-live="polite"></p>
     <button class="btn fb-enviar" type="submit" value="ok"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></svg>Enviar</button>
   </form>
+</dialog>
+
+<dialog id="d-zoom" class="zoom" aria-label="Captura en grande">
+  <img id="zoom-img" alt="">
+  <button type="button" class="x" aria-label="Cerrar">×</button>
 </dialog>
 
 <dialog id="d-ticket" class="ventana ancha" aria-labelledby="d-ticket-t">
@@ -1106,11 +1111,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.60"></script>
-<script src="../productos.js?v=1.60"></script>
-<script src="../catalogo.js?v=1.60"></script>
-<script src="datos.js?v=1.60"></script>
-<script src="excel.js?v=1.60"></script>
-<script src="admin.js?v=1.60"></script>
+<script src="../config.js?v=1.61"></script>
+<script src="../productos.js?v=1.61"></script>
+<script src="../catalogo.js?v=1.61"></script>
+<script src="datos.js?v=1.61"></script>
+<script src="excel.js?v=1.61"></script>
+<script src="admin.js?v=1.61"></script>
 </body>
 </html>
