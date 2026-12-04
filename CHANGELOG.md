@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.55 · 2026-12-04
+- **Panel, cambiar el vendedor de una venta:** en el detalle del pedido, **Editar datos** ahora tiene **Vendedor** (o "Sin vendedor"). Al cambiarlo, la venta y su comisión pasan al nuevo vendedor, con el % de comisión que tiene hoy. Queda en la Auditoría con los nombres (por ejemplo "vendedor: Ana → Juan"). Una cuenta ligada a un vendedor solo lo puede cambiar si tiene el permiso de Usuarios y comisiones. Las comisiones (Usuarios y comisiones > Detalle) siguen al vendedor nuevo.
+
 ## V1.53 · 2026-12-04
 - **Panel, aviso con Deshacer:** al renombrar una categoría o subcategoría (y al crear una o sumarle productos) el aviso con **Deshacer** no se veía, porque quedaba dentro de la ventana de Categorías que se cierra. Ahora aparece abajo como en el resto del panel.
 
