@@ -928,3 +928,11 @@ legend { padding: 0 6px; font-weight: 600; }
 .zoom .x { position: fixed; top: 12px; right: 12px; background: rgb(255 255 255 / .14); color: #fff; }
 .zoom .x:hover { background: rgb(255 255 255 / .28); color: #fff; }
 .detalle-eliminar { margin-top: 1.5rem; text-align: right; }
+/* Solución con capturas y respuestas nuevas para el equipo (V1.68) */
+#fb-n { top: -4px; right: -4px; box-shadow: 0 0 0 2px #ff8a00; }
+.fb-nuevas { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); color: var(--ink); font-size: 14px; }
+.fb-nuevas a { font-weight: 700; color: var(--pill-verde); }
+.tk-nueva { display: block; margin-top: 4px; color: var(--pill-verde) !important; font-weight: 700; }
+.tk-hilo .tk-fotos { margin: 8px 0 2px; }
+#tk-sumar { margin-top: 6px; width: max-content; cursor: pointer; }
+#tk-sumar:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }

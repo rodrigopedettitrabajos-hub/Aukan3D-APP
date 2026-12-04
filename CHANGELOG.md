@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.68 · 2026-12-04
+- **Feedback, la solución con capturas:** al responder o resolver un ticket se pueden sumar hasta 3 capturas (elegirlas o pegarlas con Ctrl+V), por ejemplo cómo quedó arreglado. Se ven en las respuestas del ticket y se agrandan al tocarlas. Quien mandó el ticket también puede responder con capturas.
+- **Feedback, aviso al equipo:** cuando Rodrigo responde o resuelve un ticket, a quien lo mandó le aparece un número en el botón flotante naranja, un aviso verde arriba del formulario ("Tenés 1 respuesta nueva… Verlas") y "Respuesta nueva" en Enviar feedback. Si el navegador tiene permiso, también llega una notificación ("Tu ticket N° 12 está resuelto. Tocá para ver la solución."). Se revisa cada minuto y el aviso se apaga al abrir el ticket.
+
 ## V1.67 · 2026-12-04
 - **Puntos de retiro editables:** en el panel, **Entregas y envíos** tiene la lista de puntos de retiro. Se pueden añadir puntos nuevos, renombrarlos (cambiando el nombre) y desactivarlos (destildando Activo). Tiene que quedar al menos uno activo. Los pedidos ya hechos conservan el nombre que tenían.
 - **Tienda:** el carrito ofrece los puntos activos que se cargaron en el panel (sin lista guardada siguen los tres shoppings de siempre) y los nombra en "¿Realizan envíos?" y en la ayuda "¿Cómo es la entrega?".
