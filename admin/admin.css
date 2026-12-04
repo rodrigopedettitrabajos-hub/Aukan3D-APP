@@ -400,7 +400,7 @@ legend { padding: 0 6px; font-weight: 600; }
   .top { min-height: 52px; padding: 6px 16px; } .crumb { display: none; } .user { margin-left: auto; }
   .content { padding: 18px 16px; }
   .cabeza h1 { font-size: 26px; }
-  .cabeza .btn { width: 100%; }
+  .cabeza .btn, .cabeza .acciones-form { width: 100%; }
   .botones { width: 100%; } .botones .btn { flex: 1; }
   .kpis { gap: 10px; }
   .kpi { padding: 12px 14px; }

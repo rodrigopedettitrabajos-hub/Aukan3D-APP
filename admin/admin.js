@@ -917,7 +917,14 @@ function preciosDistribuidor() {
     + (prox ? ` Desde ${prox.desde} unidades: ${prox.desc} % más.` : "");
   return true;
 }
-function abrirVenta() {
+// V1.60: "Nueva venta" se entrega en el momento (queda Entregado, no va a Tareas); "Nuevo pedido" queda A imprimir y entra a Tareas.
+let esPedido = false;
+function abrirVenta(pedido = false) {
+  esPedido = pedido;
+  $("#d-venta-t").textContent = pedido ? "Nuevo pedido" : "Nueva venta";
+  $("#guardar-venta").textContent = pedido ? "Guardar pedido" : "Guardar venta";
+  $("#venta-tipo").textContent = pedido ? "Queda en A imprimir y aparece en Tareas pendientes." : "Se entrega ahora: queda como Entregado y no va a Tareas pendientes.";
+  $("#venta-entrega").hidden = !pedido;
   const borrador = itemsVenta ? { cliente: fv.cliente.value, vendedor: fv.vendedor.value, medio: fv.medio.value, canal: fv.canal.value } : null;
   if (!borrador) { fv.reset(); itemsVenta = []; }
   fv.cliente.replaceChildren(el("option", { value: "", textContent: "Elegí un cliente" }), el("option", { value: "nuevo", textContent: "+ Cliente nuevo…" }),
@@ -932,7 +939,8 @@ function abrirVenta() {
   reservarNumero();
   $("#d-venta").showModal();
 }
-for (const b of document.querySelectorAll("[data-nueva-venta]")) b.addEventListener("click", abrirVenta);
+for (const b of document.querySelectorAll("[data-nueva-venta]")) b.addEventListener("click", () => abrirVenta(false));
+for (const b of document.querySelectorAll("[data-nuevo-pedido]")) b.addEventListener("click", () => abrirVenta(true));
 function agregarItem() {
   const p = productoPorNombre(fv.buscar.value);
   if (!p) { $("#venta-item-error").textContent = fv.buscar.value.trim() ? "Elegí el producto de la lista (hay nombres repetidos, como ANGEL o PIKACHU), o tocá Artículo libre si no está en el catálogo." : ""; return; }
@@ -988,17 +996,18 @@ fv.addEventListener("submit", (e) => {
   if (itemsVenta.some((i) => !(i.precio > 0))) return error("Hay productos sin precio.");
   if (API && reservado == null) { reservarNumero(); return error("Esperá un segundo: estamos pidiendo el número de venta."); }
   const v = { numero: numeroVenta(), fecha: new Date().toISOString(), origen: "local", cliente: fv.cliente.value, vendedor: fv.vendedor.value,
-    moneda: fv.moneda.value, items: itemsVenta.map((i) => (i.id === LIBRE ? { ...i, id: `${LIBRE}:${i.nombre.trim()}`, nombre: i.nombre.trim() } : { ...i })), pagos: [], estado: 0, sena: true, entrega: fv.entrega.value, nota: fv.nota.value.trim(), canal: fv.canal.value,
+    moneda: fv.moneda.value, items: itemsVenta.map((i) => (i.id === LIBRE ? { ...i, id: `${LIBRE}:${i.nombre.trim()}`, nombre: i.nombre.trim() } : { ...i })), pagos: [], estado: 0, sena: true, entrega: esPedido ? fv.entrega.value : "En el momento", nota: fv.nota.value.trim(), canal: fv.canal.value,
     comision: usuario(fv.vendedor.value)?.comision ?? 0 };
   const pago = Math.round(+fv.pago.value || 0);
   if (pago < 0 || pago > totalVenta(v)) { if (API) reservado = v.numero; else db.ultimo--; return error(`El pago tiene que ser entre 0 y ${plata(totalVenta(v), v.moneda)}.`); }
   if (pago) { registrarPago(v, pago, fv.medio.value); v.sena = pago < totalVenta(v); }
+  if (!esPedido) v.estado = 4; // venta de mostrador: se la llevó ahora (si queda saldo, sigue en Cuentas pendientes)
   // Lo que había listo en stock se descuenta; lo demás se imprime a pedido.
   for (const i of v.items) { const p = productoDe(i.id); if (p) restarStock(p, i); }
   db.ventas.unshift(v);
   itemsVenta = null;
   guardar(); repintar();
-  avisar(`Venta N° ${v.numero} guardada.`);
+  avisar(`${esPedido ? "Pedido" : "Venta"} N° ${v.numero} guardado${esPedido ? "" : "a"}.`);
 });
 
 // --- Modo feria: punto de venta simple con control de caja ---

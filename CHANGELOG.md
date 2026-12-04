@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.60 · 2026-12-04
+- **Panel, venta y pedido por separado:** en Ventas y pedidos (y en el Panel principal) hay dos botones. **+ Nueva venta** es lo que se entrega en el momento: queda como Entregado, descuenta stock y no va a Tareas pendientes (si queda saldo, sigue en Cuentas pendientes). **+ Nuevo pedido** es lo que hay que imprimir: queda en A imprimir (con la seña o el pago) y aparece en Tareas pendientes, con la entrega a elegir. La ventana dice arriba cuál de las dos es.
+
 ## V1.59 · 2026-12-04
 - **Panel, botón flotante de feedback:** en la computadora, al desplegarlo se cortaba el final del texto ("Reportalo acá"). Ahora entra entero.
 
