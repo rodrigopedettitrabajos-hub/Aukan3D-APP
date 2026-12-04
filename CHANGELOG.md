@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.66 · 2026-12-04
+- **Panel, venta o pedido a la vista:** en Ventas y pedidos, abajo del número dice **Venta** o **Pedido** junto al origen (por ejemplo "Venta · Instagram" o "Pedido · Tienda web"). Venta es lo que se entregó en el momento (cargado con + Nueva venta o en Modo feria); pedido es todo lo demás: la tienda web, + Nuevo pedido y lo cargado antes de V1.60. El filtro de origen suma **Solo ventas** y **Solo pedidos**.
+
 ## V1.65 · 2026-12-04
 - **Feedback del equipo, hora:** en la bandeja y en "Lo que mandaste", debajo de la fecha de cada ticket aparece la hora en que se mandó.
 
