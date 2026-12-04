@@ -4,6 +4,7 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 
 ## V1.54 · 2026-12-04
 - **Gastos con materiales:** al registrar o editar un gasto, debajo de Concepto está **Material comprado (suma al stock)** con los materiales ya creados, y al final **+ Material nuevo…**, que abre la ficha de material ahí mismo y vuelve al gasto con él elegido. Al elegir un material se completa el Concepto (si estaba vacío) y su proveedor. Se pone la **Cantidad** en la unidad del material (kg, g, m, ml o unidades) y al guardar se suma al stock en Materiales. Es opcional: "No suma stock" deja el gasto como siempre. Editar el gasto corrige el stock; borrarlo lo resta (y Deshacer lo vuelve a sumar). En la lista se ve debajo del concepto, por ejemplo "+5 kg a PLA negro". El Concepto también sugiere los materiales y los conceptos ya usados. Aparece para quien maneja Productos.
+
 ## V1.53 · 2026-12-04
 - **Panel, aviso con Deshacer:** al renombrar una categoría o subcategoría (y al crear una o sumarle productos) el aviso con **Deshacer** no se veía, porque quedaba dentro de la ventana de Categorías que se cierra. Ahora aparece abajo como en el resto del panel.
 
