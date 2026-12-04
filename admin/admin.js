@@ -89,7 +89,8 @@ function mostrarApp() {
   if (ok) mostrarVista(); else $("#f-login").usuario.focus();
   if (ok && c.cambiarClave && !$("#d-mi-clave").open) $("#d-mi-clave").showModal(); // clave temporal: hay que cambiarla antes de seguir
   if (ok) suscribirPanel();
-  if (ok && API && puede("base")) traerTickets(); // el número de tickets nuevos en el menú de dev
+  if (ok && API && puede("base")) traerTickets(); // ícono y número de tickets de dev
+  else if (ok && API) pintarTicketsN(); // otra cuenta en la misma pestaña: sin el ícono de dev
 }
 $("#f-login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -382,6 +383,8 @@ function mostrarVista() {
   document.title = `${nombre} · Aukan3D Gestión`;
   PINTAR[v]();
   pintarCampana(); pintarTareasN(); pintarRepartoN();
+  $("#fb-flotante").hidden = !API || v === "feedback" || v === "feria"; // en feria taparía el cobro
+  fbAbierto(false);
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
 const repintar = () => { const v = vistaActual();
@@ -423,7 +426,7 @@ function pintarCampana() {
 function mostrarNotis(si) {
   $("#notis").hidden = !si;
   for (const b of document.querySelectorAll("[data-campana]")) b.ariaExpanded = String(si);
-  if (si) pintarCampana();
+  if (si) { pintarCampana(); mostrarNotisTk(false); }
 }
 for (const b of document.querySelectorAll("[data-campana]")) b.addEventListener("click", (e) => { e.stopPropagation(); mostrarNotis($("#notis").hidden); });
 document.addEventListener("click", (e) => { if (!$("#notis").hidden && !e.target.closest("#notis")) mostrarNotis(false); });
@@ -2889,7 +2892,46 @@ async function traerTickets() {
   try { tickets = (await llamar("/api/admin/tickets")).tickets; } catch { /* queda la lista anterior; cada pantalla avisa si no hay */ }
   pintarTicketsN();
 }
-function pintarTicketsN() { const n = puede("base") && tickets ? tickets.filter((t) => t.estado === "nuevo").length : 0; $("#tickets-n").hidden = !n; $("#tickets-n").textContent = String(n); }
+// Para dev: sin ninguna respuesta todavía (y sin resolver), o donde lo último lo escribió quien lo mandó. Se apaga al responder o cambiar el estado.
+const esperanDev = () => (tickets || []).filter((t) => t.ultimoDev === 0 || (t.ultimoDev == null && t.estado !== "resuelto"));
+let avisadosTk = null; // ids ya avisados con notificación (null: primera carga, no avisa lo viejo)
+function pintarTicketsN() {
+  const dev = !!API && conSesion() && puede("base"), lista = dev ? esperanDev() : [], n = lista.length;
+  $("#tickets-n").hidden = !n; $("#tickets-n").textContent = String(n);
+  for (const b of document.querySelectorAll("[data-tk]")) {
+    b.hidden = !dev;
+    const i = b.querySelector(".campana-n"); i.hidden = !n; i.textContent = n > 99 ? "99+" : String(n);
+    b.ariaLabel = n ? `Feedback del equipo: ${n} para mirar` : "Feedback del equipo: nada nuevo";
+  }
+  if (dev && tickets) {
+    const clave = (t) => `${t.id}-${t.comentarios}`;
+    if (avisadosTk) for (const t of lista) if (!avisadosTk.has(clave(t))) notificar(t.comentarios ? `${t.nombre} sumó algo al ticket N° ${t.id}` : `Feedback nuevo de ${t.nombre}: ${corto(t.texto, 70)}`, "tk-" + t.id);
+    avisadosTk = new Set(lista.map(clave));
+  }
+  if ($("#notis-tk").hidden) return;
+  $("#notis-tk-lista").replaceChildren(...lista.slice(0, 20).map((t) => el("button", { type: "button", className: "noti", onclick: () => { mostrarNotisTk(false); abrirTicket(t.id); } },
+    el("b", { textContent: `N° ${t.id} · ${t.nombre}` }), pillTk(t.estado),
+    el("small", { textContent: `${t.tipo} · ${t.estado === "nuevo" ? "" : "respondió · "}${corto(t.texto, 80)}` }))),
+  n ? "" : el("p", { className: "vacio", textContent: "Nada para mirar. Cuando el equipo mande algo o te responda, aparece acá." }));
+}
+function mostrarNotisTk(si) {
+  $("#notis-tk").hidden = !si;
+  for (const b of document.querySelectorAll("[data-tk]")) b.ariaExpanded = String(si);
+  if (si) { mostrarNotis(false); pintarTicketsN(); traerTickets(); }
+}
+for (const b of document.querySelectorAll("[data-tk]")) b.addEventListener("click", (e) => { e.stopPropagation(); mostrarNotisTk($("#notis-tk").hidden); });
+document.addEventListener("click", (e) => { if (!$("#notis-tk").hidden && !e.target.closest("#notis-tk")) mostrarNotisTk(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#notis-tk").hidden) mostrarNotisTk(false); });
+$("#notis-tk-todo").addEventListener("click", () => mostrarNotisTk(false));
+// Botón flotante: el primer toque muestra el texto; el segundo abre el panel de feedback. Tocar afuera lo vuelve a cerrar.
+const fbAbierto = (si) => { $("#fb-flotante").ariaExpanded = String(si); $("#fb-flotante").ariaLabel = si ? "Reportar una mejora o un bug" : "¿Tenés alguna mejora o bug?"; };
+$("#fb-flotante").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if ($("#fb-flotante").ariaExpanded !== "true") return fbAbierto(true);
+  fbAbierto(false); abrirFeedback();
+});
+document.addEventListener("click", () => { if ($("#fb-flotante").ariaExpanded === "true") fbAbierto(false); });
+setInterval(() => { if (API && conSesion() && puede("base")) traerTickets(); }, 60000);
 const corto = (t, n = 110) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
 function tablaTickets(lista, conAutor, vacio) {
   return tabla(["N°", "Fecha", ...(conAutor ? ["De"] : []), "Tipo", "Qué pasó", "Estado"], lista.map((t) => el("tr", {},
@@ -2931,11 +2973,16 @@ function pintarCapturas() {
   $("#fb-sumar").hidden = fbCapturas.length >= MAX_CAPTURAS;
 }
 $("#fb-archivo").addEventListener("change", (e) => { sumarCapturas(e.target.files); e.target.value = ""; });
-document.addEventListener("paste", (e) => { // Ctrl+V con una captura copiada, estando en Enviar feedback
+document.addEventListener("paste", (e) => { // Ctrl+V con una captura copiada, con el panel de feedback abierto
   const files = [...(e.clipboardData?.files || [])];
-  if (vistaActual() === "feedback" && files.length) { e.preventDefault(); sumarCapturas(files); }
+  if ($("#d-feedback").open && files.length) { e.preventDefault(); sumarCapturas(files); }
 });
+// Panel lateral de feedback: se abre desde el botón flotante o desde Enviar feedback.
+const abrirFeedback = () => { $("#fb-error").textContent = ""; $("#d-feedback").showModal(); $("#f-feedback").texto.focus(); };
+for (const b of document.querySelectorAll("[data-abrir-feedback]")) b.addEventListener("click", abrirFeedback);
+$("[data-ver-feedback]").addEventListener("click", () => $("#d-feedback").close());
 $("#f-feedback").addEventListener("submit", async (e) => {
+  if (e.submitter?.value === "cancel") return; // la × cierra y guarda lo escrito para la próxima
   e.preventDefault();
   const f = e.target, texto = f.texto.value.trim(), b = f.querySelector("button[type=submit]");
   if (!texto) { $("#fb-error").textContent = "Contanos qué pasó."; f.texto.focus(); return; }
@@ -2943,8 +2990,9 @@ $("#f-feedback").addEventListener("submit", async (e) => {
   try {
     const r = await llamar("/api/admin/tickets", { tipo: f.tipo.value, texto, capturas: fbCapturas });
     f.reset(); fbCapturas = []; pintarCapturas();
-    avisar(`Gracias. Quedó como ticket N° ${r.id}.`);
-    PINTAR.feedback();
+    $("#d-feedback").close();
+    avisar(`Gracias. Quedó como ticket N° ${r.id}; la respuesta la ves en Enviar feedback.`);
+    if (vistaActual() === "feedback") PINTAR.feedback();
   } catch (err) {
     $("#fb-error").textContent = { limite: "Mandaste muchos seguidos. Probá de nuevo en un rato.", capturas: "Alguna captura es muy pesada. Quitala y probá con otra." }[err.message]
       || "No se pudo enviar. Revisá la conexión y probá de nuevo.";
