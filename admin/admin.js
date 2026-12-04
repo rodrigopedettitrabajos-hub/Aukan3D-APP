@@ -650,6 +650,10 @@ function abrirEditarPedido(v) {
   fep.whatsapp.closest("label").hidden = fep.email.closest("label").hidden = !puede("ventas pendientes clientes reportes");
   if (![...fep.entrega.options].some((o) => o.value === tipo)) fep.entrega.append(el("option", { textContent: tipo }));
   fep.entrega.value = tipo; fep.donde.value = resto.join(" · "); fep.nota.value = v.nota || "";
+  // V1.55: el vendedor se puede corregir (la comisión pasa al nuevo). Una cuenta ligada a un vendedor solo lo cambia si maneja Usuarios y comisiones.
+  fep.vendedor.replaceChildren(el("option", { value: "", textContent: "Sin vendedor" }), ...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
+  if (v.vendedor && !usuario(v.vendedor)) fep.vendedor.append(el("option", { value: v.vendedor, textContent: "(vendedor borrado)" }));
+  fep.vendedor.value = v.vendedor || ""; fep.vendedor.disabled = !!miVendedor() && !tiene("usuarios");
   const fijas = cantidadesFijas(v);
   $("#editar-items").replaceChildren(fijas ? el("p", { className: "sub chico", textContent: v.origen === "feria" ? "Las ventas de feria no cambian cantidades." : "El pedido ya se entregó: las cantidades no se cambian." }) : "",
     ...v.items.map((i, n) => (i.id === DESCUENTO ? "" : el("label", { className: "editar-item" }, el("span", { textContent: i.nombre }),
@@ -672,6 +676,7 @@ fep.addEventListener("submit", (e) => {
   const c = db.clientes.find((x) => x.id === v.cliente);
   if (c) Object.assign(c, { nombre: d.nombre, whatsapp: d.whatsapp, email: d.email });
   Object.assign(v, { entrega: fep.entrega.value + (d.donde ? " · " + d.donde : ""), nota: d.nota });
+  if (!fep.vendedor.disabled && fep.vendedor.value !== (v.vendedor || "")) Object.assign(v, { vendedor: fep.vendedor.value, comision: usuario(fep.vendedor.value)?.comision ?? 0 });
   if (cambio) {
     v.items = cambio.items;
     // Las ventas del panel descontaron stock al guardarse: se mueve la diferencia. Los pedidos de la tienda no lo tocan.
