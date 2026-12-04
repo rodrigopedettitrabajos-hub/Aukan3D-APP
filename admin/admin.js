@@ -879,7 +879,8 @@ function productoPorNombre(t) {
 }
 function pintarItemsVenta() {
   const usd = fv.moneda.value === "USD";
-  $("#venta-items").replaceChildren(...itemsVenta.map((it, n) => el("tr", {}, td(it.nombre),
+  $("#venta-items").replaceChildren(...itemsVenta.map((it, n) => el("tr", {}, td(it.id !== LIBRE ? it.nombre
+    : el("input", { value: it.nombre, maxLength: 120, className: "nombre-libre", placeholder: "Nombre (ej. Servilletero)", ariaLabel: "Nombre del artículo libre", oninput: (e) => (it.nombre = e.target.value) })),
     td(el("input", { type: "number", min: 1, max: MAX_CANT, step: 1, value: it.cant, className: "mini", ariaLabel: `Cantidad de ${it.nombre}`, oninput: (e) => { it.cant = Math.min(Math.max(Math.round(+e.target.value || 1), 1), MAX_CANT); total(); },
       onchange: (e) => (e.target.value = it.cant) }), "num"),
     td(el("input", { type: "number", min: 0, value: it.precio, className: "mini", ariaLabel: `Precio de ${it.nombre}`, step: 1, oninput: (e) => { it.precio = Math.max(Math.round(+e.target.value || 0), 0); total(false); },
@@ -887,7 +888,7 @@ function pintarItemsVenta() {
     td("", "num sub-item"),
     td(el("button", { type: "button", className: "x", ariaLabel: `Quitar ${it.nombre}`, textContent: "×", onclick: () => { itemsVenta.splice(n, 1); pintarItemsVenta(); } })))));
   function total(reprecio = true) {
-    if (reprecio && preciosDistribuidor()) [...$("#venta-items").rows].forEach((r, i) => (r.querySelectorAll("input")[1].value = itemsVenta[i].precio));
+    if (reprecio && preciosDistribuidor()) [...$("#venta-items").rows].forEach((r, i) => (r.querySelectorAll("input[type=number]")[1].value = itemsVenta[i].precio));
     [...$("#venta-items").rows].forEach((r, i) => (r.querySelector(".sub-item").textContent = plata(itemsVenta[i].precio * itemsVenta[i].cant, usd ? "USD" : "UYU")));
     $("#venta-total").textContent = plata(itemsVenta.reduce((s, i) => s + i.precio * i.cant, 0), usd ? "USD" : "UYU");
   }
@@ -922,7 +923,7 @@ function abrirVenta() {
 for (const b of document.querySelectorAll("[data-nueva-venta]")) b.addEventListener("click", abrirVenta);
 function agregarItem() {
   const p = productoPorNombre(fv.buscar.value);
-  if (!p) { $("#venta-item-error").textContent = fv.buscar.value.trim() ? "Elegí el producto de la lista (hay nombres repetidos, como ANGEL o PIKACHU)." : ""; return; }
+  if (!p) { $("#venta-item-error").textContent = fv.buscar.value.trim() ? "Elegí el producto de la lista (hay nombres repetidos, como ANGEL o PIKACHU), o tocá Artículo libre si no está en el catálogo." : ""; return; }
   // Mientras queden unidades en oferta, van en su propio renglón con el precio de oferta.
   const oferta = quedanEnOferta(p) > suma(itemsVenta.filter((i) => i.id === p.id && i.oferta), (i) => i.cant);
   const ya = itemsVenta.find((i) => i.id === p.id && !!i.oferta === oferta);
@@ -934,11 +935,22 @@ function agregarItem() {
   fv.buscar.focus();
 }
 $("#agregar-item").addEventListener("click", agregarItem);
+// Artículo libre (V1.50): algo que no está en el catálogo, con nombre y precio a mano. Cada toque es un renglón aparte.
+// Al guardar queda con id "libre:<nombre>": no toca stock y en Estadísticas se agrupa por nombre.
+const LIBRE = "libre";
+$("#agregar-libre").addEventListener("click", () => {
+  const t = fv.buscar.value.trim(), nombre = productoPorNombre(t) ? "" : t.slice(0, 120); // lo escrito en el buscador, si no es un producto
+  itemsVenta.push({ id: LIBRE, nombre, cant: 1, precio: 0 });
+  fv.buscar.value = ""; $("#venta-item-error").textContent = "";
+  pintarItemsVenta();
+  const campos = $("#venta-items").lastElementChild.querySelectorAll("input");
+  campos[nombre ? 2 : 0].focus();
+});
 fv.buscar.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); agregarItem(); } });
 // Los precios del catálogo son en pesos: en dólares se ponen a mano.
 fv.moneda.addEventListener("change", () => {
   const usd = fv.moneda.value === "USD";
-  for (const it of itemsVenta) { const p = productoDe(it.id); it.precio = usd ? 0 : (it.oferta && p?.oferta?.precio) || p?.precio || 0; }
+  for (const it of itemsVenta.filter((i) => i.id !== LIBRE)) { const p = productoDe(it.id); it.precio = usd ? 0 : (it.oferta && p?.oferta?.precio) || p?.precio || 0; }
   $("#venta-item-error").textContent = usd && itemsVenta.length ? "Poné los precios en dólares." : "";
   pintarItemsVenta();
 });
@@ -960,10 +972,11 @@ fv.addEventListener("submit", (e) => {
   const error = (t) => { e.preventDefault(); $("#venta-error").textContent = t; };
   if (!fv.cliente.value) return error("Elegí el cliente.");
   if (!itemsVenta.length) return error("Agregá al menos un producto.");
+  if (itemsVenta.some((i) => i.id === LIBRE && !i.nombre.trim())) return error("Poné el nombre del artículo libre.");
   if (itemsVenta.some((i) => !(i.precio > 0))) return error("Hay productos sin precio.");
   if (API && reservado == null) { reservarNumero(); return error("Esperá un segundo: estamos pidiendo el número de venta."); }
   const v = { numero: numeroVenta(), fecha: new Date().toISOString(), origen: "local", cliente: fv.cliente.value, vendedor: fv.vendedor.value,
-    moneda: fv.moneda.value, items: itemsVenta.map((i) => ({ ...i })), pagos: [], estado: 0, sena: true, entrega: fv.entrega.value, nota: fv.nota.value.trim(), canal: fv.canal.value,
+    moneda: fv.moneda.value, items: itemsVenta.map((i) => (i.id === LIBRE ? { ...i, id: `${LIBRE}:${i.nombre.trim()}`, nombre: i.nombre.trim() } : { ...i })), pagos: [], estado: 0, sena: true, entrega: fv.entrega.value, nota: fv.nota.value.trim(), canal: fv.canal.value,
     comision: usuario(fv.vendedor.value)?.comision ?? 0 };
   const pago = Math.round(+fv.pago.value || 0);
   if (pago < 0 || pago > totalVenta(v)) { if (API) reservado = v.numero; else db.ultimo--; return error(`El pago tiene que ser entre 0 y ${plata(totalVenta(v), v.moneda)}.`); }

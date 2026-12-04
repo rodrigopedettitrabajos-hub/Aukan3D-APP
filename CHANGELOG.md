@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.50 · 2026-12-04
+- **Nueva venta, artículo libre:** botón **Artículo libre** al lado de Agregar, para vender algo que no está en el catálogo (por ejemplo un servilletero a $ 125 y un soporte de tacos a $ 80). Se le escribe el nombre, la cantidad y el precio en el momento. Cada toque agrega un renglón aparte, aunque se repita el nombre. Si escribiste el nombre en el buscador antes de tocarlo, ya viene puesto. No descuenta stock; en Estadísticas aparece por su nombre.
+
 ## V1.49 · 2026-12-03
 - **Estadísticas:** las cajas de cada informe vuelven a tener espacio entre sí (en V1.48 quedaban pegadas, por ejemplo en Ventas).
 
