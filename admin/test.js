@@ -282,3 +282,14 @@ console.log("editar pedido ok");
 // V1.63: eliminar pedidos.
 assert.ok(d.pagoMpVivo({ pagos: [{ mp: "123", monto: 100 }] }) && !d.pagoMpVivo({ pagos: [{ mp: "123", monto: 100, devuelto: true }, { medio: "ef", monto: 50 }] }));
 assert.deepStrictEqual(["local", "feria", "web", "distribuidor"].map((origen) => d.devuelveStock({ origen })), [true, true, false, false]);
+
+// V1.69: Ayuda, buscador sin tildes y por tema.
+{
+  const a = require("./ayuda.js");
+  assert.deepStrictEqual(a.buscarAyuda("eliminar MERCADO pago", "").map((x) => x.id), ["eliminar-venta"]);
+  assert.strictEqual(a.buscarAyuda("senal", "Feria")[0].id, "sin-senal"); // sin tilde encuentra "señal"
+  assert.strictEqual(a.buscarAyuda("", "Feria").length, a.AYUDA.filter((x) => x.t === "Feria").length);
+  assert.strictEqual(a.buscarAyuda("xyzzy", "").length, 0);
+  assert.ok(a.AYUDA.every((x) => a.AYUDA_TEMAS.includes(x.t)) && new Set(a.AYUDA.map((x) => x.id)).size === a.AYUDA.length);
+  console.log("ayuda ok");
+}

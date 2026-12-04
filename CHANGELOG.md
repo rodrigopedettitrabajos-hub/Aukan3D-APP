@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.69 · 2026-12-04
+- **Panel, Ayuda:** opción **Ayuda** en el menú (arriba de Modo feria) con una guía corta del panel para el equipo: buscador que filtra mientras escribís (sin importar tildes ni mayúsculas) y marca las palabras, temas (Ventas, Catálogo, Tareas, Gastos, Feria, Entregas, Feedback) y 27 artículos que se abren con dónde está, los pasos, lo que conviene saber y desde qué versión existe. Al pie, **¿No lo encontrás? Mandalo como feedback** abre el panel de feedback con lo buscado ya escrito; cada artículo tiene "¿Le falta algo? Contanos". Los artículos están en `admin/ayuda.js`.
+
 ## V1.68 · 2026-12-04
 - **Feedback, la solución con capturas:** al responder o resolver un ticket se pueden sumar hasta 3 capturas (elegirlas o pegarlas con Ctrl+V), por ejemplo cómo quedó arreglado. Se ven en las respuestas del ticket y se agrandan al tocarlas. Quien mandó el ticket también puede responder con capturas.
 - **Feedback, aviso al equipo:** cuando Rodrigo responde o resuelve un ticket, a quien lo mandó le aparece un número en el botón flotante naranja, un aviso verde arriba del formulario ("Tenés 1 respuesta nueva… Verlas") y "Respuesta nueva" en Enviar feedback. Si el navegador tiene permiso, también llega una notificación ("Tu ticket N° 12 está resuelto. Tocá para ver la solución."). Se revisa cada minuto y el aviso se apaga al abrir el ticket.

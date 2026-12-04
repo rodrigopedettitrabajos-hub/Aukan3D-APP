@@ -936,3 +936,32 @@ legend { padding: 0 6px; font-weight: 600; }
 .tk-hilo .tk-fotos { margin: 8px 0 2px; }
 #tk-sumar { margin-top: 6px; width: max-content; cursor: pointer; }
 #tk-sumar:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+/* Ayuda (V1.69) */
+#v-ayuda { max-width: 880px; }
+#ayuda-q { font-size: 16px; min-height: 52px; }
+.ayuda-temas { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; padding-bottom: 2px; }
+.ayuda-temas .chip { flex: none; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+.ayuda-temas .chip small { color: var(--muted); font-size: 12px; }
+.ayuda-temas .chip[aria-pressed="true"] { background: var(--brand-ink); border-color: var(--brand-ink); color: var(--on-brand); font-weight: 600; }
+.ayuda-temas .chip[aria-pressed="true"] small { color: inherit; }
+.ayuda-lista { display: grid; gap: 10px; margin-top: 8px; }
+.ayuda-art { padding: 0; overflow: hidden; }
+.ayuda-art.abierto { border-color: var(--brand); }
+.ayuda-cab { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px 14px; flex-wrap: wrap; padding: 14px 18px; background: none; border: 0; text-align: left; color: inherit; cursor: pointer; }
+.ayuda-cab:hover { background: var(--soft); }
+.ayuda-cab > span:first-child { display: grid; gap: 2px; flex: 1 1 320px; }
+.ayuda-cab b { font-size: 16px; }
+.ayuda-cab small { color: var(--muted); font-size: 14px; }
+.ayuda-meta { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.ayuda-cuerpo { padding: 0 18px 16px; border-top: 1px solid var(--line); }
+.ayuda-donde { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--brand-soft); }
+.ayuda-donde b { color: var(--brand-ink); }
+.ayuda-cuerpo ol { margin: 14px 0 0; padding-left: 22px; display: grid; gap: 6px; }
+.ayuda-cuerpo ul { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 4px; color: var(--muted); }
+.ayuda-cuerpo ul li::marker { color: #ff8a00; }
+.ayuda-pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding-top: 10px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
+#v-ayuda mark { background: rgb(255 138 0 / .3); color: inherit; border-radius: 3px; }
+.ayuda-fb { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 22px; border-color: rgb(255 138 0 / .55); }
+.ayuda-fb h2 { margin: 0; font-size: 18px; }
+.ayuda-fb .sub { margin: 4px 0 0; }
