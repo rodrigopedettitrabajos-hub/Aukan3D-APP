@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.59 · 2026-12-04
+- **Panel, botón flotante de feedback:** en la computadora, al desplegarlo se cortaba el final del texto ("Reportalo acá"). Ahora entra entero.
+
 ## V1.57 · 2026-12-04
 - **Panel, aviso de feedback para dev:** al lado de la campana, la cuenta dev tiene su propio ícono (globito con "!") con el número de tickets para mirar: los nuevos y los que el equipo respondió después de vos. Al tocarlo se ven en una lista y se abren desde ahí. Se actualiza solo cada minuto y, si el navegador tiene permiso de notificaciones, avisa con una notificación cuando llega algo. Se apaga al responder o cambiar el estado.
 - **Panel, botón flotante de feedback:** un ícono naranja redondo con brillo en la esquina de abajo a la derecha. Al tocarlo se despliega "¿Tenés alguna mejora o bug? Reportalo acá"; tocándolo de nuevo se abre un panel lateral desde la derecha con el formulario: tipo en tarjetas con ícono (Bug o error, Mejora o idea, Otro), qué pasó, capturas y **Enviar**. Se ve en todas las pantallas menos en Modo feria y en Enviar feedback (que ahora muestra lo que mandaste y tiene **+ Reportar algo**). Sin animación si el equipo tiene pedido "reducir movimiento". Reemplaza el acceso del menú.
