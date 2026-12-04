@@ -984,6 +984,8 @@
     <div class="campos">
       <label>Concepto <input name="concepto" required maxlength="80" list="lista-gastos" placeholder="Ej. Filamento PLA"></label>
       <datalist id="lista-gastos"><option>Filamento PLA</option><option>Filamento PETG</option><option>Hilo para crochet</option><option>Luz</option><option>Envíos</option><option>Stand en feria</option><option>Repuestos impresora</option></datalist>
+      <label id="gasto-mat">Material comprado (suma al stock) <select name="material"></select></label>
+      <label id="gasto-cant"><span>Cantidad<span id="gasto-unidad"></span></span> <input name="cantidad" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Ej. 5"></label>
       <label>Fecha <input name="fecha" type="date" required></label>
       <label>Monto <input name="monto" type="number" min="1" step="1" inputmode="numeric" required></label>
       <label>Moneda <select name="moneda"><option value="UYU">Pesos ($)</option><option value="USD">Dólares (USD)</option></select></label>
