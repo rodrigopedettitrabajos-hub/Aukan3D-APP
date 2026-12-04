@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.56">
-  <link rel="stylesheet" href="admin.css?v=1.56">
-  <script src="../tema.js?v=1.56"></script>
+  <link rel="icon" href="../favicon.png?v=1.57">
+  <link rel="stylesheet" href="admin.css?v=1.57">
+  <script src="../tema.js?v=1.57"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -76,7 +76,6 @@
       <a href="#tickets" data-permiso="base" data-solo-servidor hidden>Feedback del equipo <span class="nav-n" id="tickets-n" hidden></span></a>
       <hr class="nav-sep">
       <a href="#feria" class="nav-feria" data-permiso="feria">Modo feria</a>
-      <a href="#feedback" class="nav-feedback" data-solo-servidor hidden>Enviar feedback</a>
       <div class="nav-pie-movil"><button type="button" class="btn chico entorno-btn" data-entorno hidden></button><span class="version" data-version></span><button type="button" class="link salir-movil" data-salir>Cerrar sesión</button></div>
     </nav>
     <div class="side-pie">
@@ -84,17 +83,19 @@
       <a href="../" class="side-link" target="_blank" rel="noopener">Ver la tienda ↗</a>
       <span class="version" data-version></span>
       <button type="button" class="btn chico entorno-btn" data-entorno hidden></button>
+      <button type="button" class="campana campana-movil" data-tk aria-label="Feedback del equipo" aria-expanded="false" aria-controls="notis-tk" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg><b class="campana-n" hidden></b></button>
       <button type="button" class="campana campana-movil" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button>
       <button type="button" class="menu-movil" id="menu-movil" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menú</button>
     </div>
   </aside>
 
   <main>
+    <button type="button" class="fb-flotante" id="fb-flotante" aria-expanded="false" aria-label="¿Tenés alguna mejora o bug?" hidden><span class="fb-texto">¿Tenés alguna mejora o bug? <b>Reportalo acá</b></span><span class="fb-icono"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg></span></button>
     <p class="banda-pruebas" id="banda-pruebas" hidden>Modo pruebas (<span data-version></span>): estás usando la base de pruebas. Nada de esto afecta los datos reales.</p>
     <p class="guardado" id="guardado" role="status" hidden></p>
     <header class="top">
       <p class="crumb">Aukan3D Gestión / <b id="crumb">Panel principal</b></p>
-      <div class="user"><button type="button" class="campana" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button><span class="avatar" aria-hidden="true">A</span><span class="user-nombre"><b>Administrador</b><small id="user-sub">Vista previa con datos de ejemplo</small></span><button type="button" class="btn sec chico" data-salir>Salir</button></div>
+      <div class="user"><button type="button" class="campana" data-tk aria-label="Feedback del equipo" aria-expanded="false" aria-controls="notis-tk" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg><b class="campana-n" hidden></b></button><button type="button" class="campana" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button><span class="avatar" aria-hidden="true">A</span><span class="user-nombre"><b>Administrador</b><small id="user-sub">Vista previa con datos de ejemplo</small></span><button type="button" class="btn sec chico" data-salir>Salir</button></div>
     </header>
 
     <div class="content">
@@ -377,21 +378,8 @@
       </section>
 
       <section id="v-feedback" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Ayuda</p><h1>Enviar feedback</h1><p class="sub">Contanos algo que no anda, una idea para mejorar o cualquier problema del panel o la tienda. Le llega a Rodrigo, que te responde acá.</p></div></div>
-        <form id="f-feedback" class="caja novedad-form" novalidate>
-          <div class="campos">
-            <label>Qué es <select name="tipo"><option value="Error">Algo no anda (error)</option><option value="Mejora">Una idea o mejora</option><option value="Otro">Otro</option></select></label>
-            <label>Contanos qué pasó <textarea name="texto" required maxlength="3000" rows="5" placeholder="Ej. En Nueva venta toco Cobrar y no pasa nada. Me pasó en el celular."></textarea></label>
-          </div>
-          <div>
-            <p class="etiqueta">Capturas (opcional, hasta 3)</p>
-            <p class="sub chico">Elegí imágenes o, en la computadora, pegá una captura con Ctrl+V.</p>
-            <div class="fb-capturas" id="fb-capturas"></div>
-          </div>
-          <p class="error" id="fb-error" aria-live="polite"></p>
-          <div class="botones-fila"><label class="btn sec" id="fb-sumar">Sumar captura<input type="file" id="fb-archivo" accept="image/jpeg,image/png,image/webp" multiple class="sr"></label><button class="btn" type="submit">Enviar</button></div>
-        </form>
-        <h2 class="titulo-seccion">Lo que mandaste</h2>
+        <div class="cabeza"><div><p class="eyebrow">Ayuda</p><h1>Enviar feedback</h1><p class="sub">Lo que mandaste, en qué quedó y lo que te respondió Rodrigo.</p></div>
+          <button class="btn" type="button" data-abrir-feedback>+ Reportar algo</button></div>
         <div id="feedback-lista"><p class="vacio">Cargando…</p></div>
       </section>
 
@@ -671,6 +659,26 @@
     </div>
     <p class="error" id="tarea-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-feedback" class="ventana cajon" aria-labelledby="d-feedback-t">
+  <form method="dialog" id="f-feedback" novalidate>
+    <header><div><h2 id="d-feedback-t">¿Tenés alguna mejora o bug?</h2><p class="sub chico">Reportalo acá: le llega a Rodrigo y te responde en <a href="#feedback" data-ver-feedback>Enviar feedback</a>.</p></div><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <fieldset class="fb-tipos"><legend>¿Qué tipo de mensaje es?</legend>
+      <label><input type="radio" name="tipo" value="Error" checked><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7a3 3 0 0 1 6 0M12 11v9M7 12H3M21 12h-4M7 16l-3 2M17 16l3 2M7.5 9 4 7M16.5 9 20 7"/></svg>Bug o error</label>
+      <label><input type="radio" name="tipo" value="Mejora"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>Mejora o idea</label>
+      <label><input type="radio" name="tipo" value="Otro"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path d="M8.5 10.3h.01M12 10.3h.01M15.5 10.3h.01" stroke-width="2.6" stroke-linecap="round"/></svg>Otro</label>
+    </fieldset>
+    <label>Contanos qué pasó <textarea name="texto" required maxlength="3000" rows="5" placeholder="Ej. En Nueva venta toco Cobrar y no pasa nada. Me pasó en el celular."></textarea></label>
+    <div>
+      <p class="etiqueta">Capturas (opcional, hasta 3)</p>
+      <p class="sub chico">Elegí imágenes o, en la computadora, pegá una captura con Ctrl+V.</p>
+      <div class="fb-capturas" id="fb-capturas"></div>
+      <label class="btn sec chico" id="fb-sumar">Sumar captura<input type="file" id="fb-archivo" accept="image/jpeg,image/png,image/webp" multiple class="sr"></label>
+    </div>
+    <p class="error" id="fb-error" aria-live="polite"></p>
+    <button class="btn fb-enviar" type="submit" value="ok"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></svg>Enviar</button>
   </form>
 </dialog>
 
@@ -1089,14 +1097,19 @@
   <button type="button" class="btn sec chico" id="notis-permiso" hidden>Avisarme aunque el panel esté cerrado</button>
 </div>
 
+<div id="notis-tk" class="notis" role="dialog" aria-label="Feedback del equipo" hidden>
+  <div class="notis-cab"><h2>Feedback del equipo</h2><a href="#tickets" id="notis-tk-todo">Ver todos</a></div>
+  <div id="notis-tk-lista"></div>
+</div>
+
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.56"></script>
-<script src="../productos.js?v=1.56"></script>
-<script src="../catalogo.js?v=1.56"></script>
-<script src="datos.js?v=1.56"></script>
-<script src="excel.js?v=1.56"></script>
-<script src="admin.js?v=1.56"></script>
+<script src="../config.js?v=1.57"></script>
+<script src="../productos.js?v=1.57"></script>
+<script src="../catalogo.js?v=1.57"></script>
+<script src="datos.js?v=1.57"></script>
+<script src="excel.js?v=1.57"></script>
+<script src="admin.js?v=1.57"></script>
 </body>
 </html>

@@ -1545,7 +1545,8 @@ const esDev = (q) => q.permisos.includes("base");
 const tablaTickets = (env) => tabla(baseAjustes(env), "tickets");
 async function listaTickets(env, q) {
   const { results } = await (await tablaTickets(env)).prepare(`SELECT id, fecha, usuario, nombre, base, tipo, texto, estado, actualizado,
-    json_array_length(capturas) AS capturas, json_array_length(comentarios) AS comentarios FROM tickets WHERE ? OR usuario = ? ORDER BY id DESC LIMIT 300`)
+    json_array_length(capturas) AS capturas, json_array_length(comentarios) AS comentarios,
+    json_extract(comentarios, '$[#-1].dev') AS ultimoDev FROM tickets WHERE ? OR usuario = ? ORDER BY id DESC LIMIT 300`)
     .bind(esDev(q) ? 1 : 0, q.usuario).all();
   return json({ ok: true, tickets: results });
 }
