@@ -340,7 +340,7 @@ function avisar(t, deshacer) {
 // --- Navegación ---
 const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", proveedores: "Proveedores", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", gastos: "Gastos", base: "Base de datos", mp: "Mercado Pago",
-  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto", feedback: "Enviar feedback", tickets: "Feedback del equipo" };
+  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto", feedback: "Enviar feedback", tickets: "Feedback del equipo", ayuda: "Ayuda" };
 const PINTAR = {};
 // Grupos del menú: plegados de entrada (menos Ventas); se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
 const ABIERTOS = "aukan_menu_abierto";
@@ -372,7 +372,7 @@ const vistaActual = () => { const h = location.hash.startsWith("#reportes-") ? "
 function mostrarVista() {
   let v = vistaActual();
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
-  if (!puede(v === "panel" || v === "tareas" || v === "feedback" ? "" : v === "tickets" ? "base" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "gastos" ? "reportes" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || (["mp", "accesos", "base", "respaldos", "auditoria", "feedback", "tickets"].includes(v) && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" || v === "feedback" || v === "ayuda" ? "" : v === "tickets" ? "base" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "gastos" ? "reportes" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || (["mp", "accesos", "base", "respaldos", "auditoria", "feedback", "tickets"].includes(v) && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   const aqui = v === "reportes" && informe() !== "resumen" ? "#reportes-" + informe() : "#" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === aqui ? "page" : null;
@@ -388,7 +388,7 @@ function mostrarVista() {
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
 const repintar = () => { const v = vistaActual();
-  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria", "feedback", "tickets"].includes(v) && !document.activeElement?.matches("#v-reparto input, .en-linea")) PINTAR[v]();
+  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria", "feedback", "tickets", "ayuda"].includes(v) && !document.activeElement?.matches("#v-reparto input, .en-linea")) PINTAR[v]();
   pintarCampana(); pintarTareasN(); pintarRepartoN(); };
 
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
@@ -3039,6 +3039,48 @@ document.addEventListener("paste", (e) => { // Ctrl+V con una captura copiada, c
   const files = [...(e.clipboardData?.files || [])], c = $("#d-ticket").open ? CAP.tk : $("#d-feedback").open ? CAP.fb : null;
   if (c && files.length) { e.preventDefault(); sumarCapturas(files, c); }
 });
+// --- Ayuda (V1.69): buscador sobre los artículos de ayuda.js; el pie abre el panel de feedback real ---
+let ayudaTema = "", ayudaAbiertos = new Set();
+function resaltar(texto, q) { // marca las palabras buscadas, sin importar tildes (cada letra normalizada sigue en su lugar)
+  const ts = normalizar(q).split(/\s+/).filter((w) => w.length > 1), letras = [...texto], n = letras.map((c) => normalizar(c)[0] || c).join("");
+  const on = letras.map(() => false);
+  for (const w of ts) for (let i = n.indexOf(w); i > -1; i = n.indexOf(w, i + 1)) on.fill(true, i, i + w.length);
+  const r = []; let i = 0;
+  while (i < letras.length) { let j = i; while (j < letras.length && on[j] === on[i]) j++; const t = letras.slice(i, j).join(""); r.push(on[i] ? el("mark", { textContent: t }) : t); i = j; }
+  return r;
+}
+const abrirFeedbackCon = (texto) => { abrirFeedback(); const t = $("#f-feedback").texto; if (!t.value.trim()) t.value = texto; };
+PINTAR.ayuda = () => {
+  const q = $("#ayuda-q").value.trim(), lista = buscarAyuda(q, ayudaTema), solo = q && lista.length <= 2;
+  $("#ayuda-temas").replaceChildren(...["", ...AYUDA_TEMAS].map((t) => el("button", { type: "button", className: "chip", ariaPressed: String(t === ayudaTema), dataset: { tema: t } },
+    t || "Todos", el("small", { textContent: buscarAyuda(q, t).length }))));
+  $("#ayuda-n").textContent = q ? `${plural(lista.length, "artículo")} para “${q}”` : plural(lista.length, "artículo");
+  if (!lista.length) return $("#ayuda-lista").replaceChildren(el("p", { className: "vacio caja", textContent: `No encontramos “${q}”. Probá con otra palabra o elegí otro tema${API ? ", o mandalo como feedback acá abajo" : ""}.` }));
+  $("#ayuda-lista").replaceChildren(...lista.map((a) => {
+    const abierto = solo || ayudaAbiertos.has(a.id);
+    return el("article", { className: "caja ayuda-art" + (abierto ? " abierto" : "") },
+      el("button", { type: "button", className: "ayuda-cab", ariaExpanded: String(abierto), dataset: { id: a.id } },
+        el("span", {}, el("b", {}, ...resaltar(a.ti, q)), el("small", {}, ...resaltar(a.su, q))),
+        el("span", { className: "ayuda-meta" }, +a.v >= 1.6 ? el("span", { className: "pill e1", textContent: "Nuevo" }) : "", `${a.t} · V${a.v}`)),
+      abierto ? el("div", { className: "ayuda-cuerpo" },
+        el("p", { className: "ayuda-donde" }, el("b", { textContent: "Dónde: " }), ...resaltar(a.d, q)),
+        el("ol", {}, ...a.p.map((x) => el("li", {}, ...resaltar(x, q)))),
+        a.b.length ? el("ul", {}, ...a.b.map((x) => el("li", {}, ...resaltar(x, q)))) : "",
+        el("p", { className: "ayuda-pie" }, `Desde la versión ${a.v}`, API ? el("button", { type: "button", className: "link", textContent: "¿Le falta algo? Contanos", dataset: { falta: a.id } }) : "")) : "");
+  }));
+};
+$("#ayuda-q").addEventListener("input", () => PINTAR.ayuda());
+$("#ayuda-q").addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target.value) { e.target.value = ""; PINTAR.ayuda(); } });
+$("#ayuda-temas").addEventListener("click", (e) => { const b = e.target.closest("[data-tema]"); if (b) { ayudaTema = b.dataset.tema; PINTAR.ayuda(); } });
+$("#ayuda-lista").addEventListener("click", (e) => {
+  const f = e.target.closest("[data-falta]");
+  if (f) return abrirFeedbackCon(`Sobre “${AYUDA.find((a) => a.id === f.dataset.falta).ti}” en la Ayuda: `);
+  const b = e.target.closest("[data-id]"); if (!b) return;
+  if (!ayudaAbiertos.delete(b.dataset.id)) ayudaAbiertos.add(b.dataset.id);
+  PINTAR.ayuda();
+});
+$("#ayuda-fb").addEventListener("click", () => { const q = $("#ayuda-q").value.trim(); abrirFeedbackCon(q ? `Busqué “${q}” en la Ayuda y no lo encontré. ` : ""); });
+
 // Panel lateral de feedback: se abre desde el botón flotante o desde Enviar feedback.
 const abrirFeedback = () => { $("#fb-error").textContent = ""; $("#d-feedback").showModal(); $("#f-feedback").texto.focus(); };
 for (const b of document.querySelectorAll("[data-abrir-feedback]")) b.addEventListener("click", abrirFeedback);

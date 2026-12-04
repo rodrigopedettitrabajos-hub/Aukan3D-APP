@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.68">
-  <link rel="stylesheet" href="admin.css?v=1.68">
-  <script src="../tema.js?v=1.68"></script>
+  <link rel="icon" href="../favicon.png?v=1.69">
+  <link rel="stylesheet" href="admin.css?v=1.69">
+  <script src="../tema.js?v=1.69"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -75,6 +75,7 @@
       <a href="#base" data-permiso="base" data-solo-servidor hidden>Base de datos</a>
       <a href="#tickets" data-permiso="base" data-solo-servidor hidden>Feedback del equipo <span class="nav-n" id="tickets-n" hidden></span></a>
       <hr class="nav-sep">
+      <a href="#ayuda">Ayuda</a>
       <a href="#feria" class="nav-feria" data-permiso="feria">Modo feria</a>
       <div class="nav-pie-movil"><button type="button" class="btn chico entorno-btn" data-entorno hidden></button><span class="version" data-version></span><button type="button" class="link salir-movil" data-salir>Cerrar sesión</button></div>
     </nav>
@@ -379,6 +380,15 @@
           <button class="btn sec" type="button" id="respaldo-ahora">Hacer un respaldo ahora</button></div>
         <div id="respaldos-lista"></div>
         <p class="sub chico">El Excel trae una hoja por cada parte de la base: ventas, clientes, productos, gastos, cajas y demás. Las fotos subidas no van (pesan mucho); las contraseñas y la credencial de Mercado Pago tampoco.</p>
+      </section>
+
+      <section id="v-ayuda" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Guía del panel</p><h1>¿Qué necesitás hacer?</h1><p class="sub">Los pasos de cada cosa y desde qué versión existe. Se busca sin importar tildes ni mayúsculas.</p></div></div>
+        <div class="filtros"><input type="search" id="ayuda-q" placeholder="Buscá: eliminar venta, oferta, PIN, puntos de retiro…" aria-label="Buscar en la ayuda" autocomplete="off"></div>
+        <div class="ayuda-temas" id="ayuda-temas" role="toolbar" aria-label="Temas"></div>
+        <p class="sub chico" id="ayuda-n" aria-live="polite"></p>
+        <div class="ayuda-lista" id="ayuda-lista"></div>
+        <div class="caja ayuda-fb" data-solo-servidor hidden><div><h2>¿No lo encontrás? Mandalo como feedback</h2><p class="sub">Le llega a Rodrigo y te responde en el panel, con capturas si hace falta.</p></div><button class="btn btn-pedido" type="button" id="ayuda-fb">Mandar feedback</button></div>
       </section>
 
       <section id="v-feedback" class="vista" hidden>
@@ -1121,11 +1131,12 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.68"></script>
-<script src="../productos.js?v=1.68"></script>
-<script src="../catalogo.js?v=1.68"></script>
-<script src="datos.js?v=1.68"></script>
-<script src="excel.js?v=1.68"></script>
-<script src="admin.js?v=1.68"></script>
+<script src="../config.js?v=1.69"></script>
+<script src="../productos.js?v=1.69"></script>
+<script src="../catalogo.js?v=1.69"></script>
+<script src="datos.js?v=1.69"></script>
+<script src="excel.js?v=1.69"></script>
+<script src="ayuda.js?v=1.69"></script>
+<script src="admin.js?v=1.69"></script>
 </body>
 </html>
