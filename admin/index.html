@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.62">
-  <link rel="stylesheet" href="admin.css?v=1.62">
-  <script src="../tema.js?v=1.62"></script>
+  <link rel="icon" href="../favicon.png?v=1.64">
+  <link rel="stylesheet" href="admin.css?v=1.64">
+  <script src="../tema.js?v=1.64"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -309,10 +309,14 @@
         <div class="cabeza"><div><p class="eyebrow">Ventas</p><h1>Entregas y envíos</h1><p class="sub">Lo que ve el cliente en la tienda: al elegir la entrega y en las preguntas frecuentes.</p></div></div>
         <form id="f-envios" class="grilla envios-grilla" novalidate>
           <div class="caja campos">
-            <label>Retiro en Montevideo <input name="retiro" maxlength="200" placeholder="Ej.: Tres Cruces o el Centro"></label>
             <label>Agencias para el interior <input name="agencias" maxlength="200" placeholder="Ej.: DAC, UES o Mirtrans"></label>
             <label>Costo del envío <input name="costo" maxlength="200" placeholder="Ej.: lo pagás al retirar"></label>
             <label>Cuánto demora <input name="plazo" maxlength="120" placeholder="Ej.: 1 a 3 días hábiles"></label>
+            <fieldset class="puntos-retiro"><legend>Puntos de retiro</legend>
+              <p class="sub chico">Los que el cliente elige en el carrito con "Retiro coordinado". La tienda los nombra también en "¿Realizan envíos?" y "¿Cómo es la entrega?". Cambiá el nombre para renombrarlo; destildá Activo para que no se ofrezca más. Los pedidos ya hechos conservan el nombre que tenían.</p>
+              <div class="botones"><button class="btn sec chico" type="button" id="punto-nuevo">+ Añadir punto</button></div>
+              <div id="puntos-lista"></div>
+            </fieldset>
             <div class="acciones-form"><button class="btn" type="submit">Guardar</button></div>
           </div>
           <div class="caja">
@@ -725,7 +729,7 @@
       <label>WhatsApp <input name="whatsapp" maxlength="20" inputmode="tel"></label>
       <label class="todo">Correo (opcional) <input name="email" type="email" maxlength="120"></label>
       <label>Entrega <select name="entrega"><option>Retiro coordinado</option><option>Envío por agencia</option><option>En la feria</option></select></label>
-      <label>Dirección o punto de retiro <input name="donde" maxlength="160" placeholder="Ej.: Shopping Tres Cruces"></label>
+      <label>Dirección o punto de retiro <input name="donde" maxlength="160" placeholder="Ej.: Shopping Tres Cruces" list="puntos-retiro"><datalist id="puntos-retiro"></datalist></label>
       <label>Vendedor <select name="vendedor"></select></label>
       <label class="todo">Nota (opcional) <textarea name="nota" maxlength="1000" rows="2"></textarea></label>
       <fieldset class="todo editar-items"><legend>Cantidades</legend><div id="editar-items"></div></fieldset>
@@ -1111,11 +1115,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.62"></script>
-<script src="../productos.js?v=1.62"></script>
-<script src="../catalogo.js?v=1.62"></script>
-<script src="datos.js?v=1.62"></script>
-<script src="excel.js?v=1.62"></script>
-<script src="admin.js?v=1.62"></script>
+<script src="../config.js?v=1.64"></script>
+<script src="../productos.js?v=1.64"></script>
+<script src="../catalogo.js?v=1.64"></script>
+<script src="datos.js?v=1.64"></script>
+<script src="excel.js?v=1.64"></script>
+<script src="admin.js?v=1.64"></script>
 </body>
 </html>

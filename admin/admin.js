@@ -654,6 +654,7 @@ function abrirEditarPedido(v) {
   // Quien no ve los datos de clientes (feria) no ve ni cambia el WhatsApp ni el correo: el servidor los conserva.
   fep.whatsapp.closest("label").hidden = fep.email.closest("label").hidden = !puede("ventas pendientes clientes reportes");
   if (![...fep.entrega.options].some((o) => o.value === tipo)) fep.entrega.append(el("option", { textContent: tipo }));
+  $("#puntos-retiro").replaceChildren(...puntosActivos(puntosGuardados()).map((n) => new Option(n)));
   fep.entrega.value = tipo; fep.donde.value = resto.join(" · "); fep.nota.value = v.nota || "";
   // V1.55: el vendedor se puede corregir (la comisión pasa al nuevo). Una cuenta ligada a un vendedor solo lo cambia si maneja Usuarios y comisiones.
   fep.vendedor.replaceChildren(el("option", { value: "", textContent: "Sin vendedor" }), ...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
@@ -3182,21 +3183,35 @@ PINTAR.mensajes = () => {
   previas.forEach((f) => f());
 };
 // Entregas y envíos: datos públicos para la tienda (los lee /api/tienda). Van en el mismo registro que los datos del negocio.
-const CAMPOS_ENVIO = ["retiro", "agencias", "costo", "plazo"];
+const CAMPOS_ENVIO = ["agencias", "costo", "plazo"]; // "retiro" (texto libre) lo reemplazó la lista de puntos en V1.64
+// Puntos de retiro (V1.64): filas con nombre y "Activo"; se guardan en negocio.puntos y la tienda arma la lista del carrito con los activos.
+const filaPunto = (p = { nombre: "", activo: true }) => el("div", { className: "punto-fila" },
+  el("input", { name: "punto", maxLength: 80, value: p.nombre, placeholder: "Ej.: Shopping Costa Urbana", ariaLabel: "Nombre del punto de retiro" }),
+  el("label", { className: "check" }, el("input", { type: "checkbox", name: "punto-activo", checked: p.activo !== false }), el("span", { textContent: "Activo" })));
+const puntosForm = () => [...$("#puntos-lista").children].map((r) => ({ nombre: r.querySelector("[name=punto]").value.trim(), activo: r.querySelector("[name=punto-activo]").checked }))
+  .filter((p) => p.nombre);
+const puntosGuardados = () => (Array.isArray(negocioGuardado().puntos) ? negocioGuardado().puntos : PUNTOS_RETIRO.map((nombre) => ({ nombre, activo: true })));
+$("#punto-nuevo").addEventListener("click", () => { const r = filaPunto(); $("#puntos-lista").append(r); r.querySelector("input").focus(); });
 function previaEnvios() {
-  const f = $("#f-envios"), t = textosEnvio(Object.fromEntries(CAMPOS_ENVIO.map((k) => [k, f[k].value.trim()])));
+  const f = $("#f-envios"), t = textosEnvio({ ...Object.fromEntries(CAMPOS_ENVIO.map((k) => [k, f[k].value.trim()])), puntos: puntosActivos(puntosForm()) });
   $("#envios-faq").textContent = t.faq; $("#envios-entrega").textContent = t.entrega; $("#envios-info").textContent = t.info || "(sin datos: no se muestra nada)";
 }
 PINTAR.envios = () => {
   const f = $("#f-envios"), n = negocioGuardado();
   for (const k of CAMPOS_ENVIO) f[k].value = n[k] || "";
+  $("#puntos-lista").replaceChildren(...puntosGuardados().map(filaPunto));
+  $("#punto-nuevo").disabled = API && !servidorMensajes;
   f.querySelector("button[type=submit]").disabled = API && !servidorMensajes;
   previaEnvios();
 };
 $("#f-envios").addEventListener("input", previaEnvios);
 $("#f-envios").addEventListener("submit", (e) => {
   e.preventDefault();
-  const f = e.target, doc = { ...negocioGuardado(), ...Object.fromEntries(CAMPOS_ENVIO.map((k) => [k, f[k].value.trim()])) };
+  const f = e.target, puntos = puntosForm();
+  if (!puntos.some((p) => p.activo)) return avisar("Dejá al menos un punto de retiro activo.");
+  const repetido = puntos.find((p, i) => puntos.findIndex((q) => normalizar(q.nombre) === normalizar(p.nombre)) !== i);
+  if (repetido) return avisar(`El punto "${repetido.nombre}" está dos veces.`);
+  const doc = { ...negocioGuardado(), ...Object.fromEntries(CAMPOS_ENVIO.map((k) => [k, f[k].value.trim()])), puntos: puntos.slice(0, 30) };
   const i = db.mensajes.findIndex((x) => x.id === "negocio");
   if (i < 0) db.mensajes.push(doc); else db.mensajes[i] = doc;
   guardar(); avisar("Guardado. La tienda lo muestra en un minuto.");

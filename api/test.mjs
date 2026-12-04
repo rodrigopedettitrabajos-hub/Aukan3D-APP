@@ -388,7 +388,11 @@ assert.strictEqual((await pedir("/api/admin/lote", { token: lf.token, body: { se
 // Datos públicos para la tienda: solo los campos de envío y negocio.
 await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "negocio", data: { id: "negocio", agencias: "DAC", costo: "Lo pagás al retirar", secreto: "no" } }] } });
 const ti = (await pedir("/api/tienda")).j;
-assert.ok(ti.ok && ti.agencias === "DAC" && ti.costo === "Lo pagás al retirar" && !("secreto" in ti), JSON.stringify(ti));
+assert.ok(ti.ok && ti.agencias === "DAC" && ti.costo === "Lo pagás al retirar" && !("secreto" in ti) && !("puntos" in ti), JSON.stringify(ti));
+// Puntos de retiro (V1.64): la tienda recibe solo los nombres de los activos.
+await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "negocio", data: { id: "negocio", agencias: "DAC", costo: "Lo pagás al retirar",
+  puntos: [{ nombre: "Shopping Tres Cruces", activo: true }, { nombre: "Nuevocentro", activo: false }, { nombre: "Costa Urbana" }, { nombre: "" }] } }] } });
+assert.deepStrictEqual((await pedir("/api/tienda")).j.puntos, ["Shopping Tres Cruces", "Costa Urbana"]);
 assert.ok(Array.isArray(ti.populares) && ti.populares.every((id) => typeof id === "string" && id !== "descuento"), "populares: solo ids, sin el renglón de descuento");
 // Visitas: la tienda suma contadores por día (sin datos de la persona); el panel los lee con el permiso Estadísticas.
 const hoyV = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);

@@ -2,6 +2,12 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.64 · 2026-12-04
+- **Puntos de retiro editables:** en el panel, **Entregas y envíos** tiene la lista de puntos de retiro. Se pueden añadir puntos nuevos, renombrarlos (cambiando el nombre) y desactivarlos (destildando Activo). Tiene que quedar al menos uno activo. Los pedidos ya hechos conservan el nombre que tenían.
+- **Tienda:** el carrito ofrece los puntos activos que se cargaron en el panel (sin lista guardada siguen los tres shoppings de siempre) y los nombra en "¿Realizan envíos?" y en la ayuda "¿Cómo es la entrega?".
+- **Entregas y envíos:** sale el campo de texto "Retiro en Montevideo"; ahora lo dice la lista de puntos (si había un texto ahí, como "Plaza Colon", conviene cargarlo como punto).
+- **Editar pedido:** el campo "Dirección o punto de retiro" sugiere los puntos activos.
+
 ## V1.62 · 2026-12-04
 - **Panel, botones de alta:** **+ Nueva venta** sigue en azul y **+ Nuevo pedido** pasa a naranja lleno, así se distinguen de un vistazo (en Ventas y pedidos y en el Panel principal).
 

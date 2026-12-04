@@ -212,7 +212,8 @@ const PUBLICOS = ["negocio", "direccion", "horario", "redes", "agencias", "costo
 async function datosTienda(env, url) {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'mensajes' AND id = 'negocio'").first();
   const d = r ? JSON.parse(r.data) : {};
-  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env), populares: await productosPopulares(env), eventos: await eventosPublicos(env, url) },
+  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env), populares: await productosPopulares(env), eventos: await eventosPublicos(env, url),
+    ...(Array.isArray(d.puntos) ? { puntos: d.puntos.filter((x) => x && x.activo !== false && x.nombre).slice(0, 30).map((x) => limpio(x.nombre, 80)) } : {}) },
     200, { "Cache-Control": "public, max-age=60" });
 }
 // Eventos que se cargan en el panel. Los ocultos van solo con el nombre, para tapar uno de igual nombre en config.js.

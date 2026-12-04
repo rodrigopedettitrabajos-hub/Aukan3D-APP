@@ -226,7 +226,7 @@ tr.clic:focus-visible { outline-offset: -3px; }
 .campos .todo { grid-column: 1 / -1; }
 label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
 label select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
-label input, label select, .agregar-item input { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 8px 12px; color: var(--ink); font-size: 16px; }
+label input, label select, .agregar-item input, .punto-fila input[name=punto] { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 8px 12px; color: var(--ink); font-size: 16px; }
 label.check { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 label.check input { min-height: 0; width: 20px; height: 20px; accent-color: var(--brand-ink); }
 .campo-solo { display: grid; }
@@ -590,6 +590,11 @@ legend { padding: 0 6px; font-weight: 600; }
 .envios-grilla { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
 .envios-grilla .campos { display: grid; gap: 12px; }
 .envios-grilla h2 { margin: 0 0 8px; font-size: 18px; }
+.puntos-retiro { display: grid; gap: 10px; }
+.puntos-retiro .sub { margin: 0; }
+#puntos-lista { display: grid; gap: 8px; }
+.punto-fila { display: flex; gap: 12px; align-items: center; }
+.punto-fila input[name=punto] { flex: 1; min-width: 0; }
 .previa-tienda { margin: 2px 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 14px; }
 @media (max-width: 800px) { .envios-grilla { grid-template-columns: 1fr; } }
 
