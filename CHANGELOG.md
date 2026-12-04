@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.50 · 2026-12-04
+- **Panel, renombrar subcategorías:** en Productos > Categorías, debajo de cada categoría se listan sus subcategorías (por ejemplo, los personajes de Crochet), cada una con **Renombrar**. Todos los productos de esa subcategoría pasan al nombre nuevo, y la tienda lo muestra así en el menú. Si el nombre ya existe en esa categoría ("pokemon" = Pokémon), se juntan. Se puede deshacer.
+
 ## V1.49 · 2026-12-03
 - **Estadísticas:** las cajas de cada informe vuelven a tener espacio entre sí (en V1.48 quedaban pegadas, por ejemplo en Ventas).
 

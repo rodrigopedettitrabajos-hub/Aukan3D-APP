@@ -2326,10 +2326,13 @@ function pintarCategorias() {
   const fila = (nombre, n, ...acciones) => el("li", { className: "cat-fila" }, el("span", {}, nombre, el("small", { textContent: plural(n, "producto", "productos") })), el("span", { className: "acciones-cat" }, ...acciones));
   $("#cat-lista").replaceChildren(el("ul", { className: "cat-filas" },
     ...(sin ? [fila(el("b", { className: "rojo", textContent: "Sin categoría" }), sin, el("span", { className: "sub chico", textContent: "Tocá \"Agregar productos\" en la categoría que les corresponde." }))] : []),
-    ...cats().map((c) => fila(el("b", { textContent: c }), conteo(c),
+    ...cats().flatMap((c) => [fila(el("b", { textContent: c }), conteo(c),
       el("button", { type: "button", className: "btn sec chico", textContent: "Agregar productos", ariaLabel: `Agregar productos a ${c}`, onclick: () => editarCategoria("agregar", c) }),
       el("button", { type: "button", className: "btn sec chico", textContent: "Renombrar", ariaLabel: `Renombrar ${c}`, onclick: () => editarCategoria("renombrar", c) }),
-      fotoMenu(c)))));
+      fotoMenu(c)),
+    // Subcategorías debajo de su categoría, cada una con su Renombrar.
+    ...subsDe(c).map((s) => el("li", { className: "cat-fila cat-sub" }, el("span", {}, s, el("small", { textContent: plural(db.productos.filter((p) => vivo(p) && p.categoria === c && p.subcategoria === s).length, "producto", "productos") })),
+      el("span", { className: "acciones-cat" }, el("button", { type: "button", className: "btn sec chico", textContent: "Renombrar", ariaLabel: `Renombrar ${s} de ${c}`, onclick: () => editarCategoria("renombrar-sub", c, s) }))))])));
 }
 // Foto que muestra la tienda al señalar la categoría en el menú. Sin elegir, la del primer producto con foto.
 function fotoMenu(c) {
@@ -2350,19 +2353,21 @@ function pasoCategorias(editar) {
   $("#cat-error").textContent = "";
   if (!editar) { catModo = null; elegidosCat.clear(); $("#d-categorias-t").textContent = "Categorías"; pintarCategorias(); }
 }
-function editarCategoria(tipo, cat = "") {
-  catModo = { tipo, cat }; elegidosCat.clear();
-  fcat.nombre.value = tipo === "renombrar" ? cat : ""; fcat.q.value = "";
+function editarCategoria(tipo, cat = "", sub = "") {
+  catModo = { tipo, cat, sub }; elegidosCat.clear();
+  const renombra = tipo.startsWith("renombrar");
+  fcat.nombre.value = renombra ? sub || cat : ""; fcat.q.value = "";
   fcat.soloSin.checked = db.productos.some(sinCategoria);
   $("#cat-nombre-l").hidden = tipo === "agregar";
-  $("#cat-elegir").hidden = tipo === "renombrar";
-  $("#d-categorias-t").textContent = { nueva: "Nueva categoría", agregar: `Agregar productos a ${cat}`, renombrar: `Renombrar ${cat}` }[tipo];
-  $("#cat-aplicar").textContent = tipo === "renombrar" ? "Renombrar" : "Guardar";
+  $("#cat-nombre-l").firstChild.textContent = sub ? "Nombre de la subcategoría " : "Nombre de la categoría ";
+  $("#cat-elegir").hidden = renombra;
+  $("#d-categorias-t").textContent = { nueva: "Nueva categoría", agregar: `Agregar productos a ${cat}`, renombrar: `Renombrar ${cat}`, "renombrar-sub": `Renombrar ${sub} (${cat})` }[tipo];
+  $("#cat-aplicar").textContent = renombra ? "Renombrar" : "Guardar";
   pasoCategorias(true); productosCategoria();
   (tipo === "agregar" ? fcat.q : fcat.nombre).focus();
 }
 function productosCategoria() {
-  if (!catModo || catModo.tipo === "renombrar") return;
+  if (!catModo || catModo.tipo.startsWith("renombrar")) return;
   const q = normalizar(fcat.q.value.trim());
   const lista = db.productos.filter((p) => vivo(p) && p.categoria !== catModo.cat && (!fcat.soloSin.checked || sinCategoria(p)) && (!q || normalizar(`${p.nombre} ${p.subcategoria} ${p.id}`).includes(q)))
     .sort((a, b) => sinCategoria(b) - sinCategoria(a) || a.nombre.localeCompare(b.nombre));
@@ -2387,6 +2392,14 @@ fcat.addEventListener("submit", (e) => {
   const error = (t) => { $("#cat-error").textContent = t; };
   const nombre = capital(fcat.nombre.value.replace(/\s+/g, " ").trim()), { tipo, cat } = catModo, existente = mismaCategoria(nombre);
   const elegidos = db.productos.filter((p) => elegidosCat.has(p.id) && vivo(p));
+  if (tipo === "renombrar-sub") {
+    const { sub } = catModo, igual = subsDe(cat).find((s) => normalizar(s) === normalizar(nombre)); // "pokemon" = Pokémon, que ya existe: se juntan
+    if (!nombre) return error("Poné el nombre de la subcategoría.");
+    if (nombre === sub) return error("Escribí un nombre distinto.");
+    const junta = igual && igual !== sub, destino = junta ? igual : nombre;
+    moverCategoria(db.productos.filter((p) => vivo(p) && p.categoria === cat && p.subcategoria === sub), cat, destino, junta ? `Juntamos ${sub} con ${destino}.` : `${sub} ahora se llama ${destino}.`);
+    return $("#d-categorias").close();
+  }
   if (tipo !== "agregar" && !nombre) return error("Poné el nombre de la categoría.");
   if (tipo === "nueva" && existente) return error(`Ya existe "${existente}". Volvé y tocá "Agregar productos" en esa.`);
   if (tipo !== "renombrar" && !elegidos.length) return error(tipo === "nueva" ? "Elegí al menos un producto: la categoría existe mientras tenga productos." : "Elegí al menos un producto.");

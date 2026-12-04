@@ -743,6 +743,8 @@ legend { padding: 0 6px; font-weight: 600; }
 .cat-filas { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
 .cat-fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 10px 14px; }
 .cat-fila + .cat-fila { border-top: 1px solid var(--line); }
+.cat-sub { padding-left: 34px; }
+.cat-sub > span:first-child::before { content: "↳ "; color: var(--muted); }
 .cat-fila small { display: block; color: var(--muted); font-size: 12px; }
 .cat-fila .sub.chico { max-width: 260px; }
 .filtros.cat-filtros { margin-bottom: 8px; }
