@@ -666,7 +666,8 @@
     <header><h2 id="d-tarea-t">Nueva tarea</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
     <div class="campos">
       <label>Qué hay que hacer <input name="titulo" required maxlength="100" placeholder="Ej. Imprimir 3 llaveros de Pikachu"></label>
-      <label>Tipo <select name="tipo"><option>Impresión</option><option>Enviar modelo</option><option>Otro</option></select></label>
+      <label>Tipo <select name="tipo"></select></label>
+      <label id="tarea-tipo-nuevo" hidden>Nombre del tipo nuevo <input name="tipoNuevo" maxlength="40" placeholder="Ej. Pintar"></label>
       <label>Para cuándo (opcional) <input name="para" type="date"></label>
       <label>Cliente (opcional) <select name="cliente"></select></label>
       <label>Detalle (opcional) <input name="detalle" maxlength="300" placeholder="Color, medidas…"></label>

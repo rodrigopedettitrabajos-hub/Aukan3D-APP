@@ -1424,15 +1424,22 @@ function abrirTarea(t = null) {
   // Quien no ve Clientes no tiene la lista: se conserva el que ya tenía la tarea.
   const guardado = t?.cliente && !clientes.some((c) => c.id === t.cliente) ? [el("option", { value: t.cliente, textContent: "El cliente que ya tenía" })] : [];
   f.cliente.replaceChildren(el("option", { value: "", textContent: "Sin cliente" }), ...guardado, ...clientes.map((c) => el("option", { value: c.id, textContent: c.nombre })));
+  // V1.71: los tipos son los de siempre más los que ya se usaron; "+ Tipo nuevo…" deja escribir uno y desde ahí queda en la lista.
+  const tipos = [...new Set(["Impresión", "Enviar modelo", "Otro", ...db.tareas.filter((x) => !x._borrado && x.tipo).map((x) => x.tipo)])];
+  f.tipo.replaceChildren(...tipos.map((x) => el("option", { value: x, textContent: x })), el("option", { value: "__nuevo", textContent: "+ Tipo nuevo…" }));
+  $("#tarea-tipo-nuevo").hidden = true;
   if (t) for (const k of ["titulo", "tipo", "para", "detalle", "cliente"]) f[k].value = t[k] || "";
   $("#d-tarea").showModal();
 }
 $("#nueva-tarea").addEventListener("click", () => abrirTarea());
+$("#f-tarea").tipo.addEventListener("change", (e) => { const nuevo = e.target.value === "__nuevo"; $("#tarea-tipo-nuevo").hidden = !nuevo; if (nuevo) $("#f-tarea").tipoNuevo.focus(); });
 $("#f-tarea").addEventListener("submit", (e) => {
   if (e.submitter?.value !== "ok") return;
   const f = e.target, titulo = f.titulo.value.trim();
   if (!titulo) { e.preventDefault(); $("#tarea-error").textContent = "Escribí qué hay que hacer."; return; }
-  const datos = { titulo, tipo: f.tipo.value, para: f.para.value, detalle: f.detalle.value.trim(), cliente: f.cliente.value };
+  const tipo = f.tipo.value === "__nuevo" ? f.tipoNuevo.value.trim() : f.tipo.value;
+  if (!tipo) { e.preventDefault(); $("#tarea-error").textContent = "Escribí el nombre del tipo nuevo."; f.tipoNuevo.focus(); return; }
+  const datos = { titulo, tipo, para: f.para.value, detalle: f.detalle.value.trim(), cliente: f.cliente.value };
   if (tareaEdit) Object.assign(tareaEdit, datos);
   else db.tareas.push({ id: "t" + Date.now().toString(36), ...datos, creadaPor: cuentaActual().nombre, creada: new Date().toISOString(), hecha: null });
   guardar(); PINTAR.tareas();
