@@ -1543,6 +1543,8 @@ async function verAuditoria(env, url, q) {
 const TIPOS_TICKET = ["Mejora", "Error", "Otro"], ESTADOS_TICKET = ["nuevo", "curso", "resuelto"];
 const MAX_CAPTURAS = 3, MAX_CAPTURA = 450_000; // el panel las achica a ~300 KB en WebP; 3 entran holgadas en una fila de D1 (2 MB)
 const esDev = (q) => q.permisos.includes("base");
+const capturasOk = (l) => l.length <= MAX_CAPTURAS && l.every((c) => typeof c === "string" && c.length <= MAX_CAPTURA && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(c));
+const MAX_FILA_TICKET = 1_900_000; // D1: hasta 2 MB por fila; el ticket guarda sus capturas y las de las respuestas
 const tablaTickets = (env) => tabla(baseAjustes(env), "tickets");
 async function listaTickets(env, q) {
   const { results } = await (await tablaTickets(env)).prepare(`SELECT id, fecha, usuario, nombre, base, tipo, texto, estado, actualizado,
@@ -1564,26 +1566,29 @@ async function nuevoTicket(req, env, q) {
   try { b = await leerJson(req); } catch { return json({ ok: false, error: "invalido" }, 400); }
   const texto = limpio(b.texto, 3000), capturas = Array.isArray(b.capturas) ? b.capturas : [];
   if (!TIPOS_TICKET.includes(b.tipo) || !texto) return json({ ok: false, error: "invalido" }, 400);
-  if (capturas.length > MAX_CAPTURAS || !capturas.every((c) => typeof c === "string" && c.length <= MAX_CAPTURA && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(c)))
-    return json({ ok: false, error: "capturas" }, 400);
+  if (!capturasOk(capturas)) return json({ ok: false, error: "capturas" }, 400);
   if (!(await pasaLimite({ DB: baseAjustes(env) }, "ticket:" + q.usuario, 20, 3600_000))) return json({ ok: false, error: "limite" }, 429);
   const ahora = Date.now();
   const r = await (await tablaTickets(env)).prepare(`INSERT INTO tickets (fecha, usuario, nombre, base, tipo, texto, estado, capturas, comentarios, actualizado)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'nuevo', ?7, '[]', ?1) RETURNING id`).bind(ahora, q.usuario, limpio(q.nombre, 60), entornoAqui(env), b.tipo, texto, JSON.stringify(capturas)).first();
   return json({ ok: true, id: r.id });
 }
-// Comentario (quien lo mandó o dev) y estado (solo dev). Cada cambio de estado queda en los comentarios, como historia del ticket.
+// Comentario (quien lo mandó o dev), con capturas opcionales (la solución, por ejemplo), y estado (solo dev).
+// Cada cambio de estado queda en los comentarios, como historia del ticket.
 async function cambiarTicket(req, env, q) {
   let b;
-  try { b = await leerJson(req, 10_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  try { b = await leerJson(req, 1_500_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const capturas = Array.isArray(b.capturas) ? b.capturas : [];
+  if (!capturasOk(capturas)) return json({ ok: false, error: "capturas" }, 400);
   const t = await ticketDe(env, q, Number(b.id) || 0);
   if (!t) return json({ ok: false, error: "no existe" }, 404);
   const texto = limpio(b.comentario, 2000), estado = b.estado && b.estado !== t.estado ? b.estado : "";
   if (estado && (!esDev(q) || !ESTADOS_TICKET.includes(estado))) return json({ ok: false, error: "permiso" }, 403);
-  if (!texto && !estado) return json({ ok: false, error: "invalido" }, 400);
+  if (!texto && !estado && !capturas.length) return json({ ok: false, error: "invalido" }, 400);
   if (t.comentarios.length >= 100) return json({ ok: false, error: "limite" }, 429);
   const ahora = Date.now();
-  t.comentarios.push({ fecha: ahora, usuario: q.usuario, nombre: limpio(q.nombre, 60), dev: esDev(q), texto, ...(estado ? { estado } : {}) });
+  t.comentarios.push({ fecha: ahora, usuario: q.usuario, nombre: limpio(q.nombre, 60), dev: esDev(q), texto, ...(estado ? { estado } : {}), ...(capturas.length ? { capturas } : {}) });
+  if (JSON.stringify(t.capturas).length + JSON.stringify(t.comentarios).length > MAX_FILA_TICKET) return json({ ok: false, error: "grande" }, 413);
   await baseAjustes(env).prepare("UPDATE tickets SET estado = ?, comentarios = ?, actualizado = ? WHERE id = ?").bind(estado || t.estado, JSON.stringify(t.comentarios), ahora, t.id).run();
   return json({ ok: true, ticket: { ...t, estado: estado || t.estado, actualizado: ahora } });
 }

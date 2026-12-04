@@ -90,8 +90,7 @@ function mostrarApp() {
   if (ok) mostrarVista(); else $("#f-login").usuario.focus();
   if (ok && c.cambiarClave && !$("#d-mi-clave").open) $("#d-mi-clave").showModal(); // clave temporal: hay que cambiarla antes de seguir
   if (ok) suscribirPanel();
-  if (ok && API && puede("base")) traerTickets(); // ícono y número de tickets de dev
-  else if (ok && API) pintarTicketsN(); // otra cuenta en la misma pestaña: sin el ícono de dev
+  if (ok && API) traerTickets(); // dev: ícono de tickets; el resto: respuestas nuevas en el botón flotante
 }
 $("#f-login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -2937,25 +2936,35 @@ $("#aud-excel").addEventListener("click", () => bajarArchivo(crearXlsx([["Fecha 
 const ESTADO_TK = { nuevo: ["Nuevo", "e0"], curso: ["En curso", "e1"], resuelto: ["Resuelto", "e3"] };
 const pillTk = (e) => el("span", { className: "pill " + ESTADO_TK[e][1], textContent: ESTADO_TK[e][0] });
 const MAX_CAPTURAS = 3;
-let tickets = null, fbCapturas = [], tkAbierto = null;
+let tickets = null, tkAbierto = null;
 async function traerTickets() {
   try { tickets = (await llamar("/api/admin/tickets")).tickets; } catch { /* queda la lista anterior; cada pantalla avisa si no hay */ }
   pintarTicketsN();
 }
 // Para dev: sin ninguna respuesta todavía (y sin resolver), o donde lo último lo escribió quien lo mandó. Se apaga al responder o cambiar el estado.
 const esperanDev = () => (tickets || []).filter((t) => t.ultimoDev === 0 || (t.ultimoDev == null && t.estado !== "resuelto"));
+// Para el equipo: tickets propios donde lo último lo escribió dev y todavía no se abrió en este navegador (V1.68).
+const claveVistosTk = () => "aukan_tk_vistos_" + (cuentaActual().usuario || "");
+const vistosTk = () => { try { return JSON.parse(leerLocal(claveVistosTk()) || "{}"); } catch { return {}; } };
+function marcarVistoTk(t) { const v = vistosTk(); v[t.id] = t.comentarios.length; try { localStorage.setItem(claveVistosTk(), JSON.stringify(v)); } catch { /* sin almacenamiento */ } }
+const respuestasNuevas = () => { const yo = cuentaActual().usuario, v = vistosTk(); return (tickets || []).filter((t) => t.usuario === yo && t.ultimoDev === 1 && t.comentarios > (v[t.id] || 0)); };
 let avisadosTk = null; // ids ya avisados con notificación (null: primera carga, no avisa lo viejo)
 function pintarTicketsN() {
-  const dev = !!API && conSesion() && puede("base"), lista = dev ? esperanDev() : [], n = lista.length;
-  $("#tickets-n").hidden = !n; $("#tickets-n").textContent = String(n);
+  const con = !!API && conSesion(), dev = con && puede("base"), lista = !con ? [] : dev ? esperanDev() : respuestasNuevas(), n = lista.length;
+  $("#tickets-n").hidden = !dev || !n; $("#tickets-n").textContent = String(n);
   for (const b of document.querySelectorAll("[data-tk]")) {
     b.hidden = !dev;
     const i = b.querySelector(".campana-n"); i.hidden = !n; i.textContent = n > 99 ? "99+" : String(n);
     b.ariaLabel = n ? `Feedback del equipo: ${n} para mirar` : "Feedback del equipo: nada nuevo";
   }
-  if (dev && tickets) {
+  const fbN = dev ? 0 : n; // el equipo ve sus respuestas nuevas en el botón flotante
+  $("#fb-n").hidden = !fbN; $("#fb-n").textContent = String(fbN);
+  $("#fb-nuevas").hidden = !fbN;
+  $("#fb-nuevas-t").textContent = fbN === 1 ? "Tenés 1 respuesta nueva a lo que mandaste." : `Tenés ${fbN} respuestas nuevas a lo que mandaste.`;
+  if (con && tickets) {
     const clave = (t) => `${t.id}-${t.comentarios}`;
-    if (avisadosTk) for (const t of lista) if (!avisadosTk.has(clave(t))) notificar(t.comentarios ? `${t.nombre} sumó algo al ticket N° ${t.id}` : `Feedback nuevo de ${t.nombre}: ${corto(t.texto, 70)}`, "tk-" + t.id);
+    if (avisadosTk) for (const t of lista) if (!avisadosTk.has(clave(t))) notificar(!dev ? (t.estado === "resuelto" ? `Tu ticket N° ${t.id} está resuelto. Tocá para ver la solución.` : `Te respondieron el ticket N° ${t.id}.`)
+      : t.comentarios ? `${t.nombre} sumó algo al ticket N° ${t.id}` : `Feedback nuevo de ${t.nombre}: ${corto(t.texto, 70)}`, "tk-" + t.id);
     avisadosTk = new Set(lista.map(clave));
   }
   if ($("#notis-tk").hidden) return;
@@ -2981,14 +2990,14 @@ $("#fb-flotante").addEventListener("click", (e) => {
   fbAbierto(false); abrirFeedback();
 });
 document.addEventListener("click", () => { if ($("#fb-flotante").ariaExpanded === "true") fbAbierto(false); });
-setInterval(() => { if (API && conSesion() && puede("base")) traerTickets(); }, 60000);
+setInterval(() => { if (API && conSesion()) traerTickets(); }, 60000);
 const corto = (t, n = 110) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
 function tablaTickets(lista, conAutor, vacio) {
   return tabla(["N°", "Fecha", ...(conAutor ? ["De"] : []), "Tipo", "Qué pasó", "Estado"], lista.map((t) => el("tr", {},
     td(String(t.id), "num"), el("td", {}, new Date(t.fecha).toLocaleDateString("es-UY"), el("small", { textContent: new Date(t.fecha).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" }) })), ...(conAutor ? [td(t.nombre)] : []), td(t.tipo),
     el("td", {}, el("button", { type: "button", className: "link tk-texto", textContent: corto(t.texto), onclick: () => abrirTicket(t.id) }),
       el("small", { textContent: [t.capturas && plural(t.capturas, "captura"), t.comentarios && plural(t.comentarios, "respuesta"), t.base === "pruebas" && "desde pruebas"].filter(Boolean).join(" · ") })),
-    el("td", {}, pillTk(t.estado)))), vacio, "t-tickets");
+    el("td", {}, pillTk(t.estado), ...(!conAutor && respuestasNuevas().includes(t) ? [el("small", { className: "tk-nueva", textContent: "Respuesta nueva" })] : [])))), vacio, "t-tickets");
 }
 const sinTickets = (caja) => $(caja).replaceChildren(el("p", { className: "vacio caja", textContent: "No pudimos traer los tickets. Probá de nuevo." }));
 PINTAR.feedback = async () => {
@@ -3005,32 +3014,35 @@ function pintarListaTickets() {
 }
 for (const id of ["#tk-estado", "#tk-tipo"]) $(id).addEventListener("change", pintarListaTickets);
 // Capturas: se achican como las fotos de productos, pero sin recortar y más grandes (1600 px), para que se lea el texto.
-async function sumarCapturas(files) {
-  $("#fb-error").textContent = "";
+// fb: las del reporte nuevo; tk: las de una respuesta (la solución con un ejemplo visual, V1.68).
+const CAP = { fb: { lista: [], caja: "#fb-capturas", sumar: "#fb-sumar", error: "#fb-error" }, tk: { lista: [], caja: "#tk-capturas", sumar: "#tk-sumar", error: "#ticket-error" } };
+async function sumarCapturas(files, c) {
+  $(c.error).textContent = "";
   for (const f of [...files].filter((x) => /^image\/(jpeg|png|webp)$/.test(x.type))) {
-    if (fbCapturas.length >= MAX_CAPTURAS) { $("#fb-error").textContent = `Hasta ${MAX_CAPTURAS} capturas por envío.`; break; }
+    if (c.lista.length >= MAX_CAPTURAS) { $(c.error).textContent = `Hasta ${MAX_CAPTURAS} capturas por envío.`; break; }
     try {
       let u = await optimizarFoto(f, 1600, 300, "libre");
       if (u.length > 440_000) u = await optimizarFoto(f, 1100, 300, "libre"); // el servidor acepta hasta ~330 KB por captura
-      fbCapturas.push(u);
-    } catch { $("#fb-error").textContent = "No pudimos leer esa imagen. Probá con otra."; }
+      c.lista.push(u);
+    } catch { $(c.error).textContent = "No pudimos leer esa imagen. Probá con otra."; }
   }
-  pintarCapturas();
+  pintarCapturas(c);
 }
-function pintarCapturas() {
-  $("#fb-capturas").replaceChildren(...fbCapturas.map((u, i) => el("figure", { className: "fb-captura" }, el("img", { src: u, alt: `Captura ${i + 1}` }),
-    el("button", { type: "button", className: "x", ariaLabel: `Quitar la captura ${i + 1}`, textContent: "×", onclick: () => { fbCapturas.splice(i, 1); pintarCapturas(); } }))));
-  $("#fb-sumar").hidden = fbCapturas.length >= MAX_CAPTURAS;
+function pintarCapturas(c) {
+  $(c.caja).replaceChildren(...c.lista.map((u, i) => el("figure", { className: "fb-captura" }, el("img", { src: u, alt: `Captura ${i + 1}` }),
+    el("button", { type: "button", className: "x", ariaLabel: `Quitar la captura ${i + 1}`, textContent: "×", onclick: () => { c.lista.splice(i, 1); pintarCapturas(c); } }))));
+  $(c.sumar).hidden = c.lista.length >= MAX_CAPTURAS;
 }
-$("#fb-archivo").addEventListener("change", (e) => { sumarCapturas(e.target.files); e.target.value = ""; });
-document.addEventListener("paste", (e) => { // Ctrl+V con una captura copiada, con el panel de feedback abierto
-  const files = [...(e.clipboardData?.files || [])];
-  if ($("#d-feedback").open && files.length) { e.preventDefault(); sumarCapturas(files); }
+$("#fb-archivo").addEventListener("change", (e) => { sumarCapturas(e.target.files, CAP.fb); e.target.value = ""; });
+$("#tk-archivo").addEventListener("change", (e) => { sumarCapturas(e.target.files, CAP.tk); e.target.value = ""; });
+document.addEventListener("paste", (e) => { // Ctrl+V con una captura copiada, con el panel de feedback o un ticket abierto
+  const files = [...(e.clipboardData?.files || [])], c = $("#d-ticket").open ? CAP.tk : $("#d-feedback").open ? CAP.fb : null;
+  if (c && files.length) { e.preventDefault(); sumarCapturas(files, c); }
 });
 // Panel lateral de feedback: se abre desde el botón flotante o desde Enviar feedback.
 const abrirFeedback = () => { $("#fb-error").textContent = ""; $("#d-feedback").showModal(); $("#f-feedback").texto.focus(); };
 for (const b of document.querySelectorAll("[data-abrir-feedback]")) b.addEventListener("click", abrirFeedback);
-$("[data-ver-feedback]").addEventListener("click", () => $("#d-feedback").close());
+for (const a of document.querySelectorAll("[data-ver-feedback]")) a.addEventListener("click", () => $("#d-feedback").close());
 $("#f-feedback").addEventListener("submit", async (e) => {
   if (e.submitter?.value === "cancel") return; // la × cierra y guarda lo escrito para la próxima
   e.preventDefault();
@@ -3038,8 +3050,8 @@ $("#f-feedback").addEventListener("submit", async (e) => {
   if (!texto) { $("#fb-error").textContent = "Contanos qué pasó."; f.texto.focus(); return; }
   b.disabled = true; $("#fb-error").textContent = "";
   try {
-    const r = await llamar("/api/admin/tickets", { tipo: f.tipo.value, texto, capturas: fbCapturas });
-    f.reset(); fbCapturas = []; pintarCapturas();
+    const r = await llamar("/api/admin/tickets", { tipo: f.tipo.value, texto, capturas: CAP.fb.lista });
+    f.reset(); CAP.fb.lista = []; pintarCapturas(CAP.fb);
     $("#d-feedback").close();
     avisar(`Gracias. Quedó como ticket N° ${r.id}; la respuesta la ves en Enviar feedback.`);
     if (vistaActual() === "feedback") PINTAR.feedback();
@@ -3063,18 +3075,20 @@ async function abrirTicket(id) {
   let t;
   try { t = (await llamar("/api/admin/tickets/" + id)).ticket; } catch { return avisar("No pudimos abrir el ticket. Probá de nuevo."); }
   tkAbierto = t;
+  if (t.usuario === cuentaActual().usuario) { marcarVistoTk(t); pintarTicketsN(); } // abrió su ticket: la respuesta ya no es nueva
   const f = $("#f-ticket");
-  f.reset(); $("#ticket-error").textContent = "";
+  f.reset(); $("#ticket-error").textContent = ""; CAP.tk.lista = []; pintarCapturas(CAP.tk);
+  const fotos = (lista, i0 = 0) => el("div", { className: "tk-fotos" }, ...lista.map((u, i) => el("button", { type: "button", ariaLabel: `Ver la captura ${i0 + i + 1} en grande`,
+    onclick: () => zoomCaptura(u, i0 + i) }, el("img", { src: u, alt: `Captura ${i0 + i + 1}` }))));
   f.estado.value = t.estado; $("#ticket-estado").hidden = !puede("base");
   $("#d-ticket-t").textContent = `Ticket N° ${t.id} · ${t.tipo}`;
   $("#ticket-cuerpo").replaceChildren(
     el("p", { className: "sub chico tk-meta" }, `${t.nombre} · ${fechaHora(t.fecha)} `, pillTk(t.estado), ...(t.base === "pruebas" ? [" ", el("span", { className: "pill e2", textContent: "Desde pruebas" })] : [])),
     el("p", { className: "tk-texto-largo", textContent: t.texto }),
-    ...(t.capturas.length ? [el("div", { className: "tk-fotos" }, ...t.capturas.map((u, i) => el("button", { type: "button", ariaLabel: `Ver la captura ${i + 1} en grande`,
-      onclick: () => zoomCaptura(u, i) }, el("img", { src: u, alt: `Captura ${i + 1}` }))))] : []),
+    ...(t.capturas.length ? [fotos(t.capturas)] : []),
     el("h3", { className: "tk-sub", textContent: "Respuestas" }),
     t.comentarios.length ? el("ol", { className: "tk-hilo" }, ...t.comentarios.map((c) => el("li", { className: c.dev ? "dev" : "" },
-      el("small", {}, `${c.nombre} · ${fechaHora(c.fecha)}`, ...(c.estado ? [" · pasó a ", pillTk(c.estado)] : [])), ...(c.texto ? [el("p", { textContent: c.texto })] : []))))
+      el("small", {}, `${c.nombre} · ${fechaHora(c.fecha)}`, ...(c.estado ? [" · pasó a ", pillTk(c.estado)] : [])), ...(c.texto ? [el("p", { textContent: c.texto })] : []), ...(c.capturas?.length ? [fotos(c.capturas)] : []))))
       : el("p", { className: "sub chico", textContent: "Todavía sin respuestas." }));
   $("#d-ticket").showModal();
 }
@@ -3082,14 +3096,18 @@ $("#f-ticket").addEventListener("submit", async (e) => {
   if (e.submitter?.value !== "ok") return;
   e.preventDefault();
   const f = e.target, comentario = f.comentario.value.trim(), estado = puede("base") ? f.estado.value : "";
-  if (!comentario && (!estado || estado === tkAbierto.estado)) return $("#d-ticket").close(); // solo entró a mirar: Guardar cierra sin más
+  if (!comentario && !CAP.tk.lista.length && (!estado || estado === tkAbierto.estado)) return $("#d-ticket").close(); // solo entró a mirar: Guardar cierra sin más
   e.submitter.disabled = true;
   try {
-    await llamar("/api/admin/tickets/cambiar", { id: tkAbierto.id, comentario, estado });
+    await llamar("/api/admin/tickets/cambiar", { id: tkAbierto.id, comentario, estado, capturas: CAP.tk.lista });
+    CAP.tk.lista = [];
     $("#d-ticket").close();
     avisar(`Ticket N° ${tkAbierto.id} guardado.`);
     if (["feedback", "tickets"].includes(vistaActual())) PINTAR[vistaActual()]();
-  } catch (err) { $("#ticket-error").textContent = err.message === "limite" ? "Este ticket llegó al máximo de respuestas." : "No se pudo guardar. Probá de nuevo."; }
+  } catch (err) {
+    $("#ticket-error").textContent = { limite: "Este ticket llegó al máximo de respuestas.", grande: "El ticket ya tiene demasiadas capturas. Mandá esta respuesta sin capturas o con menos.",
+      capturas: "Alguna captura es muy pesada. Quitala y probá con otra." }[err.message] || "No se pudo guardar. Probá de nuevo.";
+  }
   e.submitter.disabled = false;
 });
 // --- Medios de pago ---

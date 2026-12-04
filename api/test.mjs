@@ -321,6 +321,13 @@ assert.strictEqual((await pedir("/api/admin/lote?e=pruebas", { token: lp2.token,
   assert.strictEqual((await tk({ id: t2.id, comentario: "hola" }, lp2.token, "/api/admin/tickets/cambiar?e=pruebas")).r.status, 404);
   const resp = (await tk({ id: t1.id, comentario: "Gracias" }, lp2.token, "/api/admin/tickets/cambiar?e=pruebas")).j.ticket;
   assert.deepStrictEqual(resp.comentarios.map((c) => [c.texto, c.estado || "", c.dev]), [["Lo miro", "curso", true], ["Gracias", "", false]]);
+  // Solución con capturas (V1.68): dev resuelve con una captura; las malas no pasan; quien lo mandó la ve.
+  assert.strictEqual((await tk({ id: t1.id, capturas: ["x"] }, dev.token, "/api/admin/tickets/cambiar")).j.error, "capturas");
+  const sol = (await tk({ id: t1.id, estado: "resuelto", comentario: "Listo, así queda", capturas: [png] }, dev.token, "/api/admin/tickets/cambiar")).j.ticket;
+  assert.deepStrictEqual(sol.comentarios.at(-1).capturas, [png]);
+  const visto = (await pedir("/api/admin/tickets/" + t1.id + "?e=pruebas", { token: lp2.token })).j.ticket;
+  assert.ok(visto.estado === "resuelto" && visto.comentarios.at(-1).capturas[0] === png);
+  assert.strictEqual((await pedir("/api/admin/tickets?e=pruebas", { token: lp2.token })).j.tickets.find((t) => t.id === t1.id).ultimoDev, 1);
 }
 // Reinicio de clave y desactivar: la sesión abierta deja de valer al instante.
 const re = (await cu({ usuario: usu }, token, "/api/admin/cuentas/clave")).j;

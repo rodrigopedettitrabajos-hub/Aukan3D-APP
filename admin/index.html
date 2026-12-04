@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.67">
-  <link rel="stylesheet" href="admin.css?v=1.67">
-  <script src="../tema.js?v=1.67"></script>
+  <link rel="icon" href="../favicon.png?v=1.68">
+  <link rel="stylesheet" href="admin.css?v=1.68">
+  <script src="../tema.js?v=1.68"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -90,7 +90,7 @@
   </aside>
 
   <main>
-    <button type="button" class="fb-flotante" id="fb-flotante" aria-expanded="false" aria-label="¿Tenés alguna mejora o bug?" hidden><span class="fb-texto">¿Tenés alguna mejora o bug? <b>Reportalo acá</b></span><span class="fb-icono"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg></span></button>
+    <button type="button" class="fb-flotante" id="fb-flotante" aria-expanded="false" aria-label="¿Tenés alguna mejora o bug?" hidden><span class="fb-texto">¿Tenés alguna mejora o bug? <b>Reportalo acá</b></span><b class="campana-n" id="fb-n" hidden></b><span class="fb-icono"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg></span></button>
     <p class="banda-pruebas" id="banda-pruebas" hidden>Modo pruebas (<span data-version></span>): estás usando la base de pruebas. Nada de esto afecta los datos reales.</p>
     <p class="guardado" id="guardado" role="status" hidden></p>
     <header class="top">
@@ -670,6 +670,7 @@
 <dialog id="d-feedback" class="ventana cajon" aria-labelledby="d-feedback-t">
   <form method="dialog" id="f-feedback" novalidate>
     <header><div><h2 id="d-feedback-t">¿Tenés alguna mejora o bug?</h2><p class="sub chico">Reportalo acá: le llega a Rodrigo y te responde en <a href="#feedback" data-ver-feedback>Enviar feedback</a>.</p></div><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <p class="fb-nuevas" id="fb-nuevas" hidden><span id="fb-nuevas-t"></span> <a href="#feedback" data-ver-feedback>Verlas</a></p>
     <fieldset class="fb-tipos"><legend>¿Qué tipo de mensaje es?</legend>
       <label><input type="radio" name="tipo" value="Error" checked><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7a3 3 0 0 1 6 0M12 11v9M7 12H3M21 12h-4M7 16l-3 2M17 16l3 2M7.5 9 4 7M16.5 9 20 7"/></svg>Bug o error</label>
       <label><input type="radio" name="tipo" value="Mejora"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></svg>Mejora o idea</label>
@@ -698,7 +699,12 @@
     <div id="ticket-cuerpo"></div>
     <div class="campos">
       <label id="ticket-estado">Estado <select name="estado"><option value="nuevo">Nuevo</option><option value="curso">En curso</option><option value="resuelto">Resuelto</option></select></label>
-      <label>Responder <textarea name="comentario" maxlength="2000" rows="3" placeholder="Escribí una respuesta (opcional si solo cambiás el estado)"></textarea></label>
+      <label>Responder <textarea name="comentario" maxlength="2000" rows="3" placeholder="Escribí una respuesta o cómo quedó resuelto (opcional si solo cambiás el estado)"></textarea></label>
+      <div>
+        <p class="sub chico">Podés sumar hasta 3 capturas (por ejemplo, cómo quedó la solución). También se pegan con Ctrl+V.</p>
+        <div class="fb-capturas" id="tk-capturas"></div>
+        <label class="btn sec chico" id="tk-sumar">Sumar captura<input type="file" id="tk-archivo" accept="image/jpeg,image/png,image/webp" multiple class="sr"></label>
+      </div>
     </div>
     <p class="error" id="ticket-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cerrar</button><button class="btn" value="ok">Guardar</button></footer>
@@ -1115,11 +1121,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.67"></script>
-<script src="../productos.js?v=1.67"></script>
-<script src="../catalogo.js?v=1.67"></script>
-<script src="datos.js?v=1.67"></script>
-<script src="excel.js?v=1.67"></script>
-<script src="admin.js?v=1.67"></script>
+<script src="../config.js?v=1.68"></script>
+<script src="../productos.js?v=1.68"></script>
+<script src="../catalogo.js?v=1.68"></script>
+<script src="datos.js?v=1.68"></script>
+<script src="excel.js?v=1.68"></script>
+<script src="admin.js?v=1.68"></script>
 </body>
 </html>
