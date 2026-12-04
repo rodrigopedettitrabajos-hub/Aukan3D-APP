@@ -103,6 +103,10 @@ async function rutaAdmin(req, env, url, p, m, quien, ip) {
   if (m === "POST" && p === "/api/admin/distribuidores/invitar") return algunoDe(quien, VE_CLIENTES) ? invitarDist(req, env) : no();
   if (m === "POST" && p === "/api/admin/distribuidores") return accesoDist(req, env);
   if (m === "POST" && p === "/api/admin/distribuidores/quitar") return quitarAccesoDist(req, env);
+  if (m === "GET" && p === "/api/admin/tickets") return listaTickets(env, quien);
+  if (m === "GET" && /^\/api\/admin\/tickets\/\d+$/.test(p)) return verTicket(env, quien, Number(p.slice(19)));
+  if (m === "POST" && p === "/api/admin/tickets") return nuevoTicket(req, env, quien);
+  if (m === "POST" && p === "/api/admin/tickets/cambiar") return cambiarTicket(req, env, quien);
   if (p.startsWith("/api/admin/cuentas") && !quien.permisos.includes("accesos")) return no();
   if (m === "GET" && p === "/api/admin/cuentas") return listarCuentas(env);
   if (m === "POST" && p === "/api/admin/cuentas") return guardarCuenta(req, env, quien);
@@ -449,6 +453,7 @@ const TABLAS = {
   invitaciones: "CREATE TABLE IF NOT EXISTS invitaciones (token TEXT PRIMARY KEY, data TEXT NOT NULL, vence INTEGER NOT NULL)",
   auditoria: ["CREATE TABLE IF NOT EXISTS auditoria (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, usuario TEXT NOT NULL, nombre TEXT NOT NULL, base TEXT NOT NULL, accion TEXT NOT NULL, detalle TEXT NOT NULL, ip TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS auditoria_fecha ON auditoria (fecha)"],
+  tickets: "CREATE TABLE IF NOT EXISTS tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, usuario TEXT NOT NULL, nombre TEXT NOT NULL, base TEXT NOT NULL, tipo TEXT NOT NULL, texto TEXT NOT NULL, estado TEXT NOT NULL, capturas TEXT NOT NULL, comentarios TEXT NOT NULL, actualizado INTEGER NOT NULL)",
   push: "CREATE TABLE IF NOT EXISTS push (endpoint TEXT NOT NULL, numero TEXT NOT NULL, ultimo TEXT, actualizado INTEGER NOT NULL, PRIMARY KEY (endpoint, numero))",
 };
 const creadas = new WeakMap(); // base -> Set de tablas ya creadas
@@ -1523,4 +1528,54 @@ async function verAuditoria(env, url, q) {
     ORDER BY id DESC LIMIT 200`).bind(desde, hasta, antesDe, usuario, usuario, buscar, `%${buscar}%`, `%${buscar}%`, q.real ? 1 : 0).all();
   const { results: usuarios } = await db.prepare("SELECT usuario, MAX(nombre) AS nombre FROM auditoria WHERE (? OR base = 'pruebas') AND accion <> 'Ingreso fallido' GROUP BY usuario ORDER BY nombre").bind(q.real ? 1 : 0).all();
   return json({ ok: true, filas: results, usuarios, mas: results.length === 200 });
+}
+
+// ---------- Feedback del equipo (V1.56): mejoras, errores o problemas con capturas, como tickets ----------
+// Cualquier cuenta del panel manda y ve los suyos; quien tiene "base" (dev) ve todos, cambia el estado y responde.
+// Van a la base real siempre (también desde pruebas, marcados con la base), para que la bandeja sea una sola.
+const TIPOS_TICKET = ["Mejora", "Error", "Otro"], ESTADOS_TICKET = ["nuevo", "curso", "resuelto"];
+const MAX_CAPTURAS = 3, MAX_CAPTURA = 450_000; // el panel las achica a ~300 KB en WebP; 3 entran holgadas en una fila de D1 (2 MB)
+const esDev = (q) => q.permisos.includes("base");
+const tablaTickets = (env) => tabla(baseAjustes(env), "tickets");
+async function listaTickets(env, q) {
+  const { results } = await (await tablaTickets(env)).prepare(`SELECT id, fecha, usuario, nombre, base, tipo, texto, estado, actualizado,
+    json_array_length(capturas) AS capturas, json_array_length(comentarios) AS comentarios FROM tickets WHERE ? OR usuario = ? ORDER BY id DESC LIMIT 300`)
+    .bind(esDev(q) ? 1 : 0, q.usuario).all();
+  return json({ ok: true, tickets: results });
+}
+async function ticketDe(env, q, id) {
+  const t = await (await tablaTickets(env)).prepare("SELECT * FROM tickets WHERE id = ?").bind(id).first();
+  return t && (esDev(q) || t.usuario === q.usuario) ? { ...t, capturas: JSON.parse(t.capturas), comentarios: JSON.parse(t.comentarios) } : null;
+}
+async function verTicket(env, q, id) {
+  const t = await ticketDe(env, q, id);
+  return t ? json({ ok: true, ticket: t }) : json({ ok: false, error: "no existe" }, 404);
+}
+async function nuevoTicket(req, env, q) {
+  let b;
+  try { b = await leerJson(req); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const texto = limpio(b.texto, 3000), capturas = Array.isArray(b.capturas) ? b.capturas : [];
+  if (!TIPOS_TICKET.includes(b.tipo) || !texto) return json({ ok: false, error: "invalido" }, 400);
+  if (capturas.length > MAX_CAPTURAS || !capturas.every((c) => typeof c === "string" && c.length <= MAX_CAPTURA && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(c)))
+    return json({ ok: false, error: "capturas" }, 400);
+  if (!(await pasaLimite({ DB: baseAjustes(env) }, "ticket:" + q.usuario, 20, 3600_000))) return json({ ok: false, error: "limite" }, 429);
+  const ahora = Date.now();
+  const r = await (await tablaTickets(env)).prepare(`INSERT INTO tickets (fecha, usuario, nombre, base, tipo, texto, estado, capturas, comentarios, actualizado)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'nuevo', ?7, '[]', ?1) RETURNING id`).bind(ahora, q.usuario, limpio(q.nombre, 60), entornoAqui(env), b.tipo, texto, JSON.stringify(capturas)).first();
+  return json({ ok: true, id: r.id });
+}
+// Comentario (quien lo mandó o dev) y estado (solo dev). Cada cambio de estado queda en los comentarios, como historia del ticket.
+async function cambiarTicket(req, env, q) {
+  let b;
+  try { b = await leerJson(req, 10_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  const t = await ticketDe(env, q, Number(b.id) || 0);
+  if (!t) return json({ ok: false, error: "no existe" }, 404);
+  const texto = limpio(b.comentario, 2000), estado = b.estado && b.estado !== t.estado ? b.estado : "";
+  if (estado && (!esDev(q) || !ESTADOS_TICKET.includes(estado))) return json({ ok: false, error: "permiso" }, 403);
+  if (!texto && !estado) return json({ ok: false, error: "invalido" }, 400);
+  if (t.comentarios.length >= 100) return json({ ok: false, error: "limite" }, 429);
+  const ahora = Date.now();
+  t.comentarios.push({ fecha: ahora, usuario: q.usuario, nombre: limpio(q.nombre, 60), dev: esDev(q), texto, ...(estado ? { estado } : {}) });
+  await baseAjustes(env).prepare("UPDATE tickets SET estado = ?, comentarios = ?, actualizado = ? WHERE id = ?").bind(estado || t.estado, JSON.stringify(t.comentarios), ahora, t.id).run();
+  return json({ ok: true, ticket: { ...t, estado: estado || t.estado, actualizado: ahora } });
 }

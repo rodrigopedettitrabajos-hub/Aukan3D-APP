@@ -73,8 +73,10 @@
       <button type="button" class="nav-grupo" aria-expanded="false">Panel Developers</button>
       <a href="#mp" data-permiso="mp" data-solo-servidor hidden>Mercado Pago</a>
       <a href="#base" data-permiso="base" data-solo-servidor hidden>Base de datos</a>
+      <a href="#tickets" data-permiso="base" data-solo-servidor hidden>Feedback del equipo <span class="nav-n" id="tickets-n" hidden></span></a>
       <hr class="nav-sep">
       <a href="#feria" class="nav-feria" data-permiso="feria">Modo feria</a>
+      <a href="#feedback" class="nav-feedback" data-solo-servidor hidden>Enviar feedback</a>
       <div class="nav-pie-movil"><button type="button" class="btn chico entorno-btn" data-entorno hidden></button><span class="version" data-version></span><button type="button" class="link salir-movil" data-salir>Cerrar sesión</button></div>
     </nav>
     <div class="side-pie">
@@ -374,6 +376,34 @@
         <p class="sub chico">El Excel trae una hoja por cada parte de la base: ventas, clientes, productos, gastos, cajas y demás. Las fotos subidas no van (pesan mucho); las contraseñas y la credencial de Mercado Pago tampoco.</p>
       </section>
 
+      <section id="v-feedback" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Ayuda</p><h1>Enviar feedback</h1><p class="sub">Contanos algo que no anda, una idea para mejorar o cualquier problema del panel o la tienda. Le llega a Rodrigo, que te responde acá.</p></div></div>
+        <form id="f-feedback" class="caja novedad-form" novalidate>
+          <div class="campos">
+            <label>Qué es <select name="tipo"><option value="Error">Algo no anda (error)</option><option value="Mejora">Una idea o mejora</option><option value="Otro">Otro</option></select></label>
+            <label>Contanos qué pasó <textarea name="texto" required maxlength="3000" rows="5" placeholder="Ej. En Nueva venta toco Cobrar y no pasa nada. Me pasó en el celular."></textarea></label>
+          </div>
+          <div>
+            <p class="etiqueta">Capturas (opcional, hasta 3)</p>
+            <p class="sub chico">Elegí imágenes o, en la computadora, pegá una captura con Ctrl+V.</p>
+            <div class="fb-capturas" id="fb-capturas"></div>
+          </div>
+          <p class="error" id="fb-error" aria-live="polite"></p>
+          <div class="botones-fila"><label class="btn sec" id="fb-sumar">Sumar captura<input type="file" id="fb-archivo" accept="image/jpeg,image/png,image/webp" multiple class="sr"></label><button class="btn" type="submit">Enviar</button></div>
+        </form>
+        <h2 class="titulo-seccion">Lo que mandaste</h2>
+        <div id="feedback-lista"><p class="vacio">Cargando…</p></div>
+      </section>
+
+      <section id="v-tickets" class="vista" hidden>
+        <div class="cabeza"><div><p class="eyebrow">Panel Developers</p><h1>Feedback del equipo</h1><p class="sub">Lo que manda el equipo desde "Enviar feedback". Abrí un ticket para ver las capturas, responder y cambiar el estado; quien lo mandó ve tu respuesta.</p></div></div>
+        <div class="filtros">
+          <select id="tk-estado" aria-label="Estado"><option value="abiertos">Sin resolver</option><option value="nuevo">Nuevos</option><option value="curso">En curso</option><option value="resuelto">Resueltos</option><option value="">Todos</option></select>
+          <select id="tk-tipo" aria-label="Tipo"><option value="">Todos los tipos</option><option value="Error">Errores</option><option value="Mejora">Mejoras</option><option value="Otro">Otros</option></select>
+        </div>
+        <div id="tickets-lista"><p class="vacio">Cargando…</p></div>
+      </section>
+
       <section id="v-auditoria" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Equipo y seguridad</p><h1>Auditoría</h1><p class="sub">Todo lo que se hace en el panel, con fecha, hora y quién lo hizo. Nadie puede editarlo ni borrarlo; se guarda un año.</p></div></div>
         <div class="filtros">
@@ -641,6 +671,19 @@
     </div>
     <p class="error" id="tarea-error" aria-live="polite"></p>
     <footer><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="d-ticket" class="ventana ancha" aria-labelledby="d-ticket-t">
+  <form method="dialog" id="f-ticket" novalidate>
+    <header><h2 id="d-ticket-t">Ticket</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <div id="ticket-cuerpo"></div>
+    <div class="campos">
+      <label id="ticket-estado">Estado <select name="estado"><option value="nuevo">Nuevo</option><option value="curso">En curso</option><option value="resuelto">Resuelto</option></select></label>
+      <label>Responder <textarea name="comentario" maxlength="2000" rows="3" placeholder="Escribí una respuesta (opcional si solo cambiás el estado)"></textarea></label>
+    </div>
+    <p class="error" id="ticket-error" aria-live="polite"></p>
+    <footer><button class="btn sec" value="cancel" formnovalidate>Cerrar</button><button class="btn" value="ok">Guardar</button></footer>
   </form>
 </dialog>
 

@@ -123,7 +123,7 @@ button.nav-grupo:hover { color: #8fd8f5; }
 .novedad-form .campos > * { min-width: 0; }
 .novedad-form h2, .titulo-seccion { margin: 0; font-size: 20px; font-weight: 600; }
 .titulo-seccion { margin: 24px 0 10px; }
-.novedad-form textarea { width: 100%; min-height: 80px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 10px 12px; color: var(--ink); font: inherit; resize: vertical; }
+.novedad-form textarea, #f-ticket textarea { width: 100%; min-height: 80px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 10px 12px; color: var(--ink); font: inherit; resize: vertical; }
 .t-nov small { display: block; color: var(--muted); font-size: 12px; white-space: normal; }
 .tabla tr.apagado td { color: var(--muted); }
 .nov-wa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 50vh; overflow-y: auto; }
@@ -854,3 +854,28 @@ legend { padding: 0 6px; font-weight: 600; }
   :is(.t-clientes, .t-usuarios, .t-reparto, .t-gastos) :is(th, td) { padding-inline: 6px; }
 }
 #gastos-total { margin: 0 0 10px; }
+
+/* Feedback y tickets (V1.56) */
+.nav a.nav-feedback { margin-top: 4px; color: #c8cacd; font-weight: 600; }
+.fb-capturas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.fb-capturas:empty { display: none; }
+.fb-captura { position: relative; margin: 0; width: 132px; height: 96px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--soft); }
+.fb-captura img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fb-captura .x { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; font-size: 20px; background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+#fb-sumar { cursor: pointer; }
+#fb-sumar:focus-within { outline: 3px solid var(--brand); outline-offset: 2px; }
+.t-tickets td { vertical-align: top; }
+.t-tickets small { display: block; color: var(--muted); font-size: 12px; }
+.tk-texto { text-align: left; color: var(--ink); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
+.tk-texto:hover { color: var(--brand-ink); text-decoration: underline; }
+.tk-meta .pill { margin-left: 4px; }
+.tk-texto-largo { margin: 8px 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tk-fotos { display: grid; gap: 10px; margin-bottom: 16px; }
+.tk-fotos button { padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--soft); cursor: zoom-in; }
+.tk-fotos img { display: block; width: 100%; height: auto; max-height: 440px; object-fit: contain; }
+.tk-sub { margin: 4px 0 8px; font-size: 16px; }
+.tk-hilo { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.tk-hilo li { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.tk-hilo li.dev { background: var(--brand-soft); border-color: transparent; }
+.tk-hilo small { color: var(--muted); font-size: 12px; }
+.tk-hilo p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
