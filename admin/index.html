@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.60">
-  <link rel="stylesheet" href="admin.css?v=1.60">
-  <script src="../tema.js?v=1.60"></script>
+  <link rel="icon" href="../favicon.png?v=1.61">
+  <link rel="stylesheet" href="admin.css?v=1.61">
+  <script src="../tema.js?v=1.61"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -101,7 +101,7 @@
     <div class="content">
       <section id="v-panel" class="vista">
         <div class="cabeza"><div><p class="eyebrow">Resumen del negocio</p><h1>Hola, Aukan3D</h1><p class="sub" id="panel-sub"></p></div>
-          <button class="btn" type="button" data-nueva-venta>+ Registrar venta</button></div>
+          <div class="acciones-form"><button class="btn" type="button" data-nueva-venta>+ Nueva venta</button><button class="btn sec" type="button" data-nuevo-pedido>+ Nuevo pedido</button></div></div>
         <div class="kpis" id="kpis"></div>
         <div id="panel-alertas" class="alertas"></div>
         <div class="grilla">
@@ -112,8 +112,8 @@
       </section>
 
       <section id="v-ventas" class="vista" hidden>
-        <div class="cabeza"><div><p class="eyebrow">Ventas</p><h1>Ventas y pedidos</h1><p class="sub">Los pedidos de la tienda llegan solos. Las ventas en persona o en ferias se cargan acá.</p></div>
-          <button class="btn" type="button" data-nueva-venta>+ Nueva venta</button></div>
+        <div class="cabeza"><div><p class="eyebrow">Ventas</p><h1>Ventas y pedidos</h1><p class="sub">Los pedidos de la tienda llegan solos. Acá se cargan las ventas que se entregan en el momento y los pedidos para imprimir.</p></div>
+          <div class="acciones-form"><button class="btn" type="button" data-nueva-venta>+ Nueva venta</button><button class="btn sec" type="button" data-nuevo-pedido>+ Nuevo pedido</button></div></div>
         <div class="filtros">
           <input id="ventas-q" type="search" placeholder="Buscar por cliente, número o producto" aria-label="Buscar ventas">
           <select id="ventas-estado" aria-label="Estado"><option value="">Todos los estados</option></select>
@@ -386,7 +386,7 @@
       <section id="v-tickets" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Panel Developers</p><h1>Feedback del equipo</h1><p class="sub">Lo que manda el equipo desde "Enviar feedback". Abrí un ticket para ver las capturas, responder y cambiar el estado; quien lo mandó ve tu respuesta.</p></div></div>
         <div class="filtros">
-          <select id="tk-estado" aria-label="Estado"><option value="abiertos">Sin resolver</option><option value="nuevo">Nuevos</option><option value="curso">En curso</option><option value="resuelto">Resueltos</option><option value="">Todos</option></select>
+          <select id="tk-estado" aria-label="Estado"><option value="">Todos los estados</option><option value="abiertos">Sin resolver</option><option value="nuevo">Nuevos</option><option value="curso">En curso</option><option value="resuelto">Resueltos</option></select>
           <select id="tk-tipo" aria-label="Tipo"><option value="">Todos los tipos</option><option value="Error">Errores</option><option value="Mejora">Mejoras</option><option value="Otro">Otros</option></select>
         </div>
         <div id="tickets-lista"><p class="vacio">Cargando…</p></div>
@@ -503,11 +503,12 @@
 <dialog id="d-venta" class="ventana ancha" aria-labelledby="d-venta-t">
   <form method="dialog" id="f-venta" novalidate>
     <header><h2 id="d-venta-t">Nueva venta</h2><button class="x" value="cancel" formnovalidate aria-label="Cerrar">×</button></header>
+    <p class="sub chico" id="venta-tipo"></p>
     <div class="campos dos">
       <label>Cliente <select name="cliente" required></select></label>
       <label>Vendedor <select name="vendedor" required></select></label>
       <label>Moneda <select name="moneda"><option value="UYU">Pesos uruguayos ($)</option><option value="USD">Dólares (USD)</option></select></label>
-      <label>Entrega <select name="entrega"><option>Retiro coordinado</option><option>En la feria</option><option>Envío por agencia</option></select></label>
+      <label id="venta-entrega">Entrega <select name="entrega"><option>Retiro coordinado</option><option>En la feria</option><option>Envío por agencia</option></select></label>
       <label>¿De dónde vino? <select name="canal"><option value="">En persona o no sé</option><option>Instagram</option><option>Facebook Marketplace</option><option>WhatsApp</option><option>TikTok</option><option>Recomendación</option><option>Distribuidor</option><option>Otro</option></select></label>
     </div>
     <fieldset class="items-venta"><legend>Productos</legend>
@@ -1110,11 +1111,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.60"></script>
-<script src="../productos.js?v=1.60"></script>
-<script src="../catalogo.js?v=1.60"></script>
-<script src="datos.js?v=1.60"></script>
-<script src="excel.js?v=1.60"></script>
-<script src="admin.js?v=1.60"></script>
+<script src="../config.js?v=1.61"></script>
+<script src="../productos.js?v=1.61"></script>
+<script src="../catalogo.js?v=1.61"></script>
+<script src="datos.js?v=1.61"></script>
+<script src="excel.js?v=1.61"></script>
+<script src="admin.js?v=1.61"></script>
 </body>
 </html>
