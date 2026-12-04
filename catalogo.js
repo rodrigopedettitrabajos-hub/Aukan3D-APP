@@ -110,7 +110,7 @@ function olvidarCuenta() {
 }
 try { localStorage.removeItem("aukan_pedidos"); } catch { /* clave vieja compartida (V0.20–V0.23) */ }
 
-// Puntos de retiro (V1.64): se cargan en el panel (Entregas y envíos) como [{ nombre, activo }]. Sin lista guardada, los de siempre.
+// Puntos de retiro (V1.67): se cargan en el panel (Entregas y envíos) como [{ nombre, activo }]. Sin lista guardada, los de siempre.
 const PUNTOS_RETIRO = ["Shopping Tres Cruces", "Shopping Nuevocentro", "Montevideo Shopping"];
 const puntosActivos = (lista) => (Array.isArray(lista) ? lista.filter((x) => x && x.activo !== false && x.nombre).map((x) => x.nombre) : PUNTOS_RETIRO);
 const listaO = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} o ${xs.at(-1)}` : xs[0] || "");
@@ -122,7 +122,7 @@ function textosEnvio(d = {}) {
   const agencias = d.agencias ? ` por ${d.agencias}` : "";
   const costo = d.costo ? ` ${punto(d.costo)}` : " Coordinamos el costo por WhatsApp.";
   const plazo = d.plazo ? ` Llega en ${punto(d.plazo)}` : "";
-  // Los puntos de la lista mandan; el texto libre "retiro" (antes de V1.64) queda solo si no llegan puntos.
+  // Los puntos de la lista mandan; el texto libre "retiro" (antes de V1.67) queda solo si no llegan puntos.
   const lista = Array.isArray(d.puntos) && d.puntos.length ? listaO(d.puntos) : "";
   const faqRetiro = lista ? `coordinamos el retiro en ${lista}.` : d.retiro ? "coordinamos el retiro: " + punto(d.retiro) : "entregamos en puntos de encuentro.";
   const retiro = `Retiro coordinado: ${lista ? `nos encontramos en ${lista}.` : d.retiro ? punto(d.retiro) : "nos encontramos en un punto de Montevideo."}`;

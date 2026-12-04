@@ -2,11 +2,21 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
-## V1.64 · 2026-12-04
+## V1.67 · 2026-12-04
 - **Puntos de retiro editables:** en el panel, **Entregas y envíos** tiene la lista de puntos de retiro. Se pueden añadir puntos nuevos, renombrarlos (cambiando el nombre) y desactivarlos (destildando Activo). Tiene que quedar al menos uno activo. Los pedidos ya hechos conservan el nombre que tenían.
 - **Tienda:** el carrito ofrece los puntos activos que se cargaron en el panel (sin lista guardada siguen los tres shoppings de siempre) y los nombra en "¿Realizan envíos?" y en la ayuda "¿Cómo es la entrega?".
 - **Entregas y envíos:** sale el campo de texto "Retiro en Montevideo"; ahora lo dice la lista de puntos (si había un texto ahí, como "Plaza Colon", conviene cargarlo como punto).
 - **Editar pedido:** el campo "Dirección o punto de retiro" sugiere los puntos activos.
+
+## V1.66 · 2026-12-04
+- **Panel, venta o pedido a la vista:** en Ventas y pedidos, abajo del número dice **Venta** o **Pedido** junto al origen (por ejemplo "Venta · Instagram" o "Pedido · Tienda web"). Venta es lo que se entregó en el momento (cargado con + Nueva venta o en Modo feria); pedido es todo lo demás: la tienda web, + Nuevo pedido y lo cargado antes de V1.60. El filtro de origen suma **Solo ventas** y **Solo pedidos**.
+
+## V1.65 · 2026-12-04
+- **Feedback del equipo, hora:** en la bandeja y en "Lo que mandaste", debajo de la fecha de cada ticket aparece la hora en que se mandó.
+
+## V1.63 · 2026-12-04
+- **Tareas pendientes, borrar tareas:** cada tarea cargada a mano tiene **Borrar** (por hacer o hecha). Pregunta una vez, se puede Deshacer y queda en la Auditoría.
+- **Eliminar ventas y pedidos:** botón **Eliminar** en el detalle del pedido y en los "Imprimir pedido N°" de Tareas (solo con permiso de Ventas). Pide doble confirmación: la primera dice lo que conlleva (pagos anotados que dejan de contar en Estadísticas, caja y comisiones; stock que vuelve en las ventas del panel), la segunda es el último paso. Tiene Deshacer por 10 segundos y queda "Borró pedido" en la Auditoría. Un pedido con pago de Mercado Pago sin devolver no se elimina: primero se devuelve en Mercado Pago.
 
 ## V1.62 · 2026-12-04
 - **Panel, botones de alta:** **+ Nueva venta** sigue en azul y **+ Nuevo pedido** pasa a naranja lleno, así se distinguen de un vistazo (en Ventas y pedidos y en el Panel principal).

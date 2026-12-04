@@ -478,7 +478,7 @@ const opMp = (id, texto = `MP ${id}`) => el("button", { type: "button", classNam
 const opsMp = (v) => v.pagos.filter((p) => p.mp).map((p) => opMp(p.mp));
 function filaVenta(v, extra = []) {
   const tr = el("tr", { className: "clic", tabIndex: 0, ariaLabel: `Abrir pedido ${v.numero}` },
-    td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: tipoVenta(v) }))),
+    td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: `${esVenta(v) ? "Venta" : "Pedido"} · ${tipoVenta(v)}` }))),
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
     td(aCotizar(v) ? el("span", { className: "pill e0", textContent: "A cotizar" }) : el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
     td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, pastilla(v), ...opsMp(v)) : pastilla(v)), ...extra);
@@ -536,7 +536,7 @@ $("#ventas-estado").append(...ESTADOS.map((e, i) => el("option", { value: i, tex
 for (const id of ["#ventas-q", "#ventas-estado", "#ventas-origen", "#ventas-desde", "#ventas-hasta"]) $(id).addEventListener("input", () => PINTAR.ventas());
 const ventasFiltradas = () => {
   const q = normalizar($("#ventas-q").value.trim()), est = $("#ventas-estado").value, org = $("#ventas-origen").value;
-  return db.ventas.filter((v) => (!org || v.origen === org) && enRango(v.fecha, $("#ventas-desde").value, $("#ventas-hasta").value)
+  return db.ventas.filter((v) => (!org || (org === "venta" ? esVenta(v) : org === "pedido" ? !esVenta(v) : v.origen === org)) && enRango(v.fecha, $("#ventas-desde").value, $("#ventas-hasta").value)
     && (est === "" || (est === "saldo" ? saldo(v) > 0 : v.estado === +est))
     && (!q || normalizar([v.numero, cliente(v.cliente).nombre, ...v.items.map((i) => i.nombre)].join(" ")).includes(q)));
 };
@@ -636,8 +636,35 @@ function abrirDetalle(numero) {
     el("table", { className: "tabla" }, el("tbody", {}, ...v.items.map((i) => el("tr", {}, td(`${i.cant} x ${i.nombre}`), i.cotizar ? td(precioACotizar(v, i), "num") : td(plata(i.precio * i.cant, v.moneda), "num")))),
       el("tfoot", {}, el("tr", {}, td("Total"), td(plata(totalVenta(v), v.moneda), "num")))),
     v.nota && !v.presupuesto ? el("p", { className: "nota", textContent: `Nota: ${v.nota}` }) : "",
-    resenaDe(v.numero) ? el("div", { className: "resena-detalle" }, el("h3", { textContent: "Reseña del cliente" }), tarjetaResena(resenaDe(v.numero))) : "");
+    resenaDe(v.numero) ? el("div", { className: "resena-detalle" }, el("h3", { textContent: "Reseña del cliente" }), tarjetaResena(resenaDe(v.numero))) : "",
+    puede("ventas") ? el("p", { className: "detalle-eliminar" }, botonEliminarVenta(v)) : "");
   if (!d.open) d.showModal();
+}
+
+// V1.63: eliminar una venta o pedido, con doble confirmación. Lo que conlleva: vuelve el stock que descontó (ventas del panel), se van sus pagos
+// anotados (Estadísticas, caja de feria, comisiones y cupón usado se recalculan solos) y queda "Borró pedido" en la Auditoría (lo anota el servidor).
+// Con un pago de Mercado Pago sin devolver no se puede: la plata entró y el pedido es su comprobante.
+// shortcut: en pedidos de la tienda no vuelven las unidades en oferta que tomó (igual que Editar datos); si hace falta, se corrigen en la ficha.
+const botonEliminarVenta = (v) => puede("ventas") ? el("button", { type: "button", className: "btn sec chico peligro", textContent: "Eliminar",
+  ariaLabel: `Eliminar el pedido N° ${v.numero}`, onclick: () => pedirEliminarVenta(v) }) : "";
+function pedirEliminarVenta(v) {
+  if (pagoMpVivo(v)) return avisar(`El pedido N° ${v.numero} tiene un pago de Mercado Pago. Devolvelo primero desde Mercado Pago; cuando acá figure "devuelto", lo podés eliminar.`);
+  const pagado = cobrado(v), stock = devuelveStock(v) && v.items.some((i) => productoDe(i.id));
+  const conlleva = [pagado ? `Se borran sus pagos anotados (${plata(pagado, v.moneda)}): dejan de contar en Estadísticas${v.caja ? ", en la caja de feria" : ""} y en las comisiones.` : "No tiene pagos anotados.",
+    stock ? "Las unidades que descontó vuelven al stock." : "No mueve el stock (los pedidos de la tienda no lo descuentan).",
+    paraImprimir().includes(v) ? "Sale de Tareas pendientes." : ""].filter(Boolean).join(" ");
+  confirmar(`¿Eliminar el pedido N° ${v.numero}?`, `${cliente(v.cliente).nombre} · ${plata(totalVenta(v), v.moneda)}. ${conlleva}`, "Seguir",
+    () => setTimeout(() => confirmar(`¿Seguro? Se elimina el pedido N° ${v.numero}`, "Es el último paso. Queda anotado en la Auditoría y tenés 10 segundos para tocar Deshacer en el aviso.",
+      `Sí, eliminar N° ${v.numero}`, () => eliminarVenta(v))));
+}
+function eliminarVenta(v) {
+  const i = db.ventas.indexOf(v), stock = devuelveStock(v);
+  if (i < 0) return;
+  const mover = (f) => { if (stock) for (const it of v.items) { const p = productoDe(it.id); if (p) f(p, it); } };
+  db.ventas.splice(i, 1); mover(devolverStock);
+  if ($("#d-detalle").open) $("#d-detalle").close();
+  guardar(); repintar();
+  avisar(`Eliminamos el pedido N° ${v.numero}.${stock ? " El stock volvió." : ""}`, () => { db.ventas.splice(i, 0, v); mover(restarStock); });
 }
 
 // Editar un pedido ya llegado (V1.35): datos del cliente, entrega, nota y cantidades. Todo pasa por guardar(), así queda en la Auditoría.
@@ -1350,7 +1377,7 @@ PINTAR.tareas = () => {
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fechaHoraCorta(v.fecha) }))),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
-        ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : ""), "num"))]);
+        ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : "", botonEliminarVenta(v)), "num"))]);
   const filas = [...pedidos, ...lista.map((t) => [t.creada, el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
@@ -1360,12 +1387,21 @@ PINTAR.tareas = () => {
       el("button", { type: "button", className: hechas ? "btn sec chico" : "btn chico lleno-ok", textContent: hechas ? "Volver a abrir" : "Hecha",
       ariaLabel: `${hechas ? "Volver a abrir" : "Marcar hecha"}: ${t.titulo}`,
       onclick: () => { Object.assign(t, hechas ? { hecha: null, hechaPor: "" } : { hecha: new Date().toISOString(), hechaPor: cuentaActual().nombre }); guardar(); PINTAR.tareas();
-        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`, () => Object.assign(t, { hecha: null, hechaPor: "" })); } })) : "", "num"))])];
+        if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`, () => Object.assign(t, { hecha: null, hechaPor: "" })); } }),
+      el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar: ${t.titulo}`, onclick: () => borrarTarea(t) })) : "", "num"))])];
   if (!hechas) filas.sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || "")));
   $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Origen", ""], filas.map((f) => f[1]),
   hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
   pintarTareasN();
 };
+// V1.63: una tarea cargada a mano no toca nada más: se borra con una confirmación y Deshacer (queda en la Auditoría).
+function borrarTarea(t) {
+  confirmar(`¿Borrar la tarea "${t.titulo}"?`, "Se quita de Tareas pendientes para todo el equipo y queda anotado en la Auditoría. Si te arrepentís, tocá Deshacer en el aviso.", "Borrar", () => {
+    const i = db.tareas.indexOf(t);
+    db.tareas.splice(i, 1); guardar(); PINTAR.tareas();
+    avisar(`Borramos "${t.titulo}".`, () => db.tareas.splice(i, 0, t));
+  });
+}
 // Nueva o editar (V1.35): la misma ventana; el cliente es opcional y sale de la lista de Clientes.
 let tareaEdit = null;
 function abrirTarea(t = null) {
@@ -1497,7 +1533,7 @@ function confirmar(titulo, texto, ok, accion) {
   $("#d-borrar-t").textContent = titulo; $("#borrar-texto").textContent = texto; $("#borrar-ok").textContent = ok;
   $("#d-borrar").showModal();
 }
-$("#f-borrar").addEventListener("submit", (e) => { if (e.submitter?.value === "ok") alConfirmar?.(); alConfirmar = null; });
+$("#f-borrar").addEventListener("submit", (e) => { const a = alConfirmar; alConfirmar = null; if (e.submitter?.value === "ok") a?.(); }); // a puede pedir otra confirmación (V1.63)
 function pedirBorrar(col, x) {
   const usado = QUE[col][0](x);
   confirmar(usado ? `¿Descatalogar ${x.nombre}?` : `¿Borrar ${x.nombre}?`,
@@ -2949,7 +2985,7 @@ setInterval(() => { if (API && conSesion() && puede("base")) traerTickets(); }, 
 const corto = (t, n = 110) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
 function tablaTickets(lista, conAutor, vacio) {
   return tabla(["N°", "Fecha", ...(conAutor ? ["De"] : []), "Tipo", "Qué pasó", "Estado"], lista.map((t) => el("tr", {},
-    td(String(t.id), "num"), td(new Date(t.fecha).toLocaleDateString("es-UY")), ...(conAutor ? [td(t.nombre)] : []), td(t.tipo),
+    td(String(t.id), "num"), el("td", {}, new Date(t.fecha).toLocaleDateString("es-UY"), el("small", { textContent: new Date(t.fecha).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" }) })), ...(conAutor ? [td(t.nombre)] : []), td(t.tipo),
     el("td", {}, el("button", { type: "button", className: "link tk-texto", textContent: corto(t.texto), onclick: () => abrirTicket(t.id) }),
       el("small", { textContent: [t.capturas && plural(t.capturas, "captura"), t.comentarios && plural(t.comentarios, "respuesta"), t.base === "pruebas" && "desde pruebas"].filter(Boolean).join(" · ") })),
     el("td", {}, pillTk(t.estado)))), vacio, "t-tickets");
@@ -3183,8 +3219,8 @@ PINTAR.mensajes = () => {
   previas.forEach((f) => f());
 };
 // Entregas y envíos: datos públicos para la tienda (los lee /api/tienda). Van en el mismo registro que los datos del negocio.
-const CAMPOS_ENVIO = ["agencias", "costo", "plazo"]; // "retiro" (texto libre) lo reemplazó la lista de puntos en V1.64
-// Puntos de retiro (V1.64): filas con nombre y "Activo"; se guardan en negocio.puntos y la tienda arma la lista del carrito con los activos.
+const CAMPOS_ENVIO = ["agencias", "costo", "plazo"]; // "retiro" (texto libre) lo reemplazó la lista de puntos en V1.67
+// Puntos de retiro (V1.67): filas con nombre y "Activo"; se guardan en negocio.puntos y la tienda arma la lista del carrito con los activos.
 const filaPunto = (p = { nombre: "", activo: true }) => el("div", { className: "punto-fila" },
   el("input", { name: "punto", maxLength: 80, value: p.nombre, placeholder: "Ej.: Shopping Costa Urbana", ariaLabel: "Nombre del punto de retiro" }),
   el("label", { className: "check" }, el("input", { type: "checkbox", name: "punto-activo", checked: p.activo !== false }), el("span", { textContent: "Activo" })));

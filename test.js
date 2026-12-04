@@ -62,7 +62,7 @@ const te = textosEnvio({ agencias: "DAC o UES", costo: "Lo pagás al retirar en 
 assert.strictEqual(te.info, "Enviamos por DAC o UES. Lo pagás al retirar en la agencia. Llega en 1 a 3 días hábiles.");
 assert.ok(te.faq.startsWith("Sí. En Montevideo coordinamos el retiro: Tres Cruces.") && te.entrega.startsWith("Retiro coordinado: Tres Cruces."));
 
-// Puntos de retiro (V1.64): sin lista, los de siempre; con lista, solo los activos; el texto de ayuda los nombra.
+// Puntos de retiro (V1.67): sin lista, los de siempre; con lista, solo los activos; el texto de ayuda los nombra.
 assert.deepStrictEqual(puntosActivos(), PUNTOS_RETIRO);
 assert.deepStrictEqual(puntosActivos([{ nombre: "A" }, { nombre: "B", activo: false }, { nombre: "C", activo: true }]), ["A", "C"]);
 assert.ok(textosEnvio({ puntos: ["A", "B", "C"] }).entrega.startsWith("Retiro coordinado: nos encontramos en A, B o C."));

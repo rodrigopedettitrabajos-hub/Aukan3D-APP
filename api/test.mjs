@@ -389,7 +389,7 @@ assert.strictEqual((await pedir("/api/admin/lote", { token: lf.token, body: { se
 await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "negocio", data: { id: "negocio", agencias: "DAC", costo: "Lo pagás al retirar", secreto: "no" } }] } });
 const ti = (await pedir("/api/tienda")).j;
 assert.ok(ti.ok && ti.agencias === "DAC" && ti.costo === "Lo pagás al retirar" && !("secreto" in ti) && !("puntos" in ti), JSON.stringify(ti));
-// Puntos de retiro (V1.64): la tienda recibe solo los nombres de los activos.
+// Puntos de retiro (V1.67): la tienda recibe solo los nombres de los activos.
 await pedir("/api/admin/lote", { token, body: { set: [{ col: "mensajes", id: "negocio", data: { id: "negocio", agencias: "DAC", costo: "Lo pagás al retirar",
   puntos: [{ nombre: "Shopping Tres Cruces", activo: true }, { nombre: "Nuevocentro", activo: false }, { nombre: "Costa Urbana" }, { nombre: "" }] } }] } });
 assert.deepStrictEqual((await pedir("/api/tienda")).j.puntos, ["Shopping Tres Cruces", "Costa Urbana"]);
