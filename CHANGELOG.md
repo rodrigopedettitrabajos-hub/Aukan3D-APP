@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.63 · 2026-12-04
+- **Tareas pendientes, borrar tareas:** cada tarea cargada a mano tiene **Borrar** (por hacer o hecha). Pregunta una vez, se puede Deshacer y queda en la Auditoría.
+- **Eliminar ventas y pedidos:** botón **Eliminar** en el detalle del pedido y en los "Imprimir pedido N°" de Tareas (solo con permiso de Ventas). Pide doble confirmación: la primera dice lo que conlleva (pagos anotados que dejan de contar en Estadísticas, caja y comisiones; stock que vuelve en las ventas del panel), la segunda es el último paso. Tiene Deshacer por 10 segundos y queda "Borró pedido" en la Auditoría. Un pedido con pago de Mercado Pago sin devolver no se elimina: primero se devuelve en Mercado Pago.
+
 ## V1.61 · 2026-12-04
 - **Feedback del equipo, capturas:** al tocar una captura de un ticket se agranda ahí mismo, sobre fondo oscuro, en vez de abrirse en otra pestaña. Tocándola otra vez se ve a tamaño real (para leer letra chica); tocando afuera, la × o Esc se cierra.
 - **Feedback del equipo, Guardar sin cambios:** si abriste un ticket solo para mirarlo, **Guardar** lo cierra sin avisar error.
