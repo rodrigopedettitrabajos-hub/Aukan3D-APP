@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.71 · 2026-12-04
+- **Tareas pendientes, filtros:** al lado de Por hacer / Hechas se suman cuatro filtros: **origen** (Tienda web, En persona, Instagram… o "Tarea cargada a mano"), **tipo** (A imprimir, En impresión o el tipo de la tarea), **para** (a quién le toca, o Sin asignar) y **cliente**. Cada lista ofrece solo lo que hay en ese momento y se pueden combinar. Nuevo artículo en Ayuda: "Ver solo algunas tareas".
+
 ## V1.70 · 2026-12-04
 - **Panel, Modo feria y Ayuda arriba:** salen del pie del menú y pasan a la barra de arriba, al lado del feedback y la campana. En la PC, **Modo feria** es un botón azul y **Ayuda** un ícono "?". En el celular quedan como íconos en la fila de arriba (un puesto para la feria y el "?"); en pantallas muy angostas el botón Menú queda solo con su ícono para que todo entre en una fila.
 

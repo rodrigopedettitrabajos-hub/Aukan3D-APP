@@ -1362,7 +1362,9 @@ function celdaPara(x, puedo, fechaTxt = "", rojo = false) {
     : el("button", { type: "button", className: "btn chico asignar", textContent: "Asignar tarea", onclick: abrir }), fechaEl));
 }
 function pintarTareasN() { const n = porHacer().length + paraImprimir().length; $("#tareas-n").hidden = !n; $("#tareas-n").textContent = String(n); }
-$("#tareas-filtro").addEventListener("input", () => PINTAR.tareas());
+for (const s of document.querySelectorAll("#v-tareas .filtros select")) s.addEventListener("input", () => PINTAR.tareas());
+// V1.71: filtros por origen, tipo, para y cliente. Las opciones salen de lo que hay en la lista; lo elegido se mantiene al repintar.
+const FILTROS_TAREAS = [["origen", "Todos los orígenes"], ["tipo", "Todos los tipos"], ["para", "Para todos"], ["cliente", "Todos los clientes"]];
 PINTAR.tareas = () => {
   const hechas = $("#tareas-filtro").value === "hechas", puedo = escribeTareas();
   $("#nueva-tarea").hidden = !puedo;
@@ -1370,14 +1372,15 @@ PINTAR.tareas = () => {
     .sort((a, b) => String(b.hecha).localeCompare(String(a.hecha))); // hechas: la última primero (por hacer se ordena abajo). String: un registro raro no deja la lista en blanco
   const vencida = (t) => t.para && t.para < hoy();
   // V1.58: por hacer, pedidos y tareas juntos por cuándo se agregaron, del más viejo al más nuevo, con la hora.
-  const pedidos = hechas ? [] : paraImprimir().map((v) => [v.fecha, el("tr", { className: "tarea-pedido" },
+  const para = (x) => usuario(x.asignado)?.nombre || "Sin asignar";
+  const pedidos = hechas ? [] : paraImprimir().map((v) => [v.fecha, { origen: tipoVenta(v), tipo: ESTADOS[v.estado], para: para(v), cliente: cliente(v.cliente).nombre }, el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
       el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(ESTADOS[v.estado]),
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fechaHoraCorta(v.fecha) }))),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
         ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : "", botonEliminarVenta(v)), "num"))]);
-  const filas = [...pedidos, ...lista.map((t) => [t.creada, el("tr", {},
+  const filas = [...pedidos, ...lista.map((t) => [t.creada, { origen: "Tarea cargada a mano", tipo: t.tipo || "Sin tipo", para: para(t), cliente: t.cliente ? cliente(t.cliente).nombre : "Sin cliente" }, el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
     celdaPara(t, puedo && !hechas, t.para ? new Date(t.para + "T12:00").toLocaleDateString("es-UY", { day: "2-digit", month: "2-digit" }) : "", vencida(t) && !hechas),
@@ -1389,8 +1392,17 @@ PINTAR.tareas = () => {
         if (!hechas) avisar(`Listo: "${t.titulo}" quedó hecha.`, () => Object.assign(t, { hecha: null, hechaPor: "" })); } }),
       el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar: ${t.titulo}`, onclick: () => borrarTarea(t) })) : "", "num"))])];
   if (!hechas) filas.sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || "")));
-  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Origen", ""], filas.map((f) => f[1]),
-  hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
+  const elegido = {};
+  for (const [k, todos] of FILTROS_TAREAS) {
+    const sel = $(`#tareas-f-${k}`), antes = sel.value;
+    const valores = [...new Set(filas.map((f) => f[1][k]))].sort((a, b) => a.localeCompare(b));
+    sel.replaceChildren(el("option", { value: "", textContent: todos }), ...valores.map((x) => el("option", { value: x, textContent: x })));
+    sel.value = valores.includes(antes) ? antes : "";
+    elegido[k] = sel.value;
+  }
+  const filtradas = filas.filter((f) => FILTROS_TAREAS.every(([k]) => !elegido[k] || f[1][k] === elegido[k]));
+  $("#tareas-lista").replaceChildren(tabla(["Tarea", "Tipo", "Para", "Origen", ""], filtradas.map((f) => f[2]),
+  filas.length ? "No hay nada con esos filtros." : hechas ? "Todavía no hay tareas hechas." : "No hay nada pendiente. ¡Bien ahí!", "t-tareas"));
   pintarTareasN();
 };
 // V1.63: una tarea cargada a mano no toca nada más: se borra con una confirmación y Deshacer (queda en la Auditoría).
