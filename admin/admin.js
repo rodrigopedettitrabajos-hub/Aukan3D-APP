@@ -375,7 +375,7 @@ function mostrarVista() {
   if (!puede(v === "panel" || v === "tareas" || v === "feedback" || v === "ayuda" ? "" : v === "tickets" ? "base" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "gastos" ? "reportes" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || (["mp", "accesos", "base", "respaldos", "auditoria", "feedback", "tickets"].includes(v) && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   const aqui = v === "reportes" && informe() !== "resumen" ? "#reportes-" + informe() : "#" + v;
-  for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === aqui ? "page" : null;
+  for (const a of document.querySelectorAll(".nav a, .user a, .side-pie a[href^='#']")) a.ariaCurrent = a.hash === aqui ? "page" : null;
   pintarGrupos();
   const nombre = v === "reportes" ? `Estadísticas · ${INFORMES[informe()]}` : VISTAS[v];
   if (v === "reportes") { $("#rep-titulo").textContent = INFORMES[informe()]; for (const k in INFORMES) $("#rep-" + k).hidden = k !== informe(); }

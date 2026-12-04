@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.70 · 2026-12-04
+- **Panel, Modo feria y Ayuda arriba:** salen del pie del menú y pasan a la barra de arriba, al lado del feedback y la campana. En la PC, **Modo feria** es un botón azul y **Ayuda** un ícono "?". En el celular quedan como íconos en la fila de arriba (un puesto para la feria y el "?"); en pantallas muy angostas el botón Menú queda solo con su ícono para que todo entre en una fila.
+
 ## V1.69 · 2026-12-04
 - **Panel, Ayuda:** opción **Ayuda** en el menú (arriba de Modo feria) con una guía corta del panel para el equipo: buscador que filtra mientras escribís (sin importar tildes ni mayúsculas) y marca las palabras, temas (Ventas, Catálogo, Tareas, Gastos, Feria, Entregas, Feedback) y 27 artículos que se abren con dónde está, los pasos, lo que conviene saber y desde qué versión existe. Al pie, **¿No lo encontrás? Mandalo como feedback** abre el panel de feedback con lo buscado ya escrito; cada artículo tiene "¿Le falta algo? Contanos". Los artículos están en `admin/ayuda.js`.
 

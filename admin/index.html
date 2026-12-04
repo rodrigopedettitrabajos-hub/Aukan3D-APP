@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.69">
-  <link rel="stylesheet" href="admin.css?v=1.69">
-  <script src="../tema.js?v=1.69"></script>
+  <link rel="icon" href="../favicon.png?v=1.70">
+  <link rel="stylesheet" href="admin.css?v=1.70">
+  <script src="../tema.js?v=1.70"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -74,9 +74,6 @@
       <a href="#mp" data-permiso="mp" data-solo-servidor hidden>Mercado Pago</a>
       <a href="#base" data-permiso="base" data-solo-servidor hidden>Base de datos</a>
       <a href="#tickets" data-permiso="base" data-solo-servidor hidden>Feedback del equipo <span class="nav-n" id="tickets-n" hidden></span></a>
-      <hr class="nav-sep">
-      <a href="#ayuda">Ayuda</a>
-      <a href="#feria" class="nav-feria" data-permiso="feria">Modo feria</a>
       <div class="nav-pie-movil"><button type="button" class="btn chico entorno-btn" data-entorno hidden></button><span class="version" data-version></span><button type="button" class="link salir-movil" data-salir>Cerrar sesión</button></div>
     </nav>
     <div class="side-pie">
@@ -84,9 +81,11 @@
       <a href="../" class="side-link" target="_blank" rel="noopener">Ver la tienda ↗</a>
       <span class="version" data-version></span>
       <button type="button" class="btn chico entorno-btn" data-entorno hidden></button>
+      <a href="#feria" class="campana campana-movil feria-movil" data-permiso="feria" aria-label="Modo feria" title="Modo feria"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10 5 4h14l2 6M3 10h18M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 13v7h14v-7M10 20v-4h4v4"/></svg></a>
+      <a href="#ayuda" class="campana campana-movil" aria-label="Ayuda" title="Ayuda"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.3M12 16.8v.01"/></svg></a>
       <button type="button" class="campana campana-movil" data-tk aria-label="Feedback del equipo" aria-expanded="false" aria-controls="notis-tk" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg><b class="campana-n" hidden></b></button>
       <button type="button" class="campana campana-movil" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button>
-      <button type="button" class="menu-movil" id="menu-movil" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Menú</button>
+      <button type="button" class="menu-movil" id="menu-movil" aria-label="Menú" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="menu-txt">Menú</span></button>
     </div>
   </aside>
 
@@ -96,7 +95,7 @@
     <p class="guardado" id="guardado" role="status" hidden></p>
     <header class="top">
       <p class="crumb">Aukan3D Gestión / <b id="crumb">Panel principal</b></p>
-      <div class="user"><button type="button" class="campana" data-tk aria-label="Feedback del equipo" aria-expanded="false" aria-controls="notis-tk" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg><b class="campana-n" hidden></b></button><button type="button" class="campana" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button><span class="avatar" aria-hidden="true">A</span><span class="user-nombre"><b>Administrador</b><small id="user-sub">Vista previa con datos de ejemplo</small></span><button type="button" class="btn sec chico" data-salir>Salir</button></div>
+      <div class="user"><a href="#feria" class="btn chico btn-feria" data-permiso="feria">Modo feria</a><a href="#ayuda" class="campana" aria-label="Ayuda" title="Ayuda"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.3M12 16.8v.01"/></svg></a><button type="button" class="campana" data-tk aria-label="Feedback del equipo" aria-expanded="false" aria-controls="notis-tk" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 4.5h16v11.5H10l-4.5 4v-4H4z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 7.6v4M12 14v.01"/></svg><b class="campana-n" hidden></b></button><button type="button" class="campana" data-campana aria-label="Pedidos nuevos" aria-expanded="false" aria-controls="notis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg><b class="campana-n" hidden></b></button><span class="avatar" aria-hidden="true">A</span><span class="user-nombre"><b>Administrador</b><small id="user-sub">Vista previa con datos de ejemplo</small></span><button type="button" class="btn sec chico" data-salir>Salir</button></div>
     </header>
 
     <div class="content">
@@ -1131,12 +1130,12 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.69"></script>
-<script src="../productos.js?v=1.69"></script>
-<script src="../catalogo.js?v=1.69"></script>
-<script src="datos.js?v=1.69"></script>
-<script src="excel.js?v=1.69"></script>
-<script src="ayuda.js?v=1.69"></script>
-<script src="admin.js?v=1.69"></script>
+<script src="../config.js?v=1.70"></script>
+<script src="../productos.js?v=1.70"></script>
+<script src="../catalogo.js?v=1.70"></script>
+<script src="datos.js?v=1.70"></script>
+<script src="excel.js?v=1.70"></script>
+<script src="ayuda.js?v=1.70"></script>
+<script src="admin.js?v=1.70"></script>
 </body>
 </html>

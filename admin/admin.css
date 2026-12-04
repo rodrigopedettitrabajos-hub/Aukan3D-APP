@@ -57,12 +57,13 @@ button.nav-grupo::before { content: ""; width: 6px; height: 6px; border-right: 2
 button.nav-grupo[aria-expanded="false"]::before { transform: rotate(-45deg); }
 button.nav-grupo:hover { color: #8fd8f5; }
 .nav a.plegado { display: none; }
-.nav-sep { border: 0; border-top: 1px solid #3a3e44; margin: 14px 6px 10px; width: auto; }
-.nav a.nav-feria { border: 1px solid var(--brand); color: #fff; display: flex; align-items: center; gap: 8px; }
-.nav a.nav-feria::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; }
-.nav a.nav-feria:hover, .nav a.nav-feria[aria-current="page"] { background: #0277a6; border-color: #0277a6; color: #fff; box-shadow: none; } /* 4,9:1 con el blanco */
+/* Modo feria y Ayuda van en la barra de arriba (V1.70) */
+.btn.btn-feria { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; border-radius: 999px; text-decoration: none; }
+.btn.btn-feria::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.user a.campana { text-decoration: none; }
+.user a.campana[aria-current="page"], .side-pie a.campana[aria-current="page"] { border-color: var(--brand); color: var(--brand-ink); }
+.side-pie a.feria-movil { border-color: var(--brand); }
 ::placeholder { color: var(--placeholder); opacity: 1; } /* 4,5:1 o más sobre los campos */
-.nav a.nav-feria[aria-current="page"]::before { background: #fff; }
 .menu-movil { display: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid #3a3e44; border-radius: 999px; background: none; color: #fff; font: 600 15px Oswald, sans-serif; letter-spacing: .02em; }
 .menu-movil[aria-expanded="true"] { background: #0277a6; border-color: #0277a6; }
 .side-pie { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px; }
@@ -395,7 +396,6 @@ legend { padding: 0 6px; font-weight: 600; }
   .nav a { padding: 12px; }
   .nav-grupo { margin: 14px 12px 4px; }
   button.nav-grupo { min-height: 36px; }
-  .nav a.nav-feria { margin-top: 4px; }
   .menu-movil { display: inline-flex; }
   .top { min-height: 52px; padding: 6px 16px; } .crumb { display: none; } .user { margin-left: auto; }
   .content { padding: 18px 16px; }
@@ -965,3 +965,9 @@ legend { padding: 0 6px; font-weight: 600; }
 .ayuda-fb { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 22px; border-color: rgb(255 138 0 / .55); }
 .ayuda-fb h2 { margin: 0; font-size: 18px; }
 .ayuda-fb .sub { margin: 4px 0 0; }
+@media (max-width: 420px) { /* celular angosto: logo, feria, ayuda, avisos y Menú en una sola fila */
+  .side-pie { gap: 4px; }
+  .side-pie .campana-movil, .side-pie .tema-btn { width: 38px; height: 38px; }
+  .menu-movil { padding: 0 10px; }
+}
+@media (max-width: 380px) { .menu-txt { display: none; } .menu-movil { width: 38px; padding: 0; justify-content: center; } }
