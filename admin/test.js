@@ -275,3 +275,7 @@ console.log("borrar ok");
   assert.ok(d.editarCantidades(v, { 0: 0, 1: 0, 2: 0 }).error); // solo quedaría el descuento
 }
 console.log("editar pedido ok");
+
+// V1.63: eliminar pedidos.
+assert.ok(d.pagoMpVivo({ pagos: [{ mp: "123", monto: 100 }] }) && !d.pagoMpVivo({ pagos: [{ mp: "123", monto: 100, devuelto: true }, { medio: "ef", monto: 50 }] }));
+assert.deepStrictEqual(["local", "feria", "web", "distribuidor"].map((origen) => d.devuelveStock({ origen })), [true, true, false, false]);

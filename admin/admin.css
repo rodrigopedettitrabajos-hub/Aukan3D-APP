@@ -922,3 +922,4 @@ legend { padding: 0 6px; font-weight: 600; }
 .zoom.real img { max-width: none; max-height: none; cursor: zoom-out; margin: 16px; }
 .zoom .x { position: fixed; top: 12px; right: 12px; background: rgb(255 255 255 / .14); color: #fff; }
 .zoom .x:hover { background: rgb(255 255 255 / .28); color: #fff; }
+.detalle-eliminar { margin-top: 1.5rem; text-align: right; }
