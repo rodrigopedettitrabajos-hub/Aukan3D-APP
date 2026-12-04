@@ -8,6 +8,10 @@ Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el núm
 ## V1.65 · 2026-12-04
 - **Feedback del equipo, hora:** en la bandeja y en "Lo que mandaste", debajo de la fecha de cada ticket aparece la hora en que se mandó.
 
+## V1.63 · 2026-12-04
+- **Tareas pendientes, borrar tareas:** cada tarea cargada a mano tiene **Borrar** (por hacer o hecha). Pregunta una vez, se puede Deshacer y queda en la Auditoría.
+- **Eliminar ventas y pedidos:** botón **Eliminar** en el detalle del pedido y en los "Imprimir pedido N°" de Tareas (solo con permiso de Ventas). Pide doble confirmación: la primera dice lo que conlleva (pagos anotados que dejan de contar en Estadísticas, caja y comisiones; stock que vuelve en las ventas del panel), la segunda es el último paso. Tiene Deshacer por 10 segundos y queda "Borró pedido" en la Auditoría. Un pedido con pago de Mercado Pago sin devolver no se elimina: primero se devuelve en Mercado Pago.
+
 ## V1.62 · 2026-12-04
 - **Panel, botones de alta:** **+ Nueva venta** sigue en azul y **+ Nuevo pedido** pasa a naranja lleno, así se distinguen de un vistazo (en Ventas y pedidos y en el Panel principal).
 

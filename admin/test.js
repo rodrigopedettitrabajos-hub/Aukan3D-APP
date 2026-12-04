@@ -278,3 +278,7 @@ console.log("borrar ok");
 assert.ok(d.esVenta({ origen: "feria" }) && d.esVenta({ origen: "local", entrega: "En el momento" }));
 assert.ok(!d.esVenta({ origen: "local", entrega: "Retiro coordinado" }) && !d.esVenta({ origen: "web", entrega: "En el momento" }));
 console.log("editar pedido ok");
+
+// V1.63: eliminar pedidos.
+assert.ok(d.pagoMpVivo({ pagos: [{ mp: "123", monto: 100 }] }) && !d.pagoMpVivo({ pagos: [{ mp: "123", monto: 100, devuelto: true }, { medio: "ef", monto: 50 }] }));
+assert.deepStrictEqual(["local", "feria", "web", "distribuidor"].map((origen) => d.devuelveStock({ origen })), [true, true, false, false]);

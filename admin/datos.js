@@ -24,6 +24,10 @@ const tipoVenta = (v) => v.canal || ORIGEN[v.origen] || "En persona";
 const esVenta = (v) => v.origen === "feria" || (v.origen === "local" && v.entrega === "En el momento");
 const totalVenta = (v) => v.items.reduce((s, i) => s + i.precio * i.cant, 0);
 const cobrado = (v) => v.pagos.reduce((s, p) => s + (p.devuelto ? 0 : p.monto), 0); // devuelto por Mercado Pago: no cuenta (igual que saldoDe del servidor)
+// V1.63: eliminar un pedido. Con un pago de Mercado Pago sin devolver no se puede (la plata entró: primero se devuelve en Mercado Pago).
+const pagoMpVivo = (v) => v.pagos.some((p) => p.mp && !p.devuelto);
+// Las ventas del panel (en persona y feria) descontaron stock al guardarse: al eliminarlas, vuelve. Los pedidos de la tienda no lo tocaron.
+const devuelveStock = (v) => v.origen === "local" || v.origen === "feria";
 const saldo = (v) => Math.max(totalVenta(v) - cobrado(v), 0);
 const suma = (lista, f) => lista.reduce((s, x) => s + f(x), 0);
 const porMoneda = (lista, f, monedaDe = (x) => x.moneda) => {
@@ -557,6 +561,6 @@ function cajaSinBorde(px, w, h) {
   return { x: l + m, y: t + m, w: r - l + 1 - 2 * m, h: b - t + 1 - 2 * m };
 }
 
-if (typeof module !== "undefined") module.exports = { editarCantidades, cajaSinBorde, vivo, productoUsado, clienteUsado, proveedorUsado, materialUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, esVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
+if (typeof module !== "undefined") module.exports = { editarCantidades, cajaSinBorde, vivo, productoUsado, clienteUsado, proveedorUsado, materialUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, esVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, pagoMpVivo, devuelveStock, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
   resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };
