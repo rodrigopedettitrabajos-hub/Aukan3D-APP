@@ -2948,7 +2948,7 @@ setInterval(() => { if (API && conSesion() && puede("base")) traerTickets(); }, 
 const corto = (t, n = 110) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
 function tablaTickets(lista, conAutor, vacio) {
   return tabla(["N°", "Fecha", ...(conAutor ? ["De"] : []), "Tipo", "Qué pasó", "Estado"], lista.map((t) => el("tr", {},
-    td(String(t.id), "num"), td(new Date(t.fecha).toLocaleDateString("es-UY")), ...(conAutor ? [td(t.nombre)] : []), td(t.tipo),
+    td(String(t.id), "num"), el("td", {}, new Date(t.fecha).toLocaleDateString("es-UY"), el("small", { textContent: new Date(t.fecha).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" }) })), ...(conAutor ? [td(t.nombre)] : []), td(t.tipo),
     el("td", {}, el("button", { type: "button", className: "link tk-texto", textContent: corto(t.texto), onclick: () => abrirTicket(t.id) }),
       el("small", { textContent: [t.capturas && plural(t.capturas, "captura"), t.comentarios && plural(t.comentarios, "respuesta"), t.base === "pruebas" && "desde pruebas"].filter(Boolean).join(" · ") })),
     el("td", {}, pillTk(t.estado)))), vacio, "t-tickets");
