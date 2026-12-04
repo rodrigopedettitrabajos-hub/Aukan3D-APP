@@ -4,7 +4,7 @@ const fs = require("fs");
 // localStorage falso para probar la cuenta (vista previa) sin navegador.
 const almacen = {};
 global.localStorage = { getItem: (k) => almacen[k] ?? null, setItem: (k, v) => { almacen[k] = String(v); }, removeItem: (k) => { delete almacen[k]; } };
-const { textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar, quedanEnOferta, lineasOferta,
+const { PUNTOS_RETIRO, puntosActivos, textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar, quedanEnOferta, lineasOferta,
   guardarPerfil, leerPedidos, guardarPedido, olvidarCuenta } = require("./catalogo.js");
 
 // Eventos: fechas en palabras, próximos y pasados, y los del panel reemplazan a los de config.js.
@@ -61,6 +61,13 @@ assert.ok(textosEnvio().faq.includes("puntos de encuentro") && textosEnvio().inf
 const te = textosEnvio({ agencias: "DAC o UES", costo: "Lo pagás al retirar en la agencia", plazo: "1 a 3 días hábiles", retiro: "Tres Cruces" });
 assert.strictEqual(te.info, "Enviamos por DAC o UES. Lo pagás al retirar en la agencia. Llega en 1 a 3 días hábiles.");
 assert.ok(te.faq.startsWith("Sí. En Montevideo coordinamos el retiro: Tres Cruces.") && te.entrega.startsWith("Retiro coordinado: Tres Cruces."));
+
+// Puntos de retiro (V1.67): sin lista, los de siempre; con lista, solo los activos; el texto de ayuda los nombra.
+assert.deepStrictEqual(puntosActivos(), PUNTOS_RETIRO);
+assert.deepStrictEqual(puntosActivos([{ nombre: "A" }, { nombre: "B", activo: false }, { nombre: "C", activo: true }]), ["A", "C"]);
+assert.ok(textosEnvio({ puntos: ["A", "B", "C"] }).entrega.startsWith("Retiro coordinado: nos encontramos en A, B o C."));
+const tp = textosEnvio({ puntos: ["A", "Plaza Colón"], retiro: "Tres Cruces" });
+assert.ok(tp.faq.startsWith("Sí. En Montevideo coordinamos el retiro en A o Plaza Colón. Al interior") && tp.entrega.startsWith("Retiro coordinado: nos encontramos en A o Plaza Colón."), tp.faq);
 
 // Unidades en oferta (V1.34): primero las de oferta, el resto a precio normal; nunca más que el stock; sin oferta si no es más barata.
 const pOf = { precio: 500, stock: 3, oferta: { precio: 400, n: 2 } };

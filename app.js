@@ -941,7 +941,13 @@ if (cfg.apiUrl) fetch(cfg.catalogoCsvUrl.replace("/api/productos.csv", "/api/tie
   if (Array.isArray(d.eventos) && d.eventos.length) pintarEventos(unirEventos(cfg.eventos, d.eventos));
   if (Array.isArray(d.resenas) && d.resenas.length) { resenas = d.resenas; pintarOpiniones(); }
   if (productos.length && (resenas.length || listos.size)) pintar();
-  const t = textosEnvio(d);
+  // Puntos de retiro del panel; sin lista (o vacía) quedan los de index.html.
+  if (Array.isArray(d.puntos) && d.puntos.length) {
+    const sel = fc.retiro_punto, antes = sel.value;
+    sel.replaceChildren(new Option("Elegí un punto", ""), ...d.puntos.map((n) => new Option(n)));
+    sel.value = d.puntos.includes(antes) ? antes : "";
+  }
+  const t = textosEnvio({ ...d, puntos: Array.isArray(d.puntos) && d.puntos.length ? d.puntos : PUNTOS_RETIRO });
   $("#faq-envios").textContent = t.faq; $("#ayuda-entrega").textContent = t.entrega;
   $("#envio-info").textContent = t.info; $("#envio-info").hidden = !t.info;
 }).catch(() => { /* quedan los textos de siempre */ });

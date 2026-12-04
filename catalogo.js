@@ -110,15 +110,24 @@ function olvidarCuenta() {
 }
 try { localStorage.removeItem("aukan_pedidos"); } catch { /* clave vieja compartida (V0.20–V0.23) */ }
 
+// Puntos de retiro (V1.67): se cargan en el panel (Entregas y envíos) como [{ nombre, activo }]. Sin lista guardada, los de siempre.
+const PUNTOS_RETIRO = ["Shopping Tres Cruces", "Shopping Nuevocentro", "Montevideo Shopping"];
+const puntosActivos = (lista) => (Array.isArray(lista) ? lista.filter((x) => x && x.activo !== false && x.nombre).map((x) => x.nombre) : PUNTOS_RETIRO);
+const listaO = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} o ${xs.at(-1)}` : xs[0] || "");
+
 // Textos de entrega y envío con los datos que carga Aukan3D en el panel (pantalla Envíos). Sin datos, quedan los textos de siempre.
+// d.puntos: nombres de los puntos de retiro activos (los manda /api/tienda; sin lista guardada, PUNTOS_RETIRO).
 function textosEnvio(d = {}) {
   const punto = (t) => (t && !/[.!?]$/.test(t) ? t + "." : t || "");
   const agencias = d.agencias ? ` por ${d.agencias}` : "";
   const costo = d.costo ? ` ${punto(d.costo)}` : " Coordinamos el costo por WhatsApp.";
   const plazo = d.plazo ? ` Llega en ${punto(d.plazo)}` : "";
-  const retiro = d.retiro ? `Retiro coordinado: ${punto(d.retiro)}` : "Retiro coordinado: nos encontramos en un punto de Montevideo.";
+  // Los puntos de la lista mandan; el texto libre "retiro" (antes de V1.67) queda solo si no llegan puntos.
+  const lista = Array.isArray(d.puntos) && d.puntos.length ? listaO(d.puntos) : "";
+  const faqRetiro = lista ? `coordinamos el retiro en ${lista}.` : d.retiro ? "coordinamos el retiro: " + punto(d.retiro) : "entregamos en puntos de encuentro.";
+  const retiro = `Retiro coordinado: ${lista ? `nos encontramos en ${lista}.` : d.retiro ? punto(d.retiro) : "nos encontramos en un punto de Montevideo."}`;
   return {
-    faq: `Sí. En Montevideo ${d.retiro ? "coordinamos el retiro: " + punto(d.retiro) : "entregamos en puntos de encuentro."} Al interior enviamos${agencias}.${costo}${plazo}`,
+    faq: `Sí. En Montevideo ${faqRetiro} Al interior enviamos${agencias}.${costo}${plazo}`,
     entrega: `${retiro} Envío por agencia: lo mandamos al interior${agencias}.${costo}${plazo}`,
     info: d.agencias || d.costo || d.plazo ? `Enviamos${agencias}.${costo}${plazo}`.trim() : "",
   };
@@ -150,5 +159,5 @@ function separarEventos(lista, hoy) {
     pasados: lista.filter(pasado).sort((x, y) => fin(y).localeCompare(fin(x))) };
 }
 
-if (typeof module !== "undefined") module.exports = { textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
+if (typeof module !== "undefined") module.exports = { PUNTOS_RETIRO, puntosActivos, listaO, textoFechas, unirEventos, separarEventos, textosEnvio, parseCsv, productosDesdeCsv, resumenPedido, montoSena, normalizar,
   quedanEnOferta, lineasOferta, leerPerfil, guardarPerfil, leerPedidos, guardarPedidos, guardarPedido, olvidarCuenta };
