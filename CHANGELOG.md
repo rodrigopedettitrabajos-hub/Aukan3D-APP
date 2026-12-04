@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.56 · 2026-12-04
+- **Panel, Enviar feedback:** abajo del menú, todas las cuentas tienen **Enviar feedback** para mandar un error, una mejora o cualquier problema, con texto y hasta 3 capturas (se eligen o se pegan con Ctrl+V; se achican solas). Abajo ven lo que mandaron, en qué estado está y las respuestas.
+- **Panel Developers, Feedback del equipo:** solo para dev. Bandeja de tickets con número, quién, tipo y estado (Nuevo, En curso, Resuelto), filtros y el número de nuevos en el menú. Cada ticket muestra las capturas (se abren en grande) y las respuestas; dev responde y cambia el estado, y queda la historia. Los tickets se guardan en la base real aunque se manden desde pruebas (marcados "desde pruebas").
+
 ## V1.55 · 2026-12-04
 - **Panel, cambiar el vendedor de una venta:** en el detalle del pedido, **Editar datos** ahora tiene **Vendedor** (o "Sin vendedor"). Al cambiarlo, la venta y su comisión pasan al nuevo vendedor, con el % de comisión que tiene hoy. Queda en la Auditoría con los nombres (por ejemplo "vendedor: Ana → Juan"). Una cuenta ligada a un vendedor solo lo puede cambiar si tiene el permiso de Usuarios y comisiones. Las comisiones (Usuarios y comisiones > Detalle) siguen al vendedor nuevo.
 

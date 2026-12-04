@@ -89,6 +89,7 @@ function mostrarApp() {
   if (ok) mostrarVista(); else $("#f-login").usuario.focus();
   if (ok && c.cambiarClave && !$("#d-mi-clave").open) $("#d-mi-clave").showModal(); // clave temporal: hay que cambiarla antes de seguir
   if (ok) suscribirPanel();
+  if (ok && API && puede("base")) traerTickets(); // el número de tickets nuevos en el menú de dev
 }
 $("#f-login").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -338,7 +339,7 @@ function avisar(t, deshacer) {
 // --- Navegación ---
 const VISTAS = { panel: "Panel principal", tareas: "Tareas pendientes", materiales: "Materiales", proveedores: "Proveedores", ventas: "Ventas y pedidos", feria: "Modo feria", pendientes: "Cuentas pendientes", clientes: "Clientes", distribuidores: "Distribuidores", eventos: "Eventos",
   productos: "Productos y precios", stock: "Stock", cupones: "Códigos de descuento", respaldos: "Respaldos", auditoria: "Auditoría", medios: "Medios de pago", usuarios: "Usuarios y comisiones", reportes: "Estadísticas", gastos: "Gastos", base: "Base de datos", mp: "Mercado Pago",
-  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto" };
+  accesos: "Accesos al panel", mensajes: "Mensajes de WhatsApp", envios: "Entregas y envíos", novedades: "Novedades a clientes", reparto: "Reparto", feedback: "Enviar feedback", tickets: "Feedback del equipo" };
 const PINTAR = {};
 // Grupos del menú: plegados de entrada (menos Ventas); se abren tocando el título y se recuerda en este navegador. El de la pantalla abierta siempre se ve.
 const ABIERTOS = "aukan_menu_abierto";
@@ -370,7 +371,7 @@ const vistaActual = () => { const h = location.hash.startsWith("#reportes-") ? "
 function mostrarVista() {
   let v = vistaActual();
   if (!location.hash && puede("reparto") && !puede("ventas")) v = "reparto"; // quien solo reparte entra directo a su ruta
-  if (!puede(v === "panel" || v === "tareas" ? "" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "gastos" ? "reportes" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || ((v === "mp" || v === "accesos" || v === "base" || v === "respaldos" || v === "auditoria") && !API)) v = "panel";
+  if (!puede(v === "panel" || v === "tareas" || v === "feedback" ? "" : v === "tickets" ? "base" : v === "reparto" ? "ventas reparto" : v === "envios" || v === "novedades" || v === "eventos" ? "mensajes" : v === "distribuidores" ? "clientes" : v === "stock" || v === "cupones" || v === "materiales" || v === "proveedores" ? "productos" : v === "gastos" ? "reportes" : v === "respaldos" ? "accesos+reportes" : v === "auditoria" ? "accesos" : v) || (["mp", "accesos", "base", "respaldos", "auditoria", "feedback", "tickets"].includes(v) && !API)) v = "panel";
   for (const s of document.querySelectorAll(".vista")) s.hidden = s.id !== "v-" + v;
   const aqui = v === "reportes" && informe() !== "resumen" ? "#reportes-" + informe() : "#" + v;
   for (const a of document.querySelectorAll(".nav a")) a.ariaCurrent = a.hash === aqui ? "page" : null;
@@ -384,7 +385,7 @@ function mostrarVista() {
 }
 addEventListener("hashchange", () => { mostrarVista(); scrollTo(0, 0); });
 const repintar = () => { const v = vistaActual();
-  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria"].includes(v) && !document.activeElement?.matches("#v-reparto input, .en-linea")) PINTAR[v]();
+  if (!["base", "mp", "accesos", "mensajes", "envios", "respaldos", "auditoria", "feedback", "tickets"].includes(v) && !document.activeElement?.matches("#v-reparto input, .en-linea")) PINTAR[v]();
   pintarCampana(); pintarTareasN(); pintarRepartoN(); };
 
 // --- Campana: pedidos de la tienda en "Recibido" que todavía no se abrieron en este navegador ---
@@ -2879,6 +2880,112 @@ $("#aud-mas").addEventListener("click", async (e) => {
 });
 $("#aud-excel").addEventListener("click", () => bajarArchivo(crearXlsx([["Fecha y hora", "Usuario", "Nombre", "Base", "Acción", "Detalle", "IP"],
   ...auditoria.filas.map((f) => [fechaHora(f.fecha), f.usuario, f.nombre, f.base, f.accion, f.detalle, f.ip])], { hoja: "Auditoría", anchos: [20, 16, 22, 9, 30, 70, 16] }), `auditoria-aukan3d-${hoy()}.xlsx`));
+// --- Feedback (V1.56): cada cuenta manda errores o mejoras con capturas; dev (permiso "base") los ve todos como tickets ---
+const ESTADO_TK = { nuevo: ["Nuevo", "e0"], curso: ["En curso", "e1"], resuelto: ["Resuelto", "e3"] };
+const pillTk = (e) => el("span", { className: "pill " + ESTADO_TK[e][1], textContent: ESTADO_TK[e][0] });
+const MAX_CAPTURAS = 3;
+let tickets = null, fbCapturas = [], tkAbierto = null;
+async function traerTickets() {
+  try { tickets = (await llamar("/api/admin/tickets")).tickets; } catch { /* queda la lista anterior; cada pantalla avisa si no hay */ }
+  pintarTicketsN();
+}
+function pintarTicketsN() { const n = puede("base") && tickets ? tickets.filter((t) => t.estado === "nuevo").length : 0; $("#tickets-n").hidden = !n; $("#tickets-n").textContent = String(n); }
+const corto = (t, n = 110) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
+function tablaTickets(lista, conAutor, vacio) {
+  return tabla(["N°", "Fecha", ...(conAutor ? ["De"] : []), "Tipo", "Qué pasó", "Estado"], lista.map((t) => el("tr", {},
+    td(String(t.id), "num"), td(new Date(t.fecha).toLocaleDateString("es-UY")), ...(conAutor ? [td(t.nombre)] : []), td(t.tipo),
+    el("td", {}, el("button", { type: "button", className: "link tk-texto", textContent: corto(t.texto), onclick: () => abrirTicket(t.id) }),
+      el("small", { textContent: [t.capturas && plural(t.capturas, "captura"), t.comentarios && plural(t.comentarios, "respuesta"), t.base === "pruebas" && "desde pruebas"].filter(Boolean).join(" · ") })),
+    el("td", {}, pillTk(t.estado)))), vacio, "t-tickets");
+}
+const sinTickets = (caja) => $(caja).replaceChildren(el("p", { className: "vacio caja", textContent: "No pudimos traer los tickets. Probá de nuevo." }));
+PINTAR.feedback = async () => {
+  await traerTickets();
+  if (!tickets) return sinTickets("#feedback-lista");
+  const yo = cuentaActual().usuario;
+  $("#feedback-lista").replaceChildren(tablaTickets(tickets.filter((t) => t.usuario === yo), false, "Todavía no mandaste nada. Cuando lo hagas, acá ves en qué quedó y la respuesta."));
+};
+PINTAR.tickets = async () => { await traerTickets(); pintarListaTickets(); };
+function pintarListaTickets() {
+  if (!tickets) return sinTickets("#tickets-lista");
+  const e = $("#tk-estado").value, tipo = $("#tk-tipo").value;
+  $("#tickets-lista").replaceChildren(tablaTickets(tickets.filter((t) => (e === "abiertos" ? t.estado !== "resuelto" : !e || t.estado === e) && (!tipo || t.tipo === tipo)), true, "No hay tickets con esos filtros."));
+}
+for (const id of ["#tk-estado", "#tk-tipo"]) $(id).addEventListener("change", pintarListaTickets);
+// Capturas: se achican como las fotos de productos, pero sin recortar y más grandes (1600 px), para que se lea el texto.
+async function sumarCapturas(files) {
+  $("#fb-error").textContent = "";
+  for (const f of [...files].filter((x) => /^image\/(jpeg|png|webp)$/.test(x.type))) {
+    if (fbCapturas.length >= MAX_CAPTURAS) { $("#fb-error").textContent = `Hasta ${MAX_CAPTURAS} capturas por envío.`; break; }
+    try {
+      let u = await optimizarFoto(f, 1600, 300, "libre");
+      if (u.length > 440_000) u = await optimizarFoto(f, 1100, 300, "libre"); // el servidor acepta hasta ~330 KB por captura
+      fbCapturas.push(u);
+    } catch { $("#fb-error").textContent = "No pudimos leer esa imagen. Probá con otra."; }
+  }
+  pintarCapturas();
+}
+function pintarCapturas() {
+  $("#fb-capturas").replaceChildren(...fbCapturas.map((u, i) => el("figure", { className: "fb-captura" }, el("img", { src: u, alt: `Captura ${i + 1}` }),
+    el("button", { type: "button", className: "x", ariaLabel: `Quitar la captura ${i + 1}`, textContent: "×", onclick: () => { fbCapturas.splice(i, 1); pintarCapturas(); } }))));
+  $("#fb-sumar").hidden = fbCapturas.length >= MAX_CAPTURAS;
+}
+$("#fb-archivo").addEventListener("change", (e) => { sumarCapturas(e.target.files); e.target.value = ""; });
+document.addEventListener("paste", (e) => { // Ctrl+V con una captura copiada, estando en Enviar feedback
+  const files = [...(e.clipboardData?.files || [])];
+  if (vistaActual() === "feedback" && files.length) { e.preventDefault(); sumarCapturas(files); }
+});
+$("#f-feedback").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, texto = f.texto.value.trim(), b = f.querySelector("button[type=submit]");
+  if (!texto) { $("#fb-error").textContent = "Contanos qué pasó."; f.texto.focus(); return; }
+  b.disabled = true; $("#fb-error").textContent = "";
+  try {
+    const r = await llamar("/api/admin/tickets", { tipo: f.tipo.value, texto, capturas: fbCapturas });
+    f.reset(); fbCapturas = []; pintarCapturas();
+    avisar(`Gracias. Quedó como ticket N° ${r.id}.`);
+    PINTAR.feedback();
+  } catch (err) {
+    $("#fb-error").textContent = { limite: "Mandaste muchos seguidos. Probá de nuevo en un rato.", capturas: "Alguna captura es muy pesada. Quitala y probá con otra." }[err.message]
+      || "No se pudo enviar. Revisá la conexión y probá de nuevo.";
+  }
+  b.disabled = false;
+});
+// Detalle: texto, capturas (se abren en grande en otra pestaña) y la conversación. Dev además cambia el estado.
+const blobDe = (u) => { const [cab, b64] = u.split(","); return new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: cab.slice(5, -7) }); };
+async function abrirTicket(id) {
+  let t;
+  try { t = (await llamar("/api/admin/tickets/" + id)).ticket; } catch { return avisar("No pudimos abrir el ticket. Probá de nuevo."); }
+  tkAbierto = t;
+  const f = $("#f-ticket");
+  f.reset(); $("#ticket-error").textContent = "";
+  f.estado.value = t.estado; $("#ticket-estado").hidden = !puede("base");
+  $("#d-ticket-t").textContent = `Ticket N° ${t.id} · ${t.tipo}`;
+  $("#ticket-cuerpo").replaceChildren(
+    el("p", { className: "sub chico tk-meta" }, `${t.nombre} · ${fechaHora(t.fecha)} `, pillTk(t.estado), ...(t.base === "pruebas" ? [" ", el("span", { className: "pill e2", textContent: "Desde pruebas" })] : [])),
+    el("p", { className: "tk-texto-largo", textContent: t.texto }),
+    ...(t.capturas.length ? [el("div", { className: "tk-fotos" }, ...t.capturas.map((u, i) => el("button", { type: "button", ariaLabel: `Abrir la captura ${i + 1} en grande`,
+      onclick: () => open(URL.createObjectURL(blobDe(u)), "_blank", "noopener") }, el("img", { src: u, alt: `Captura ${i + 1}` }))))] : []),
+    el("h3", { className: "tk-sub", textContent: "Respuestas" }),
+    t.comentarios.length ? el("ol", { className: "tk-hilo" }, ...t.comentarios.map((c) => el("li", { className: c.dev ? "dev" : "" },
+      el("small", {}, `${c.nombre} · ${fechaHora(c.fecha)}`, ...(c.estado ? [" · pasó a ", pillTk(c.estado)] : [])), ...(c.texto ? [el("p", { textContent: c.texto })] : []))))
+      : el("p", { className: "sub chico", textContent: "Todavía sin respuestas." }));
+  $("#d-ticket").showModal();
+}
+$("#f-ticket").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "ok") return;
+  e.preventDefault();
+  const f = e.target, comentario = f.comentario.value.trim(), estado = puede("base") ? f.estado.value : "";
+  if (!comentario && (!estado || estado === tkAbierto.estado)) { $("#ticket-error").textContent = "Escribí una respuesta o cambiá el estado."; return; }
+  e.submitter.disabled = true;
+  try {
+    await llamar("/api/admin/tickets/cambiar", { id: tkAbierto.id, comentario, estado });
+    $("#d-ticket").close();
+    avisar(`Ticket N° ${tkAbierto.id} guardado.`);
+    if (["feedback", "tickets"].includes(vistaActual())) PINTAR[vistaActual()]();
+  } catch (err) { $("#ticket-error").textContent = err.message === "limite" ? "Este ticket llegó al máximo de respuestas." : "No se pudo guardar. Probá de nuevo."; }
+  e.submitter.disabled = false;
+});
 // --- Medios de pago ---
 // Ícono de cada medio de pago, según su nombre (trazos simples, toman el color del texto).
 const ICONOS_MEDIO = [
