@@ -755,6 +755,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .grupo-btn + .grupo-btn { padding-left: 14px; border-left: 1px solid var(--line, #2c2f33); }
 @media (max-width: 719px) { .grupo-btn { width: 100%; } .grupo-btn + .grupo-btn { padding-left: 0; border-left: 0; } }
 .btn.btn-verde { background: var(--ok); color: var(--on-brand); } /* Carga rápida */
+.btn.btn-pedido { background: #ff8a00; color: #1a0e00; } /* V1.62: Nuevo pedido en naranja, distinto del azul de Nueva venta */
 /* V1.01 · con muchos grupos abiertos, la barra lateral se desplaza sola (antes el fondo y la línea se cortaban) */
 @media (min-width: 701px) { .side { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a3e44 transparent; } }
 .cat-foto { max-width: 230px; min-height: 36px; padding: 4px 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); } /* foto del menú de la tienda */

@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.61">
-  <link rel="stylesheet" href="admin.css?v=1.61">
-  <script src="../tema.js?v=1.61"></script>
+  <link rel="icon" href="../favicon.png?v=1.62">
+  <link rel="stylesheet" href="admin.css?v=1.62">
+  <script src="../tema.js?v=1.62"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -101,7 +101,7 @@
     <div class="content">
       <section id="v-panel" class="vista">
         <div class="cabeza"><div><p class="eyebrow">Resumen del negocio</p><h1>Hola, Aukan3D</h1><p class="sub" id="panel-sub"></p></div>
-          <div class="acciones-form"><button class="btn" type="button" data-nueva-venta>+ Nueva venta</button><button class="btn sec" type="button" data-nuevo-pedido>+ Nuevo pedido</button></div></div>
+          <div class="acciones-form"><button class="btn" type="button" data-nueva-venta>+ Nueva venta</button><button class="btn btn-pedido" type="button" data-nuevo-pedido>+ Nuevo pedido</button></div></div>
         <div class="kpis" id="kpis"></div>
         <div id="panel-alertas" class="alertas"></div>
         <div class="grilla">
@@ -113,7 +113,7 @@
 
       <section id="v-ventas" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Ventas</p><h1>Ventas y pedidos</h1><p class="sub">Los pedidos de la tienda llegan solos. Acá se cargan las ventas que se entregan en el momento y los pedidos para imprimir.</p></div>
-          <div class="acciones-form"><button class="btn" type="button" data-nueva-venta>+ Nueva venta</button><button class="btn sec" type="button" data-nuevo-pedido>+ Nuevo pedido</button></div></div>
+          <div class="acciones-form"><button class="btn" type="button" data-nueva-venta>+ Nueva venta</button><button class="btn btn-pedido" type="button" data-nuevo-pedido>+ Nuevo pedido</button></div></div>
         <div class="filtros">
           <input id="ventas-q" type="search" placeholder="Buscar por cliente, número o producto" aria-label="Buscar ventas">
           <select id="ventas-estado" aria-label="Estado"><option value="">Todos los estados</option></select>
@@ -1111,11 +1111,11 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.61"></script>
-<script src="../productos.js?v=1.61"></script>
-<script src="../catalogo.js?v=1.61"></script>
-<script src="datos.js?v=1.61"></script>
-<script src="excel.js?v=1.61"></script>
-<script src="admin.js?v=1.61"></script>
+<script src="../config.js?v=1.62"></script>
+<script src="../productos.js?v=1.62"></script>
+<script src="../catalogo.js?v=1.62"></script>
+<script src="datos.js?v=1.62"></script>
+<script src="excel.js?v=1.62"></script>
+<script src="admin.js?v=1.62"></script>
 </body>
 </html>
