@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.60 · 2026-12-04
+- **Feedback del equipo, capturas:** al tocar una captura de un ticket se agranda ahí mismo, sobre fondo oscuro, en vez de abrirse en otra pestaña. Tocándola otra vez se ve a tamaño real (para leer letra chica); tocando afuera, la × o Esc se cierra.
+- **Feedback del equipo, Guardar sin cambios:** si abriste un ticket solo para mirarlo, **Guardar** lo cierra sin avisar error.
+
 ## V1.59 · 2026-12-04
 - **Panel, botón flotante de feedback:** en la computadora, al desplegarlo se cortaba el final del texto ("Reportalo acá"). Ahora entra entero.
 

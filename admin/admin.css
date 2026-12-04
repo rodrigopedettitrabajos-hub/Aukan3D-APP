@@ -912,3 +912,12 @@ legend { padding: 0 6px; font-weight: 600; }
 #fb-sumar { margin-top: 8px; justify-self: start; width: max-content; }
 .fb-enviar { width: 100%; background: #ff8a00; color: #1a0e00; font-weight: 600; }
 .fb-enviar:hover { background: #ff9a26; filter: none; }
+/* Zoom de capturas (V1.60): encima del ticket, sin abrir otra pestaña */
+.zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(0 0 0 / .88); display: none; overflow: auto; }
+.zoom[open] { display: grid; place-items: center; cursor: zoom-out; }
+.zoom::backdrop { background: transparent; }
+.zoom img { max-width: 96vw; max-height: 94dvh; object-fit: contain; border-radius: 8px; cursor: zoom-in; box-shadow: 0 20px 60px rgb(0 0 0 / .6); }
+.zoom.real[open] { place-items: start center; }
+.zoom.real img { max-width: none; max-height: none; cursor: zoom-out; margin: 16px; }
+.zoom .x { position: fixed; top: 12px; right: 12px; background: rgb(255 255 255 / .14); color: #fff; }
+.zoom .x:hover { background: rgb(255 255 255 / .28); color: #fff; }
