@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.59 · 2026-12-04
+- **Panel, botón flotante de feedback:** en la computadora, al desplegarlo se cortaba el final del texto ("Reportalo acá"). Ahora entra entero.
+
 ## V1.58 · 2026-12-04
 - **Panel, Tareas pendientes:** en "Por hacer", los pedidos para imprimir y las tareas van todos juntos del más viejo al más nuevo, según cuándo se agregaron, y muestran la fecha con la hora (por ejemplo 03/12/2026 21:40). Los pedidos nuevos quedan al final de la lista.
 
