@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.81 · 2026-12-07
+- **Botón de estado sin confusiones:** en Ventas y pedidos y en Tareas, el botón de cada pedido ahora dice el estado en que está (A imprimir, En impresión, Listo para entregar…) y al tocarlo abre el mini menú para cambiarlo; antes decía la acción ("Impreso") y un pedido En impresión parecía ya impreso. En Ventas y pedidos la columna Estado queda solo lectura (en pantallas medianas se esconde, porque el botón ya lo muestra); en el celular queda solo el botón de estado.
+
 ## V1.80 · 2026-12-07
 - **Ventas y pedidos, botones como en Tareas:** cada fila tiene **Ver pedido**, el paso siguiente (**Empezar**, **Impreso**, **Entregar**; abre el mini menú de estados) y **Eliminar**, que sigue pidiendo doble confirmación con cartel y deja Deshacer. En pantallas medianas la fecha y la columna Saldo se esconden (el saldo va debajo del total) para que entre todo; en el celular esos botones no se muestran (el estado se cambia tocándolo y Eliminar está dentro del pedido).
 
