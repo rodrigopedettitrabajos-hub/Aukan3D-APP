@@ -530,7 +530,7 @@ function filaVenta(v, extra = [], soloLectura = false) {
 const CAB_VENTAS = ["Pedido", "Fecha", "Cliente", "#Total", "#Saldo", "Estado"];
 // V1.80: botones de cada pedido, iguales en Tareas y en Ventas: Ver pedido, el estado (abre el mini menú de estados) y Eliminar (doble confirmación).
 // V1.81: el botón dice el estado actual del pedido (Rodrigo: si está En impresión no puede decir "Impreso"). En Ventas la columna Estado queda solo lectura.
-const PASO = ["btn chico", "btn chico", "btn chico lleno-ok", "btn chico lleno-ok", "btn sec chico"];
+const PASO = ["btn chico btn-estado", "btn chico btn-estado", "btn chico lleno-ok btn-estado", "btn chico lleno-ok btn-estado", "btn sec chico btn-estado"];
 const accionesPedido = (v) => el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
   puede("ventas pendientes") ? el("button", { type: "button", className: PASO[v.estado], textContent: nombreEstado(v),
     ariaLabel: `Cambiar el estado del pedido N° ${v.numero} (ahora ${nombreEstado(v)})`, title: "Elegir el estado", ...abreMenu(v) }) : "", botonEliminarVenta(v));

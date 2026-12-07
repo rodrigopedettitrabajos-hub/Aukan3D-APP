@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.82 · 2026-12-07
+- **Botones alineados:** en Ventas y pedidos y en Tareas, los tres botones de cada fila (Ver pedido, estado, Eliminar) tienen ancho fijo y quedan en columnas parejas fila a fila; el botón de estado lleva una flechita que indica que abre el menú.
+
 ## V1.81 · 2026-12-07
 - **Botón de estado sin confusiones:** en Ventas y pedidos y en Tareas, el botón de cada pedido ahora dice el estado en que está (A imprimir, En impresión, Listo para entregar…) y al tocarlo abre el mini menú para cambiarlo; antes decía la acción ("Impreso") y un pedido En impresión parecía ya impreso. En Ventas y pedidos la columna Estado queda solo lectura (en pantallas medianas se esconde, porque el botón ya lo muestra); en el celular queda solo el botón de estado.
 
