@@ -132,6 +132,13 @@ $("#f-login").addEventListener("submit", async (e) => {
   $("#login-error").textContent = "Usuario o contraseña incorrectos.";
   f.clave.select();
 });
+// V1.74: ¿Olvidaste tu contraseña? Lo reinicia quien tiene Accesos; el WhatsApp va al número del negocio con el usuario escrito.
+$(".olvide").addEventListener("toggle", (e) => {
+  const wa = $("#olvide-wa"), num = window.AUKAN_CONFIG?.whatsapp, u = $("#f-login").usuario.value.trim();
+  if (!e.target.open || !num) return;
+  wa.href = `https://wa.me/${num}?text=${encodeURIComponent(`¡Hola! Olvidé mi contraseña del panel de Aukan3D${u ? ` (usuario ${u})` : ""}. ¿Me la reiniciás desde Accesos?`)}`;
+  wa.hidden = false;
+});
 for (const b of document.querySelectorAll("[data-salir]")) b.addEventListener("click", () => cerrarSesion());
 
 // --- Datos ---

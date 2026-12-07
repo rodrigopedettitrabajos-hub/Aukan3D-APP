@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.74 · 2026-12-07
+- **Panel, ¿Olvidaste tu contraseña?:** debajo de Ingresar hay un link que explica qué hacer: quien maneja **Accesos** toca **Reiniciar clave** en la cuenta y le pasa una contraseña temporal; al entrar se elige una nueva. El botón **Pedirlo por WhatsApp** arma el mensaje al número del negocio con el usuario escrito. Nuevo tema **Equipo** en Ayuda con el artículo "Olvidé mi contraseña". Las cuentas fijas (admin y dev) se siguen cambiando desde el servidor.
+
 ## V1.73 · 2026-12-07
 - **Códigos de descuento y ofertas:** un código ya no se suma a los productos que están en oferta: descuenta solo lo que va a precio normal (si el carrito tiene solo ofertas, no descuenta nada). Para permitirlo en un código puntual, tildá **"Se suma a los productos en oferta"** al crearlo o editarlo; la lista dice debajo de cada descuento si se suma o no. En la tienda, el carrito explica por qué el código no se aplicó a esos productos y la ventana del código lo avisa. El servidor valida lo mismo, y en la feria los códigos siguen la misma regla (el descuento a mano descuenta todo). Nuevo artículo en Ayuda.
 
