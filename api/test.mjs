@@ -540,6 +540,11 @@ const vCupon = (await pedir("/api/admin/datos", { token })).j.ventas.find((v) =>
 assert.ok(vCupon.cupon === cod && vCupon.items.at(-1).id === "descuento" && vCupon.items.at(-1).precio === -desc, JSON.stringify(vCupon));
 const otra = await pedir("/api/pedidos", { body: { cliente: cliCupon, items: [{ id: idProd, cant: 1 }], cupon: cod }, ip: "10.5.0." + (unico % 250) });
 assert.ok(otra.r.status === 400 && otra.j.error === "cupon" && otra.j.motivo === "agotado", otra.t);
+// Cupón en la ventana de la tienda (V1.72): solo el marcado promo y solo mientras vale.
+assert.ok((await cupon({ id: "P" + unico, tipo: "%", valor: 15, vence: "2099-12-31", max: 0, activo: true, promo: true })).j.ok);
+assert.deepStrictEqual((await pedir("/api/tienda")).j.promo, { codigo: "P" + unico, tipo: "%", valor: 15, vence: "2099-12-31" });
+assert.ok((await cupon({ id: "P" + unico, tipo: "%", valor: 15, vence: "2099-12-31", max: 0, activo: false, promo: true })).j.ok);
+assert.strictEqual((await pedir("/api/tienda")).j.promo, null);
 // Un pedido que espera el pago ya usa el cupón (si no, varios pedidos sin pagar usaban uno de 1 uso).
 assert.ok((await cupon({ id: "E" + unico, tipo: "%", valor: 10, vence: "", max: 1, activo: true })).j.ok);
 assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "ventas", id: "8" + unico, data: { numero: "8" + unico, cliente: "x", items: [], pagos: [], estado: 0, cupon: "E" + unico, espera: true } }] } })).j.ok);

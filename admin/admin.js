@@ -2839,7 +2839,7 @@ PINTAR.cupones = () => {
     return el("tr", {}, td(el("strong", { textContent: c.id })), td(c.tipo === "%" ? `${c.valor} %` : plata(c.valor)),
       td(c.vence ? new Date(c.vence + "T12:00").toLocaleDateString("es-UY") : "Sin vencimiento"),
       td(el("span", {}, `${u}${c.max ? " de " + c.max : ""}`, u ? el("small", { textContent: `${plata(descontado)} descontados` }) : ""), "num"),
-      td(el("span", { className: "pill " + cls, textContent: txt })),
+      td(el("span", {}, el("span", { className: "pill " + cls, textContent: txt }), c.promo ? el("small", { textContent: txt === "Activo" ? "Se ofrece al entrar a la tienda" : "En la ventana de la tienda: no se muestra mientras no esté activo" }) : "")),
       td(el("span", { className: "acciones" },
         el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirCupon(c) }),
         el("button", { type: "button", className: "btn sec chico", textContent: c.activo ? "Pausar" : "Activar", onclick: () => { c.activo = !c.activo; guardar(); PINTAR.cupones(); } }),
@@ -2853,7 +2853,7 @@ function abrirCupon(c) {
   const f = $("#f-cupon");
   f.reset();
   f.codigo.value = c?.id || ""; f.codigo.readOnly = !!c && usosCupon(c) > 0; // con usos no se renombra: las ventas lo guardan por nombre
-  f.tipo.value = c?.tipo || "%"; f.valor.value = c?.valor || ""; f.vence.value = c?.vence || ""; f.max.value = c?.max || ""; f.activo.checked = c ? c.activo : true;
+  f.tipo.value = c?.tipo || "%"; f.valor.value = c?.valor || ""; f.vence.value = c?.vence || ""; f.max.value = c?.max || ""; f.activo.checked = c ? c.activo : true; f.promo.checked = !!c?.promo;
   $("#d-cupon-t").textContent = c ? "Editar código" : "Nuevo código de descuento";
   $("#cupon-error").textContent = "";
   $("#d-cupon").showModal();
@@ -2866,9 +2866,10 @@ $("#f-cupon").addEventListener("submit", (e) => {
   if (!/^[A-Z0-9]{3,20}$/.test(id)) return error("El código va de 3 a 20 letras o números, sin espacios.");
   if (db.cupones.some((x) => x !== cuponEdit && !x._borrado && x.id === id)) return error("Ya existe un código con ese nombre.");
   if (valor < 1 || (tipo === "%" && valor > 100)) return error(tipo === "%" ? "El porcentaje va de 1 a 100." : "Poné el monto del descuento.");
-  const datos = { id, tipo, valor, vence: f.vence.value, max: Math.max(Math.round(+f.max.value || 0), 0), activo: f.activo.checked };
+  const datos = { id, tipo, valor, vence: f.vence.value, max: Math.max(Math.round(+f.max.value || 0), 0), activo: f.activo.checked, ...(f.promo.checked ? { promo: true } : {}) };
+  if (datos.promo) for (const x of db.cupones) if (x !== cuponEdit && x.promo) delete x.promo; // la tienda ofrece uno solo
   if (cuponEdit && cuponEdit.id !== id) db.cupones = db.cupones.filter((x) => x !== cuponEdit); // renombrado: el viejo se borra
-  else if (cuponEdit) { Object.assign(cuponEdit, datos); guardar(); PINTAR.cupones(); return; }
+  else if (cuponEdit) { delete cuponEdit.promo; Object.assign(cuponEdit, datos); guardar(); PINTAR.cupones(); return; }
   db.cupones.push(datos);
   guardar(); PINTAR.cupones();
   avisar(`Código ${id} guardado.`);
