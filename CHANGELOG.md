@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.77 · 2026-12-07
+- **Tienda, cuenta con correo y contraseña:** además de Google, en la ventana de la cuenta se puede **Ingresar** o **Crear cuenta** con correo y contraseña (8 o más caracteres). Al crearla llega un **código de 6 números** por correo para confirmarla. **¿Olvidaste tu contraseña?** manda otro código y con él se elige una nueva (los ingresos abiertos en otros dispositivos se cierran). Una cuenta por correo: si ya existe con Google, se puede entrar con el botón de Google o ponerle contraseña con "Olvidé". Los correos salen de contacto@aukan3d.uy por Brevo (secreto `BREVO_API_KEY` del servidor). Códigos de 15 minutos, 5 intentos y 5 envíos por hora por correo. Política de privacidad actualizada.
+
 ## V1.76 · 2026-12-07
 - **Tienda, botón de Google:** en la ventana de la cuenta el botón "Continuar con Google" se veía roto (el logo de Google gigante y el texto repetido). La política de seguridad de la página bloqueaba los estilos que Google pone dentro de la página para dibujar el botón; ahora se permiten.
 

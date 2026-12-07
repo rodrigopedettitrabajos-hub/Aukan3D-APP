@@ -279,7 +279,14 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .cuenta { width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 .cuenta-google { display: grid; justify-items: center; gap: 10px; }
 .google-boton { min-height: 44px; }
-.cuenta-google .checkout { max-width: 340px; }
+.separador { display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0 8px; color: var(--muted); font-size: 14px; }
+.separador::before, .separador::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.cuenta-paso { margin: 0; font-size: 15px; text-align: left; }
+.checkout .link-btn.olvide { justify-self: center; min-height: 44px; }
+.cuenta-links { margin: 0; text-align: center; color: var(--muted); }
+.cuenta-links .link-btn { min-height: 44px; }
+.checkout input.codigo { font-size: 22px; letter-spacing: 6px; text-align: center; }
+.promos-cuenta { margin-top: 10px; }
 .borrar-cuenta { margin: 18px 0 0; text-align: left; }
 .borrar-cuenta .link-btn { color: var(--muted); font-size: 14px; }
 .borrar-cuenta .link-btn.seguro { color: var(--error); font-weight: 600; }
