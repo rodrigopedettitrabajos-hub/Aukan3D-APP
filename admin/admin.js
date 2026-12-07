@@ -527,6 +527,11 @@ function filaVenta(v, extra = []) {
   return tr;
 }
 const CAB_VENTAS = ["Pedido", "Fecha", "Cliente", "#Total", "#Saldo", "Estado"];
+// V1.80: botones de cada pedido, iguales en Tareas y en Ventas: Ver pedido, el paso siguiente (abre el mini menú de estados) y Eliminar (doble confirmación).
+const PASO = [["Empezar", "btn chico"], ["Empezar", "btn chico"], ["Impreso", "btn chico lleno-ok"], ["Entregar", "btn chico lleno-ok"], ["Entregado", "btn sec chico"]];
+const accionesPedido = (v) => el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
+  puede("ventas pendientes") ? el("button", { type: "button", className: PASO[v.estado][1], textContent: PASO[v.estado][0],
+    ariaLabel: `Cambiar el estado del pedido N° ${v.numero} (ahora ${nombreEstado(v)})`, title: "Elegir el estado", ...abreMenu(v) }) : "", botonEliminarVenta(v));
 // Comprobante del pedido: abre la impresión, donde también se guarda como PDF ("Guardar como PDF").
 const botonImp = (v, formato, texto, nombre) => el("button", { type: "button", className: "btn sec chico", textContent: texto, title: `Comprobante ${nombre}: imprimir o guardar como PDF`,
   ariaLabel: `Comprobante del pedido ${v.numero} en ${nombre}`, onclick: () => imprimirPedido(v.numero, formato) });
@@ -589,7 +594,7 @@ $("#ventas-csv").addEventListener("click", () => {
 });
 PINTAR.ventas = () => {
   const lista = ventasFiltradas();
-  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante"], lista.map((v) => filaVenta(v, [celdaComprobante(v)])), "No hay ventas con esos filtros.", "t-ventas"));
+  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")])), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
 };
 
 // Hoja del pedido para imprimir (o guardar como PDF), en A4 o en ticket de 80 mm. Se arma en #imprimir y el CSS de
@@ -1425,9 +1430,7 @@ PINTAR.tareas = () => {
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
       el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(ESTADOS[v.estado]),
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fechaHoraCorta(v.fecha) }))),
-    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
-      puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
-        ariaLabel: `Cambiar el estado del pedido N° ${v.numero} (ahora ${nombreEstado(v)})`, title: "Elegir el estado", ...abreMenu(v) }) : "", botonEliminarVenta(v)), "num"))]);
+    td(accionesPedido(v), "num"))]);
   const filas = [...pedidos, ...lista.map((t) => [t.creada, { origen: "Tarea cargada a mano", tipo: t.tipo || "Sin tipo", para: para(t), cliente: t.cliente ? cliente(t.cliente).nombre : "Sin cliente" }, el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),
