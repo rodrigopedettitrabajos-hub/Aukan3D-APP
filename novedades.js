@@ -73,7 +73,7 @@ fn.addEventListener("submit", async (e) => {
 });
 // Al crear la cuenta con "Quiero enterarme de promociones" marcado: se anota por WhatsApp y correo, sin otro formulario.
 async function anotarNovedadesDeCuenta(p) {
-  const canales = ["whatsapp", "correo"], datos = { nombre: p.nombre.split(" ")[0], whatsapp: p.whatsapp, email: p.email, canales, acepto: true, web: "" };
+  const canales = [...(p.whatsapp ? ["whatsapp"] : []), "correo"], datos = { nombre: (p.nombre || "").split(" ")[0], whatsapp: p.whatsapp, email: p.email, canales, acepto: true, web: "" };
   try {
     let clave = "";
     if (API_BASE) {

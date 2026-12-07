@@ -789,4 +789,69 @@ await mp({ token: "" });
 mock3.close();
 
 }
+// Entrar con Google en la tienda (V1.75), contra un Google de mentira (en .dev.vars: GOOGLE_CERTS=http://localhost:8797, GOOGLE_CLIENT_ID=id-de-prueba).
+{
+  const { generateKeyPairSync, createSign } = await import("node:crypto");
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const otra = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const certs = http.createServer((q, s) => { s.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "max-age=60" });
+    s.end(JSON.stringify({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256", use: "sig" }] })); }).listen(8797);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const ahora = Math.floor(Date.now() / 1000), sub = "g" + unico;
+  const jwt = (extra = {}, clave = privateKey, cab = {}) => {
+    const t = b64({ alg: "RS256", kid: "k1", typ: "JWT", ...cab }) + "." + b64({ iss: "https://accounts.google.com", aud: "id-de-prueba", sub, email: `ana${unico}@gmail.com`,
+      email_verified: true, name: "Ana Pérez", iat: ahora, exp: ahora + 3600, ...extra });
+    return t + "." + createSign("RSA-SHA256").update(t).sign(clave, "base64url");
+  };
+  const entrar = (credencial, extra = {}) => pedir("/api/cuenta/google", { body: { credencial, ...extra }, ip: "10.70.0." + (unico % 200) });
+  // Tokens que no valen: otra firma, otro destinatario, otro emisor, vencido, correo sin verificar, sin firma, alg none.
+  for (const malo of [jwt({}, otra), jwt({ aud: "otro-id" }), jwt({ iss: "https://evil.com" }), jwt({ exp: ahora - 3600 }), jwt({ email_verified: false }),
+    jwt().split(".").slice(0, 2).join(".") + ".", jwt({}, privateKey, { alg: "none" }), "basura"]) assert.strictEqual((await entrar(malo)).r.status, 401, malo);
+  // Un pedido hecho sin cuenta en este celular: entra a la cuenta solo con su WhatsApp correcto.
+  const wa = "098 7" + unico.slice(-5);
+  const sinCuenta = await pedir("/api/pedidos", { body: { cliente: { nombre: "Ana", whatsapp: wa, entrega: "Retiro", modo: "total" }, items: [{ id: idProd, cant: 1 }] }, ip: "10.71.0.1" });
+  const ajeno = await pedir("/api/pedidos", { body: { cliente: { nombre: "Otro", whatsapp: "097 1" + unico.slice(-5), entrega: "Retiro", modo: "total" }, items: [{ id: idProd, cant: 1 }] }, ip: "10.71.0.2" });
+  const g1 = await entrar(jwt(), { perfil: { nombre: "Ana de antes", whatsapp: wa, ciudad: "Montevideo", email: "otro@x.com" },
+    pedidos: [{ numero: String(sinCuenta.j.numero), whatsapp: wa }, { numero: String(ajeno.j.numero), whatsapp: wa }] });
+  assert.strictEqual(g1.r.status, 200, g1.t);
+  assert.ok(g1.j.nueva && g1.j.token);
+  assert.strictEqual(g1.j.cuenta.email, `ana${unico}@gmail.com`); // el correo es el de Google, no el del dispositivo
+  assert.strictEqual(g1.j.cuenta.nombre, "Ana Pérez"); // el de Google gana; lo vacío se completa con lo del dispositivo
+  assert.strictEqual(g1.j.cuenta.whatsapp, wa);
+  assert.strictEqual(g1.j.cuenta.ciudad, "Montevideo");
+  assert.deepStrictEqual(g1.j.pedidos.map((x) => x.numero), [String(sinCuenta.j.numero)]); // el ajeno no entra
+  assert.strictEqual(g1.j.pedidos[0].total, precioProd);
+  const tk = g1.j.token;
+  // Pedido con la sesión abierta: queda en la cuenta.
+  const conCuenta = await pedir("/api/pedidos", { body: { cuenta: tk, cliente: { nombre: "Ana", whatsapp: wa, entrega: "Retiro", modo: "total" }, items: [{ id: idProd, cant: 2 }] }, ip: "10.71.0.3" });
+  const yo = await pedir("/api/cuenta", { token: tk });
+  assert.deepStrictEqual(yo.j.pedidos.map((x) => x.numero).sort(), [String(sinCuenta.j.numero), String(conCuenta.j.numero)].sort());
+  // Mis datos: se guardan; el correo no se cambia desde acá; un WhatsApp mal escrito no pisa el bueno.
+  const dat = await pedir("/api/cuenta", { token: tk, body: { datos: { nombre: "Ana P.", whatsapp: "abc", email: "x@x.com", direccion: "Calle 1" } } });
+  assert.strictEqual(dat.j.cuenta.nombre, "Ana P.");
+  assert.strictEqual(dat.j.cuenta.whatsapp, wa);
+  assert.strictEqual(dat.j.cuenta.email, `ana${unico}@gmail.com`);
+  // Volver a entrar desde otro dispositivo: misma cuenta, lo guardado no se pisa.
+  const g2 = await entrar(jwt(), { perfil: { nombre: "Otro nombre", direccion: "Otra" } });
+  assert.ok(!g2.j.nueva);
+  assert.strictEqual(g2.j.cuenta.nombre, "Ana P.");
+  assert.strictEqual(g2.j.pedidos.length, 2);
+  // Un pase del panel no sirve como pase de cliente, ni al revés.
+  assert.strictEqual((await pedir("/api/cuenta", { token })).r.status, 401);
+  assert.strictEqual((await pedir("/api/admin/datos", { token: tk })).r.status, 401);
+  // Cerrar sesión anula los pases dados antes (también el del otro dispositivo).
+  await new Promise((r) => setTimeout(r, 5));
+  assert.ok((await pedir("/api/cuenta/salir", { token: tk, body: {} })).j.ok);
+  assert.strictEqual((await pedir("/api/cuenta", { token: tk })).r.status, 401);
+  assert.strictEqual((await pedir("/api/cuenta", { token: g2.j.token })).r.status, 401);
+  // Borrar la cuenta: se van sus datos; los pedidos siguen en el panel.
+  await new Promise((r) => setTimeout(r, 5));
+  const g3 = await entrar(jwt());
+  assert.strictEqual((await pedir("/api/cuenta", { token: g3.j.token })).r.status, 200);
+  assert.ok((await pedir("/api/cuenta/borrar", { token: g3.j.token, body: {} })).j.ok);
+  assert.strictEqual((await pedir("/api/cuenta", { token: g3.j.token })).r.status, 401);
+  assert.ok((await entrar(jwt())).j.nueva);
+  assert.ok((await pedir("/api/admin/datos", { token })).j.ventas.some((v) => v.numero === String(conCuenta.j.numero)));
+  certs.close();
+}
 console.log("api ok");

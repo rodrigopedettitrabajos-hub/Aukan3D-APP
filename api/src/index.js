@@ -53,6 +53,7 @@ async function rutear(req, env, url) {
   if (m === "POST" && p === "/api/visita") return nuevaVisita(req, env);
   if (m === "POST" && p === "/api/novedades/baja") return bajaNovedades(req, env);
   if (p.startsWith("/api/dist/")) return portal(req, env, url, p, m);
+  if (p === "/api/cuenta" || p.startsWith("/api/cuenta/")) return cuentaTienda(req, env, p, m);
   if (p.startsWith("/api/admin/")) {
     const quien = await sesionDe(req, env);
     if (!quien) return json({ ok: false, error: "sesion" }, 401);
@@ -425,6 +426,8 @@ async function nuevoPedido(req, env) {
     return json({ ok: false, error: "cupon", motivo: "agotado" }, 400);
   }
   await limpiarSinPagar(env, ahora);
+  const yo = body.cuenta ? await cuentaDePase(env, body.cuenta) : null; // pedido con sesión de Google: queda en su cuenta
+  if (yo) await guardarCuentaWeb(env, { ...yo, pedidos: [String(numero), ...yo.pedidos] });
   return json({ ok: true, total, aPagar, sena, numero, pago, descuento: cupon ? -items.at(-1).precio : 0 });
 }
 
@@ -463,6 +466,7 @@ const TABLAS = {
   auditoria: ["CREATE TABLE IF NOT EXISTS auditoria (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, usuario TEXT NOT NULL, nombre TEXT NOT NULL, base TEXT NOT NULL, accion TEXT NOT NULL, detalle TEXT NOT NULL, ip TEXT NOT NULL)",
     "CREATE INDEX IF NOT EXISTS auditoria_fecha ON auditoria (fecha)"],
   tickets: "CREATE TABLE IF NOT EXISTS tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha INTEGER NOT NULL, usuario TEXT NOT NULL, nombre TEXT NOT NULL, base TEXT NOT NULL, tipo TEXT NOT NULL, texto TEXT NOT NULL, estado TEXT NOT NULL, capturas TEXT NOT NULL, comentarios TEXT NOT NULL, actualizado INTEGER NOT NULL)",
+  clientes_web: "CREATE TABLE IF NOT EXISTS clientes_web (id TEXT PRIMARY KEY, data TEXT NOT NULL, actualizado INTEGER NOT NULL)",
   push: "CREATE TABLE IF NOT EXISTS push (endpoint TEXT NOT NULL, numero TEXT NOT NULL, ultimo TEXT, actualizado INTEGER NOT NULL, PRIMARY KEY (endpoint, numero))",
 };
 const creadas = new WeakMap(); // base -> Set de tablas ya creadas
@@ -1599,4 +1603,119 @@ async function cambiarTicket(req, env, q) {
   if (JSON.stringify(t.capturas).length + JSON.stringify(t.comentarios).length > MAX_FILA_TICKET) return json({ ok: false, error: "grande" }, 413);
   await baseAjustes(env).prepare("UPDATE tickets SET estado = ?, comentarios = ?, actualizado = ? WHERE id = ?").bind(estado || t.estado, JSON.stringify(t.comentarios), ahora, t.id).run();
   return json({ ok: true, ticket: { ...t, estado: estado || t.estado, actualizado: ahora } });
+}
+
+// ---------- cuentas de clientes de la tienda (V1.75): se entra solo con Google ----------
+// La tienda manda el "credential" de Google (un JWT firmado por Google); acá se verifica la firma, el emisor, el destinatario (nuestro
+// ID de cliente, GOOGLE_CLIENT_ID en wrangler.toml) y el vencimiento, y se da un pase propio de 30 días. Sin contraseñas nuestras.
+// La cuenta vive en la tabla `clientes_web` de cada base: id = "sub" de Google (no cambia aunque la persona cambie de correo).
+// Sus pedidos son los que hizo con la sesión abierta y los que reclamó con número + WhatsApp (el mismo control que "Mis pedidos").
+const EMISORES_GOOGLE = ["accounts.google.com", "https://accounts.google.com"];
+const DIAS_PASE_CLIENTE = 30, MAX_PEDIDOS_CUENTA = 100;
+let clavesGoogle = { hasta: 0, claves: {} };
+async function claveGoogle(env, kid) {
+  if (Date.now() > clavesGoogle.hasta || !clavesGoogle.claves[kid]) {
+    const r = await fetch(env.GOOGLE_CERTS || "https://www.googleapis.com/oauth2/v3/certs"); // GOOGLE_CERTS: solo para pruebas locales
+    if (!r.ok) return null;
+    const edad = Number(/max-age=(\d+)/.exec(r.headers.get("Cache-Control") || "")?.[1]) || 3600;
+    clavesGoogle = { hasta: Date.now() + Math.min(edad, 86400) * 1000, claves: Object.fromEntries(((await r.json()).keys || []).map((k) => [k.kid, k])) };
+  }
+  const jwk = clavesGoogle.claves[kid];
+  return jwk ? crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]) : null;
+}
+const leerParte = (t) => JSON.parse(new TextDecoder().decode(deB64(t)));
+export async function datosDeGoogle(env, credencial, ahora = Date.now()) {
+  const [cab, datos, firma, sobra] = String(credencial || "").split(".");
+  if (!firma || sobra !== undefined || !env.GOOGLE_CLIENT_ID) return null;
+  try {
+    const h = leerParte(cab);
+    if (h.alg !== "RS256") return null;
+    const clave = await claveGoogle(env, String(h.kid));
+    if (!clave || !(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", clave, deB64(firma), texto(cab + "." + datos)))) return null;
+    const t = leerParte(datos), s = ahora / 1000;
+    if (!EMISORES_GOOGLE.includes(t.iss) || t.aud !== env.GOOGLE_CLIENT_ID || !(t.exp > s - 60) || !(t.iat < s + 300)) return null;
+    if (!t.sub || t.email_verified !== true || !t.email) return null;
+    return { sub: limpio(t.sub, 60), email: limpio(t.email, 120).toLowerCase(), nombre: limpio(t.name, 80) };
+  } catch { return null; }
+}
+// "cliente." delante: un pase del panel no sirve acá ni uno de acá en el panel, aunque los dos se firmen con FIRMA.
+async function paseCliente(env, id) {
+  const ahora = Date.now(), datos = b64url(texto(JSON.stringify({ c: id, iat: ahora, exp: ahora + DIAS_PASE_CLIENTE * 86400_000 })));
+  return `${datos}.${await hmac(env.FIRMA, "cliente." + datos)}`;
+}
+const tablaCuentasWeb = (env) => tabla(env.DB, "clientes_web");
+async function cuentaWeb(env, id) {
+  const r = await (await tablaCuentasWeb(env)).prepare("SELECT data FROM clientes_web WHERE id = ?").bind(String(id)).first();
+  return r ? { id: String(id), pedidos: [], ...JSON.parse(r.data) } : null;
+}
+const guardarCuentaWeb = async (env, { id, ...c }) => (await tablaCuentasWeb(env)).prepare(`INSERT INTO clientes_web (id, data, actualizado) VALUES (?1, ?2, ?3)
+  ON CONFLICT (id) DO UPDATE SET data = excluded.data, actualizado = excluded.actualizado`)
+  .bind(id, JSON.stringify({ ...c, pedidos: [...new Set(c.pedidos.map(String))].slice(0, MAX_PEDIDOS_CUENTA) }), Date.now()).run();
+// Cerrar sesión anota la hora: los pases anteriores dejan de valer (en este y en otros dispositivos).
+async function cuentaDePase(env, pase) {
+  const [datos, firma] = String(pase || "").replace(/^Bearer /, "").split(".");
+  if (!datos || !firma || !env.FIRMA || !mismo(await hmac(env.FIRMA, "cliente." + datos), firma)) return null;
+  try {
+    const t = leerParte(datos);
+    if (!(t.exp > Date.now())) return null;
+    const c = await cuentaWeb(env, t.c);
+    return c && (Number(t.iat) || 0) >= (c.salio || 0) ? c : null;
+  } catch { return null; }
+}
+const CAMPOS_CUENTA = { nombre: 80, whatsapp: 20, departamento: 40, ciudad: 80, barrio: 80, direccion: 160 };
+// soloVacios: al entrar con Google, lo guardado en el dispositivo completa lo que falte, sin pisar lo que ya tiene la cuenta.
+function datosCuenta(d, antes = {}, soloVacios = false) {
+  const c = { ...antes };
+  for (const [k, max] of Object.entries(CAMPOS_CUENTA)) {
+    const v = limpio(d && d[k], max);
+    if (k === "whatsapp" && v && !/^\+?[0-9 ]{8,20}$/.test(v)) continue;
+    if (!(soloVacios && c[k])) c[k] = v;
+  }
+  return c;
+}
+// Pedidos de la cuenta en el formato de "Mis pedidos" de la tienda.
+async function pedidosCuenta(env, c) {
+  if (!c.pedidos.length) return [];
+  const { results } = await env.DB.prepare(`SELECT data FROM docs WHERE col = 'ventas' AND id IN (${c.pedidos.map(() => "?").join(",")})`).bind(...c.pedidos).all();
+  const ventas = results.map((r) => JSON.parse(r.data)).filter((v) => !v._borrado);
+  const ids = [...new Set(ventas.map((v) => String(v.cliente)))];
+  const tel = new Map(ids.length ? (await env.DB.prepare(`SELECT id, data FROM docs WHERE col = 'clientes' AND id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all())
+    .results.map((x) => [x.id, limpio(JSON.parse(x.data).whatsapp, 30)]) : []);
+  return ventas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map((v) => ({ numero: String(v.numero), fecha: v.fecha, estado: v.estado, sena: !!v.sena,
+    total: totalDe(v), items: v.items.map((i) => ({ id: String(i.id), nombre: limpio(i.nombre, 120), cant: i.cant, precio: i.precio })),
+    pagos: (v.pagos || []).map((x) => ({ fecha: x.fecha, monto: x.monto, ...(x.mp ? { mp: String(x.mp) } : {}) })), cliente: { whatsapp: tel.get(String(v.cliente)) || "" } }));
+}
+const respuestaCuenta = async (env, c, extra = {}) => json({ ok: true, ...extra, cuenta: { email: c.email, ...datosCuenta(c) }, pedidos: await pedidosCuenta(env, c) });
+async function cuentaTienda(req, env, p, m) {
+  const ip = req.headers.get("CF-Connecting-IP") || "";
+  if (!(await pasaLimite(env, "cta:" + ip, 60, 600_000))) return json({ ok: false, error: "limite" }, 429);
+  let b = {};
+  if (m === "POST") try { b = await leerJson(req, 20_000) || {}; } catch { return json({ ok: false, error: "invalido" }, 400); }
+  if (m === "POST" && p === "/api/cuenta/google") {
+    const g = await datosDeGoogle(env, b.credencial);
+    if (!g) return json({ ok: false, error: "google" }, 401);
+    const antes = await cuentaWeb(env, g.sub);
+    // Primera vez: se suman los datos y pedidos que la persona tenía guardados en este dispositivo (cuentas de antes de V1.75).
+    let c = { ...datosCuenta(b.perfil, antes || { nombre: g.nombre, creada: Date.now() }, true), id: g.sub, email: g.email, pedidos: antes ? antes.pedidos : [] };
+    c = await reclamar(env, c, b.pedidos);
+    await guardarCuentaWeb(env, c);
+    return respuestaCuenta(env, c, { token: await paseCliente(env, g.sub), nueva: !antes });
+  }
+  const c = await cuentaDePase(env, req.headers.get("Authorization"));
+  if (!c) return json({ ok: false, error: "sesion" }, 401);
+  if (m === "GET" && p === "/api/cuenta") return respuestaCuenta(env, c);
+  if (m === "POST" && p === "/api/cuenta") {
+    const nueva = await reclamar(env, b.datos ? datosCuenta(b.datos, c) : c, b.pedidos);
+    await guardarCuentaWeb(env, nueva);
+    return respuestaCuenta(env, nueva);
+  }
+  if (m === "POST" && p === "/api/cuenta/salir") { await guardarCuentaWeb(env, { ...c, salio: Date.now() }); return json({ ok: true }); }
+  // Borrar la cuenta: se van sus datos de la tienda. Los pedidos siguen en el panel (son ventas del negocio), pero sin la cuenta.
+  if (m === "POST" && p === "/api/cuenta/borrar") { await (await tablaCuentasWeb(env)).prepare("DELETE FROM clientes_web WHERE id = ?").bind(c.id).run(); return json({ ok: true }); }
+  return json({ ok: false, error: "no existe" }, 404);
+}
+// Pedidos que se suman a la cuenta: solo si el WhatsApp coincide con el del pedido (pedidosDelCliente, hasta 20 por vez).
+async function reclamar(env, c, lista) {
+  const suyos = await pedidosDelCliente(env, lista);
+  return suyos.length ? { ...c, pedidos: [...suyos.map((v) => String(v.numero)), ...c.pedidos] } : c;
 }

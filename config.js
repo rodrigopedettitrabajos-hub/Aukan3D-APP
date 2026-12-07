@@ -4,6 +4,9 @@ window.AUKAN_CONFIG = {
   // Vacío: demo con productos.csv y pedidos solo por WhatsApp.
   apiUrl: "https://aukan3d-api.aukan3d.workers.dev",
   whatsapp: "59896849148",
+  // "Entrar con Google" en la tienda (V1.75): ID de cliente OAuth de Google Cloud (termina en .apps.googleusercontent.com; no es secreto).
+  // Va también en GOOGLE_CLIENT_ID de api/wrangler.toml. Vacío: la cuenta sigue guardándose solo en el dispositivo, como antes.
+  googleClientId: "741240889116-c17jflhs9qkhjh4bmqtmgvumddqrnhvs.apps.googleusercontent.com",
   // Eventos de base. Lo más fácil es cargarlos en el panel (pantalla Eventos); uno del panel con el mismo nombre reemplaza al de acá.
   eventos: [
     {
@@ -18,5 +21,5 @@ window.AUKAN_CONFIG = {
     },
   ],
   menu: "a", // menú de categorías "opción A" (panel grande). Borrar esta línea vuelve al menú en una fila.
-  version: "V1.74", // subir en cada entrega (ver CHANGELOG.md)
+  version: "V1.75", // subir en cada entrega (ver CHANGELOG.md)
 };

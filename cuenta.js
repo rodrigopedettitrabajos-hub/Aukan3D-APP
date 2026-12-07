@@ -257,7 +257,9 @@ $("#form-datos").ciudad.addEventListener("input", () => elegirBarrios());
 $("#form-datos").addEventListener("submit", (e) => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(e.target));
-  guardarPerfil({ ...leerPerfil(), nombre: d.nombre.trim(), whatsapp: d.whatsapp.trim(), email: d.email.trim().toLowerCase(), departamento: d.departamento, ciudad: d.ciudad.trim(), barrio: (d.barrio || "").trim(), direccion: d.direccion.trim() });
+  const nuevo = { nombre: d.nombre.trim(), whatsapp: d.whatsapp.trim(), email: d.email.trim().toLowerCase(), departamento: d.departamento, ciudad: d.ciudad.trim(), barrio: (d.barrio || "").trim(), direccion: d.direccion.trim() };
+  if (sesion()?.token) return guardarEnCuenta(nuevo);
+  guardarPerfil({ ...leerPerfil(), ...nuevo });
   const f = $("#checkout");
   for (const k of ["nombre", "whatsapp", "email"]) f[k].value = ""; // que el pedido tome los datos nuevos
   pintarCuenta();
@@ -330,7 +332,7 @@ $("#form-ingreso").addEventListener("submit", (e) => {
 });
 
 // Cerrar sesión pregunta si olvidar los datos (dispositivo compartido) o recordarlos para la próxima.
-$("#cuenta-salir").addEventListener("click", () => { abrirMenu(false); $("#salir").showModal(); });
+$("#cuenta-salir").addEventListener("click", () => { abrirMenu(false); sesion()?.token ? salirDeGoogle() : $("#salir").showModal(); });
 $("#salir").addEventListener("close", () => {
   const v = $("#salir").returnValue;
   $("#salir").returnValue = "";
@@ -342,7 +344,108 @@ $("#salir").addEventListener("close", () => {
   verCatalogo();
 });
 
+// ---------- Entrar con Google (V1.75) ----------
+// Con googleClientId en config.js la cuenta vive en el servidor y se entra solo con Google (sin contraseña nuestra).
+// El script de Google se carga recién al abrir la ventanita de la cuenta: quien solo mira la tienda no lo baja.
+const GOOGLE = !!(cfg.googleClientId && API_BASE);
+const cuentaApi = (ruta, body) => fetch(API_BASE + "/api/cuenta" + ruta + CON_E, { method: body ? "POST" : "GET",
+  headers: { Authorization: "Bearer " + (sesion()?.token || ""), ...(body ? { "Content-Type": "text/plain" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
+  .then((r) => r.json()).catch(() => ({ ok: false, error: "red" }));
+let gsi = null;
+function prepararGoogle() {
+  if (!GOOGLE || gsi) return;
+  gsi = new Promise((ok, mal) => document.head.append(el("script", { src: "https://accounts.google.com/gsi/client", async: true, onload: ok, onerror: mal })))
+    .then(() => {
+      google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: entrarConGoogle, ux_mode: "popup", context: "signin" });
+      google.accounts.id.renderButton($("#google-boton"), { theme: "outline", size: "large", shape: "pill", text: "continue_with", width: 280, locale: "es-419" });
+    })
+    .catch(() => { gsi = null; $("#google-error").textContent = "No se pudo cargar el ingreso con Google. Revisá la conexión y volvé a abrir esta ventana."; });
+}
+// Pedidos de este dispositivo con número del servidor: se suman a la cuenta si el WhatsApp coincide (el servidor lo revisa).
+const pedidosParaReclamar = (perfil) => [...(perfil?.email ? leerPedidos(perfil.email) : []), leerJson(CLAVE_ULTIMO, null)]
+  .filter((p) => p && !p.ejemplo && /^\d+$/.test(p.numero) && p.cliente?.whatsapp).slice(0, 20).map((p) => ({ numero: String(p.numero), whatsapp: p.cliente.whatsapp }));
+async function entrarConGoogle({ credential }) {
+  const error = $("#google-error"), antes = leerPerfil();
+  error.textContent = "Entrando…";
+  const r = await cuentaApi("/google", { credencial: credential, perfil: antes || {}, pedidos: pedidosParaReclamar(antes) });
+  if (!r.ok) { error.textContent = r.error === "limite" ? "Muchos intentos seguidos. Probá de nuevo en unos minutos." : "No pudimos entrar con Google. Probá de nuevo en un rato."; return; }
+  error.textContent = "";
+  tomarCuenta(r, antes);
+  if ($("#google-promos").checked) anotarNovedadesDeCuenta(leerPerfil()); // con su permiso: la misma lista que "Novedades"
+  pintarCuenta();
+  irACuenta(leerPerfil().whatsapp ? "#mis-pedidos" : "#mis-datos"); // sin WhatsApp (Google no lo da): que lo complete
+  if (!leerPerfil().whatsapp) $("#datos-ok").textContent = "Sumá tu WhatsApp para que podamos coordinar tus pedidos.";
+}
+// Lo que manda el servidor pasa a ser la cuenta de este dispositivo. Los pedidos que solo están acá (sin número del servidor) se conservan.
+function tomarCuenta(r, antes = leerPerfil()) {
+  const locales = antes?.email ? leerPedidos(antes.email) : [], deAca = new Map(locales.map((p) => [String(p.numero), p]));
+  if (antes?.email && antes.email !== r.cuenta.email) escribir(clavePedidos(antes.email), null);
+  guardarPerfil({ ...r.cuenta, token: r.token || antes?.token, activo: true });
+  const suyos = new Set(r.pedidos.map((p) => p.numero));
+  guardarPedidos([...r.pedidos.map((p) => ({ ...deAca.get(p.numero), ...p })), ...locales.filter((p) => !suyos.has(String(p.numero)))]);
+  const ult = leerJson(CLAVE_ULTIMO, null);
+  if (ult && suyos.has(String(ult.numero))) escribir(CLAVE_ULTIMO, { ...ult, guardado: true });
+}
+async function guardarEnCuenta(datos) {
+  const ok = $("#datos-ok"), r = await cuentaApi("", { datos });
+  if (!r.ok) { ok.textContent = r.error === "sesion" ? "" : "No se pudo guardar. Revisá la conexión y probá de nuevo."; if (r.error === "sesion") sesionVencida(); return; }
+  tomarCuenta(r);
+  for (const k of ["nombre", "whatsapp", "email"]) $("#checkout")[k].value = ""; // que el pedido tome los datos nuevos
+  pintarCuenta();
+  ok.textContent = "Listo, guardamos tus datos.";
+}
+// Pase vencido o cerrado desde otro dispositivo: vuelve a pedir Google. Lo de este dispositivo queda para la próxima vez.
+function sesionVencida() {
+  guardarPerfil({ ...leerPerfil(), activo: false, token: "" });
+  pintarCuenta();
+  cuidarCuenta();
+}
+async function refrescarCuenta() {
+  const r = await cuentaApi("");
+  if (r.ok) { tomarCuenta(r); pintarCuenta(); } else if (r.error === "sesion") sesionVencida();
+}
+// Cerrar sesión: el servidor anula el pase (en todos los dispositivos) y acá se borra todo; la cuenta sigue en el servidor.
+function salirDeGoogle() {
+  cuentaApi("/salir", {});
+  try { google.accounts.id.disableAutoSelect(); } catch { /* el script no se cargó */ }
+  olvidarCuenta();
+  $("#checkout").reset();
+  pintarCuenta();
+  verCatalogo();
+}
+let borrarListo = 0;
+$("#borrar-cuenta-btn").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  if (Date.now() > borrarListo) { // primer toque: pide confirmar
+    borrarListo = Date.now() + 6000;
+    b.textContent = "¿Seguro? Tocá de nuevo para borrar tu cuenta y tus datos";
+    b.classList.add("seguro");
+    setTimeout(() => { if (Date.now() > borrarListo) { b.textContent = "Borrar mi cuenta"; b.classList.remove("seguro"); } }, 6100);
+    return;
+  }
+  borrarListo = 0;
+  const r = await cuentaApi("/borrar", {});
+  if (!r.ok) { $("#datos-ok").textContent = "No se pudo borrar. Probá de nuevo en un rato."; return; }
+  b.textContent = "Borrar mi cuenta"; b.classList.remove("seguro");
+  olvidarCuenta();
+  $("#checkout").reset();
+  pintarCuenta();
+  verCatalogo();
+  $("#anuncio").textContent = "Borramos tu cuenta.";
+});
+if (GOOGLE) {
+  const d = $("#cuenta"), abrir = d.showModal.bind(d);
+  d.showModal = () => { abrir(); prepararGoogle(); };
+  $("#cuenta-local").hidden = true;
+  $("#cuenta-google").hidden = false;
+  $("#borrar-cuenta").hidden = false;
+  $("#form-datos").email.readOnly = true; // es el de Google
+  for (const n of document.querySelectorAll(".nota-estado")) n.textContent = "Tus datos y tus pedidos quedan en tu cuenta: los ves desde cualquier celular o computadora. El estado de cada pedido lo actualiza Aukan3D.";
+  if (sesion() && !sesion().token) guardarPerfil({ ...leerPerfil(), activo: false }); // cuenta vieja de este dispositivo: se pasa al entrar con Google
+}
+
 $("#version").textContent = cfg.version;
 pintarCuenta();
 cuidarCuenta();
+if (sesion()?.token) refrescarCuenta();
 if (sesion()) actualizarEstados();
