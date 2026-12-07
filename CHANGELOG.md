@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.80 · 2026-12-07
+- **Ventas y pedidos, botones como en Tareas:** cada fila tiene **Ver pedido**, el paso siguiente (**Empezar**, **Impreso**, **Entregar**; abre el mini menú de estados) y **Eliminar**, que sigue pidiendo doble confirmación con cartel y deja Deshacer. En pantallas medianas la fecha y la columna Saldo se esconden (el saldo va debajo del total) para que entre todo; en el celular esos botones no se muestran (el estado se cambia tocándolo y Eliminar está dentro del pedido).
+
 ## V1.79 · 2026-12-07
 - **Panel, mini menú de estados:** en Tareas pendientes la columna Tipo vuelve a ser solo texto, y el botón **Empezar / Impreso** ahora abre un mini menú con los estados para elegir a cuál pasa el pedido (sin abrirlo). En Panel principal y Ventas, tocar el estado abre el mismo mini menú en vez de la lista desplegable. Mismas reglas de antes (sin pagos se elige dos veces, Deshacer, Avisarle por WhatsApp).
 

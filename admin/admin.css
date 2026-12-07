@@ -989,3 +989,10 @@ legend { padding: 0 6px; font-weight: 600; }
   .menu-movil { padding: 0 10px; }
 }
 @media (max-width: 380px) { .menu-txt { display: none; } .menu-movil { width: 38px; padding: 0; justify-content: center; } }
+/* V1.80: Ventas con botones (Ver pedido, paso siguiente, Eliminar): en pantallas medianas la fecha y el saldo se esconden (el saldo va debajo del total) */
+@media (max-width: 1500px) {
+  .t-ventas-acc th:nth-child(2), .t-ventas-acc td:nth-child(2), .t-ventas-acc th:nth-child(5), .t-ventas-acc td:nth-child(5) { display: none; }
+  .t-ventas-acc .saldo-mini { display: block; }
+}
+/* En el celular no entran: el estado se cambia tocándolo, la fila abre el pedido y Eliminar está adentro */
+@media (max-width: 700px) { .t-ventas-acc th:last-child, .t-ventas-acc td:last-child { display: none; } }
