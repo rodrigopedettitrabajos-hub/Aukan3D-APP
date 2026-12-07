@@ -516,21 +516,23 @@ const td = (t, cls = "") => el("td", { className: cls }, t);
 const opMp = (id, texto = `MP ${id}`) => el("button", { type: "button", className: "op-mp", textContent: texto, title: "Copiar el número de operación de Mercado Pago",
   onclick: async (e) => { e.stopPropagation(); const b = e.currentTarget; try { await navigator.clipboard.writeText(String(id)); b.textContent = "Copiado"; } catch { b.textContent = String(id); } setTimeout(() => { b.textContent = texto; }, 1500); } });
 const opsMp = (v) => v.pagos.filter((p) => p.mp).map((p) => opMp(p.mp));
-function filaVenta(v, extra = []) {
+function filaVenta(v, extra = [], soloLectura = false) {
+  const est = soloLectura ? pastilla(v) : celdaEstado(v);
   const tr = el("tr", { className: "clic", tabIndex: 0, ariaLabel: `Abrir pedido ${v.numero}` },
     td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: `${esVenta(v) ? "Venta" : "Pedido"} · ${tipoVenta(v)}` }))),
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
     td(aCotizar(v) ? el("span", { className: "pill e0", textContent: "A cotizar" }) : el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
-    td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, celdaEstado(v), ...opsMp(v)) : celdaEstado(v)), ...extra);
+    td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, est, ...opsMp(v)) : est), ...extra);
   tr.addEventListener("click", (e) => { if (!e.target.closest("button, a")) abrirDetalle(v.numero); });
   tr.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === tr) abrirDetalle(v.numero); });
   return tr;
 }
 const CAB_VENTAS = ["Pedido", "Fecha", "Cliente", "#Total", "#Saldo", "Estado"];
-// V1.80: botones de cada pedido, iguales en Tareas y en Ventas: Ver pedido, el paso siguiente (abre el mini menú de estados) y Eliminar (doble confirmación).
-const PASO = [["Empezar", "btn chico"], ["Empezar", "btn chico"], ["Impreso", "btn chico lleno-ok"], ["Entregar", "btn chico lleno-ok"], ["Entregado", "btn sec chico"]];
+// V1.80: botones de cada pedido, iguales en Tareas y en Ventas: Ver pedido, el estado (abre el mini menú de estados) y Eliminar (doble confirmación).
+// V1.81: el botón dice el estado actual del pedido (Rodrigo: si está En impresión no puede decir "Impreso"). En Ventas la columna Estado queda solo lectura.
+const PASO = ["btn chico", "btn chico", "btn chico lleno-ok", "btn chico lleno-ok", "btn sec chico"];
 const accionesPedido = (v) => el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
-  puede("ventas pendientes") ? el("button", { type: "button", className: PASO[v.estado][1], textContent: PASO[v.estado][0],
+  puede("ventas pendientes") ? el("button", { type: "button", className: PASO[v.estado], textContent: nombreEstado(v),
     ariaLabel: `Cambiar el estado del pedido N° ${v.numero} (ahora ${nombreEstado(v)})`, title: "Elegir el estado", ...abreMenu(v) }) : "", botonEliminarVenta(v));
 // Comprobante del pedido: abre la impresión, donde también se guarda como PDF ("Guardar como PDF").
 const botonImp = (v, formato, texto, nombre) => el("button", { type: "button", className: "btn sec chico", textContent: texto, title: `Comprobante ${nombre}: imprimir o guardar como PDF`,
@@ -594,7 +596,7 @@ $("#ventas-csv").addEventListener("click", () => {
 });
 PINTAR.ventas = () => {
   const lista = ventasFiltradas();
-  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")])), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
+  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")], true)), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
 };
 
 // Hoja del pedido para imprimir (o guardar como PDF), en A4 o en ticket de 80 mm. Se arma en #imprimir y el CSS de

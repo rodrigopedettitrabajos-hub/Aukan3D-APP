@@ -994,5 +994,10 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-ventas-acc th:nth-child(2), .t-ventas-acc td:nth-child(2), .t-ventas-acc th:nth-child(5), .t-ventas-acc td:nth-child(5) { display: none; }
   .t-ventas-acc .saldo-mini { display: block; }
 }
-/* En el celular no entran: el estado se cambia tocándolo, la fila abre el pedido y Eliminar está adentro */
-@media (max-width: 700px) { .t-ventas-acc th:last-child, .t-ventas-acc td:last-child { display: none; } }
+/* V1.81: la columna Estado es solo lectura (el botón de la derecha dice el estado y lo cambia); donde no entra, se esconde.
+   En el celular queda solo ese botón: la fila abre el pedido y Eliminar está adentro. */
+@media (max-width: 1500px) { .t-ventas-acc th:nth-child(6), .t-ventas-acc td:nth-child(6) { display: none; } }
+@media (max-width: 700px) {
+  .t-ventas-acc th:nth-child(7), .t-ventas-acc td:nth-child(7), .t-ventas-acc .acciones > :not([aria-haspopup]) { display: none; }
+  .t-ventas-acc .acciones .btn { white-space: normal; text-align: center; padding: 6px 12px; max-width: 120px; line-height: 1.2; }
+}
