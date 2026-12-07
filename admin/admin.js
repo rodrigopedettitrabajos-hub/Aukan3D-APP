@@ -463,6 +463,16 @@ async function suscribirPanel() {
 const pagadoTodo = (v) => !aCotizar(v) && (!v.sena || !saldo(v));
 const nombreEstado = (v) => ESTADOS[v.estado];
 const pastilla = (v) => el("span", { className: `pill e${v.estado}`, textContent: nombreEstado(v) });
+// V1.78: en las listas (Panel principal, Ventas, Tareas) el estado se cambia ahí mismo: se toca y se abre la lista de estados,
+// sin abrir el pedido ("Ver pedido" o la fila lo abren). Mismas reglas que en el detalle (cambiarEstado).
+const celdaEstado = (v) => puede("ventas pendientes") ? el("button", { type: "button", className: `pill e${v.estado}`, textContent: nombreEstado(v),
+  title: "Cambiar el estado", ariaLabel: `Estado del pedido N° ${v.numero}: ${nombreEstado(v)}. Tocá para cambiarlo`, onclick: (e) => {
+    const sel = el("select", { className: "en-linea estado-sel", ariaLabel: `Estado del pedido N° ${v.numero}` }, ...ESTADOS.map((x, i) => el("option", { value: i, textContent: x })));
+    sel.value = v.estado;
+    sel.addEventListener("change", () => { const i = +sel.value; sel.blur(); cambiarEstado(v, i, false); });
+    sel.addEventListener("blur", () => setTimeout(repintar, 0));
+    e.currentTarget.replaceWith(sel); sel.focus(); try { sel.showPicker?.(); } catch { /* algunos navegadores no lo dejan */ }
+  } }) : pastilla(v);
 const kpi = (titulo, valor, pista, tono = "") => el("div", { className: "kpi" },
   el("p", { textContent: titulo }), el("strong", { className: tono, textContent: valor }), pista ? el("small", { textContent: pista }) : "");
 function barras(filas) { // filas: [[etiqueta, valor, texto]]
@@ -487,8 +497,8 @@ function filaVenta(v, extra = []) {
     td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: `${esVenta(v) ? "Venta" : "Pedido"} · ${tipoVenta(v)}` }))),
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
     td(aCotizar(v) ? el("span", { className: "pill e0", textContent: "A cotizar" }) : el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
-    td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, pastilla(v), ...opsMp(v)) : pastilla(v)), ...extra);
-  tr.addEventListener("click", (e) => { if (!e.target.closest("button, a")) abrirDetalle(v.numero); });
+    td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, celdaEstado(v), ...opsMp(v)) : celdaEstado(v)), ...extra);
+  tr.addEventListener("click", (e) => { if (!e.target.closest("button, a, select")) abrirDetalle(v.numero); });
   tr.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === tr) abrirDetalle(v.numero); });
   return tr;
 }
@@ -759,17 +769,20 @@ const tarjetaResena = (r, conPedido = false) => el("div", { className: "resena" 
       onclick: () => { r.oculta = !r.oculta; guardar(); PINTAR.reportes(); avisar(r.oculta ? "La reseña ya no se ve en la tienda." : "La reseña vuelve a verse en la tienda."); } })) : "");
 
 let confirmarEstado = ""; // D1: pasar a impresión o más sin ningún pago pide un segundo toque
-function cambiarEstado(v, i) {
+function cambiarEstado(v, i, abrir = true) { // abrir=false: se cambió desde una lista, sin abrir el pedido
   const antes = v.estado;
   if (i === antes) return;
   const clave = v.numero + ":" + i;
   if (i >= 2 && antes < 2 && !cobrado(v) && confirmarEstado !== clave) {
     confirmarEstado = clave;
-    return avisar(`El pedido N° ${v.numero} no tiene ningún pago. Tocá "${ESTADOS[i]}" de nuevo para pasarlo igual.`);
+    return avisar(`El pedido N° ${v.numero} no tiene ningún pago. ${abrir ? "Tocá" : "Elegí"} "${ESTADOS[i]}" de nuevo para pasarlo igual.`);
   }
   confirmarEstado = "";
-  v.estado = i; recienCambiado = { numero: v.numero, estado: i }; guardar(); repintar(); abrirDetalle(v.numero);
-  avisar(`Pedido N° ${v.numero}: pasó a ${ESTADOS[i]}.`, () => { v.estado = antes; if ($("#d-detalle").open) abrirDetalle(v.numero); });
+  v.estado = i; recienCambiado = { numero: v.numero, estado: i }; guardar(); repintar(); if (abrir) abrirDetalle(v.numero);
+  // Desde una lista no se ve el detalle: el aviso trae el link para avisarle al cliente por WhatsApp.
+  const c = cliente(v.cliente), wa = !abrir && c.whatsapp ? mensajeEstado(v, c.nombre.split(" ")[0]) : "";
+  avisar(wa ? el("span", {}, `Pedido N° ${v.numero}: pasó a ${ESTADOS[i]}. `, el("a", { href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(wa)}`, target: "_blank", rel: "noopener",
+    textContent: "Avisarle por WhatsApp", onclick: () => { recienCambiado = null; } }), " ") : `Pedido N° ${v.numero}: pasó a ${ESTADOS[i]}.`, () => { v.estado = antes; if ($("#d-detalle").open) abrirDetalle(v.numero); });
 }
 
 // Registrar un pago sobre el saldo.
@@ -1386,7 +1399,7 @@ PINTAR.tareas = () => {
   const para = (x) => usuario(x.asignado)?.nombre || "Sin asignar";
   const pedidos = hechas ? [] : paraImprimir().map((v) => [v.fecha, { origen: tipoVenta(v), tipo: ESTADOS[v.estado], para: para(v), cliente: cliente(v.cliente).nombre }, el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
-      el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(ESTADOS[v.estado]),
+      el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(celdaEstado(v)),
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fechaHoraCorta(v.fecha) }))),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",

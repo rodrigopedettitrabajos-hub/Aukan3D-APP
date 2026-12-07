@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.78 · 2026-12-07
+- **Panel, cambiar el estado sin abrir el pedido:** en Panel principal (Últimas ventas), Ventas y Tareas pendientes, tocar el estado de un pedido abre la lista de estados para cambiarlo ahí mismo; el pedido se abre con la fila o con "Ver pedido". Mismas reglas que en el detalle: pasar a En impresión o más sin ningún pago pide elegirlo dos veces, y queda Deshacer. El aviso de abajo trae **Avisarle por WhatsApp** si el cliente tiene WhatsApp. Sin permiso de ventas, el estado se ve como antes.
+
 ## V1.76 · 2026-12-07
 - **Tienda, botón de Google:** en la ventana de la cuenta el botón "Continuar con Google" se veía roto (el logo de Google gigante y el texto repetido). La política de seguridad de la página bloqueaba los estilos que Google pone dentro de la página para dibujar el botón; ahora se permiten.
 
