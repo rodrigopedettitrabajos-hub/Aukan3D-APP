@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.83 · 2026-12-07
+- **Sin desplazarse hacia el costado:** con los botones alineados, Ventas y pedidos se pasaba de ancho en pantallas grandes y Ventas y Tareas en pantallas chicas. Ahora la columna Estado de Ventas no se muestra nunca (el botón ya dice el estado) y, en pantallas de menos de 1200 px, los tres botones se apilan en una columna pareja. Probado de 1024 a 1920 px sin barra horizontal.
+
 ## V1.82 · 2026-12-07
 - **Botones alineados:** en Ventas y pedidos y en Tareas, los tres botones de cada fila (Ver pedido, estado, Eliminar) tienen ancho fijo y quedan en columnas parejas fila a fila; el botón de estado lleva una flechita que indica que abre el menú.
 
