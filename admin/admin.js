@@ -463,16 +463,40 @@ async function suscribirPanel() {
 const pagadoTodo = (v) => !aCotizar(v) && (!v.sena || !saldo(v));
 const nombreEstado = (v) => ESTADOS[v.estado];
 const pastilla = (v) => el("span", { className: `pill e${v.estado}`, textContent: nombreEstado(v) });
-// V1.78: en las listas (Panel principal, Ventas, Tareas) el estado se cambia ahí mismo: se toca y se abre la lista de estados,
-// sin abrir el pedido ("Ver pedido" o la fila lo abren). Mismas reglas que en el detalle (cambiarEstado).
+// V1.78-V1.79: el estado se cambia desde la lista (Panel principal, Ventas y el botón Empezar/Impreso de Tareas) con un mini menú
+// de estados, sin abrir el pedido ("Ver pedido" o la fila lo abren). Mismas reglas que en el detalle (cambiarEstado).
+function menuEstados(boton, v) {
+  cerrarMenuEstados();
+  const m = el("div", { className: "menu-estados", role: "menu", ariaLabel: `Estado del pedido N° ${v.numero}` },
+    ...ESTADOS.map((x, i) => el("button", { type: "button", role: "menuitemradio", ariaChecked: String(i === v.estado), className: `e${i}` + (i === v.estado ? " actual" : ""),
+      textContent: x, onclick: () => { cerrarMenuEstados(); cambiarEstado(v, i, false); } })));
+  document.body.append(m);
+  const r = boton.getBoundingClientRect(), ancho = m.offsetWidth, alto = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - ancho - 8)) + "px";
+  m.style.top = (r.bottom + alto + 8 > innerHeight ? Math.max(8, r.top - alto - 4) : r.bottom + 4) + "px";
+  boton.setAttribute("aria-expanded", "true");
+  menuAbierto = { m, boton };
+  (m.querySelector(".actual") || m.firstChild).focus();
+}
+let menuAbierto = null;
+function cerrarMenuEstados(volver) {
+  if (!menuAbierto) return;
+  menuAbierto.m.remove(); menuAbierto.boton.setAttribute("aria-expanded", "false");
+  if (volver && menuAbierto.boton.isConnected) menuAbierto.boton.focus();
+  menuAbierto = null;
+}
+document.addEventListener("pointerdown", (e) => { if (menuAbierto && !menuAbierto.m.contains(e.target) && !menuAbierto.boton.contains(e.target)) cerrarMenuEstados(); });
+document.addEventListener("keydown", (e) => {
+  if (!menuAbierto) return;
+  if (e.key === "Escape") { e.preventDefault(); cerrarMenuEstados(true); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const bs = [...menuAbierto.m.children], i = bs.indexOf(document.activeElement);
+    bs[(i + (e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length].focus(); }
+});
+addEventListener("scroll", () => cerrarMenuEstados(), true);
+addEventListener("resize", () => cerrarMenuEstados());
+const abreMenu = (v) => ({ ariaHasPopup: "menu", ariaExpanded: "false", onclick: (e) => { e.stopPropagation(); menuAbierto?.boton === e.currentTarget ? cerrarMenuEstados() : menuEstados(e.currentTarget, v); } });
 const celdaEstado = (v) => puede("ventas pendientes") ? el("button", { type: "button", className: `pill e${v.estado}`, textContent: nombreEstado(v),
-  title: "Cambiar el estado", ariaLabel: `Estado del pedido N° ${v.numero}: ${nombreEstado(v)}. Tocá para cambiarlo`, onclick: (e) => {
-    const sel = el("select", { className: "en-linea estado-sel", ariaLabel: `Estado del pedido N° ${v.numero}` }, ...ESTADOS.map((x, i) => el("option", { value: i, textContent: x })));
-    sel.value = v.estado;
-    sel.addEventListener("change", () => { const i = +sel.value; sel.blur(); cambiarEstado(v, i, false); });
-    sel.addEventListener("blur", () => setTimeout(repintar, 0));
-    e.currentTarget.replaceWith(sel); sel.focus(); try { sel.showPicker?.(); } catch { /* algunos navegadores no lo dejan */ }
-  } }) : pastilla(v);
+  title: "Cambiar el estado", ariaLabel: `Estado del pedido N° ${v.numero}: ${nombreEstado(v)}. Tocá para cambiarlo`, ...abreMenu(v) }) : pastilla(v);
 const kpi = (titulo, valor, pista, tono = "") => el("div", { className: "kpi" },
   el("p", { textContent: titulo }), el("strong", { className: tono, textContent: valor }), pista ? el("small", { textContent: pista }) : "");
 function barras(filas) { // filas: [[etiqueta, valor, texto]]
@@ -498,7 +522,7 @@ function filaVenta(v, extra = []) {
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
     td(aCotizar(v) ? el("span", { className: "pill e0", textContent: "A cotizar" }) : el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
     td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, celdaEstado(v), ...opsMp(v)) : celdaEstado(v)), ...extra);
-  tr.addEventListener("click", (e) => { if (!e.target.closest("button, a, select")) abrirDetalle(v.numero); });
+  tr.addEventListener("click", (e) => { if (!e.target.closest("button, a")) abrirDetalle(v.numero); });
   tr.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === tr) abrirDetalle(v.numero); });
   return tr;
 }
@@ -1399,11 +1423,11 @@ PINTAR.tareas = () => {
   const para = (x) => usuario(x.asignado)?.nombre || "Sin asignar";
   const pedidos = hechas ? [] : paraImprimir().map((v) => [v.fecha, { origen: tipoVenta(v), tipo: ESTADOS[v.estado], para: para(v), cliente: cliente(v.cliente).nombre }, el("tr", { className: "tarea-pedido" },
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
-      el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(celdaEstado(v)),
+      el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(ESTADOS[v.estado]),
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fechaHoraCorta(v.fecha) }))),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
       puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
-        ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : "", botonEliminarVenta(v)), "num"))]);
+        ariaLabel: `Cambiar el estado del pedido N° ${v.numero} (ahora ${nombreEstado(v)})`, title: "Elegir el estado", ...abreMenu(v) }) : "", botonEliminarVenta(v)), "num"))]);
   const filas = [...pedidos, ...lista.map((t) => [t.creada, { origen: "Tarea cargada a mano", tipo: t.tipo || "Sin tipo", para: para(t), cliente: t.cliente ? cliente(t.cliente).nombre : "Sin cliente" }, el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),

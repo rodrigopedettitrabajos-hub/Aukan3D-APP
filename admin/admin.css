@@ -196,7 +196,13 @@ button.pill.e2 { border-color: var(--line); }
 button.pill::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 2px 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); opacity: .75; }
 button.pill:hover { filter: brightness(1.15); border-color: currentColor; }
 button.pill:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
-.tabla .estado-sel { min-width: 150px; }
+.menu-estados { position: fixed; z-index: 70; display: grid; gap: 2px; min-width: 190px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
+.menu-estados button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; }
+.menu-estados button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; opacity: .8; }
+.menu-estados .e0::before { background: var(--warn); } .menu-estados .e1::before { background: var(--pill-azul); } .menu-estados .e3::before { background: var(--pill-verde); } .menu-estados .e4::before { background: var(--muted); }
+.menu-estados button:hover, .menu-estados button:focus-visible { background: var(--soft); outline: none; }
+.menu-estados .actual { font-weight: 700; }
+.menu-estados .actual::after { content: "✓"; margin-left: auto; color: var(--brand-ink); }
 .tabla .pill.e4 { background: none; border: 1px solid var(--line); }
 
 .mini-foto { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; display: grid; place-items: center; background: var(--soft); }
