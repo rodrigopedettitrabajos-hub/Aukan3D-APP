@@ -1,6 +1,6 @@
 // Ayuda del panel (V1.69): guía corta para el equipo, sacada de las novedades. Al cambiar una pantalla, actualizar su artículo acá.
 // t: tema · v: versión desde la que existe · d: dónde está · p: pasos · b: bueno saber · k: palabras para el buscador
-const AYUDA_TEMAS = ["Ventas", "Catálogo", "Tareas", "Gastos", "Feria", "Entregas", "Feedback"];
+const AYUDA_TEMAS = ["Ventas", "Catálogo", "Tareas", "Gastos", "Feria", "Entregas", "Equipo", "Feedback"];
 const AYUDA = [
   { id: "nueva-venta", t: "Ventas", v: "1.60", ti: "Cargar una venta que se lleva en el momento", su: "Con + Nueva venta (azul) queda Entregada y no pasa a Tareas.", d: "Ventas y pedidos o Panel principal > + Nueva venta",
     p: ["Tocá + Nueva venta, el botón azul de arriba.", "Elegí el cliente y agregá los productos con el buscador.", "Cargá cómo pagó: seña o pago total.", "Guardá. Queda como Entregado y descuenta el stock."],
@@ -86,6 +86,9 @@ const AYUDA = [
   { id: "mi-ruta", t: "Entregas", v: "1.16", ti: "Repartir con Mi ruta", su: "El repartidor ve solo sus entregas, en orden, y las marca.", d: "Ventas > Reparto (la cuenta del repartidor entra directo)",
     p: ["Ordená las paradas con las flechas.", "Tocá Abrir ruta en Google Maps (junta hasta unas 10 paradas).", "En cada entrega, tocá Entregado. Se puede deshacer."],
     b: ["Para activarlo, la cuenta del repartidor tiene que estar ligada en Usuarios y comisiones y tener el permiso Reparto en Accesos.", "El repartidor ve solo lo que necesita para entregar."], k: "reparto envio delivery mapa ruta entregado" },
+  { id: "olvide-clave", t: "Equipo", v: "1.74", ti: "Olvidé mi contraseña", su: "Quien maneja Accesos te la reinicia y elegís una nueva al entrar.", d: "Pantalla de ingreso > ¿Olvidaste tu contraseña?",
+    p: ["En la pantalla de ingreso, escribí tu usuario y tocá ¿Olvidaste tu contraseña?.", "Tocá Pedirlo por WhatsApp: el mensaje ya lleva tu usuario.", "Quien tiene Accesos va a Equipo y seguridad > Accesos al panel y toca Reiniciar clave (dos veces) en tu cuenta.", "Te pasa la contraseña temporal. Entrá con ella y elegí una nueva de al menos 10 caracteres."],
+    b: ["La contraseña temporal se ve una sola vez.", "Al reiniciarla, las sesiones abiertas con la clave vieja se cierran.", "Las cuentas fijas (admin y dev) no se reinician desde el panel."], k: "clave contraseña olvide olvidé perdi reiniciar ingresar entrar acceso" },
   { id: "reportar", t: "Feedback", v: "1.57", ti: "Reportar una mejora o un bug", su: "Botón naranja de abajo a la derecha, con hasta 3 capturas.", d: "Botón naranja redondo, abajo a la derecha (en todas las pantallas menos Modo feria)",
     p: ["Tocá el botón naranja: aparece \"¿Tenés alguna mejora o bug? Reportalo acá\".", "Tocalo de nuevo: se abre el panel desde la derecha.", "Elegí Bug o error, Mejora o idea u Otro.", "Contá dónde estabas, qué tocaste y qué esperabas.", "Sumá hasta 3 capturas (o pegalas con Ctrl+V) y tocá Enviar."],
     b: ["Para un error, una captura de la pantalla donde pasó ayuda muchísimo.", "Cada cuenta ve solo lo que mandó ella, con fecha y hora."], k: "error problema falla sugerencia idea reportar captura" },
