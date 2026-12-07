@@ -1065,13 +1065,15 @@ function pedirPin(u) {
 }
 const productoDe = (id) => db.productos.find((p) => p.id === id);
 const lineasTicket = (id, n) => { const p = productoDe(id); return p ? lineasOferta(p, n).map((l) => ({ id, nombre: l.oferta ? p.nombre + " (oferta)" : p.nombre, ...l })) : []; };
-const subtotalTicket = () => [...ticket].flatMap(([id, n]) => lineasTicket(id, n)).reduce((s, l) => s + l.precio * l.cant, 0);
+const subtotalTicket = (sinOfertas) => [...ticket].flatMap(([id, n]) => lineasTicket(id, n)).reduce((s, l) => s + (sinOfertas && l.oferta ? 0 : l.precio * l.cant), 0);
 // Descuento del ticket: un código de descuento activo (Catálogo > Códigos de descuento) o uno a mano, en % o en pesos.
+// Un código sin "acumula" (V1.73) no descuenta las unidades en oferta, igual que en la tienda; el descuento a mano sí.
 function descTicket() {
-  const t = $("#pos-desc-tipo").value, sub = subtotalTicket();
-  if (!t || !sub) return null;
+  const t = $("#pos-desc-tipo").value;
   const c = t.startsWith("c:") ? db.cupones.find((x) => x.id === t.slice(2)) : null;
   if (t.startsWith("c:") && (!c || estadoCupon(c)[0] !== "Activo")) return null; // se agotó o lo pausaron con la feria abierta
+  const sub = subtotalTicket(c && !c.acumula);
+  if (!t || !sub) return null;
   const tipo = c ? c.tipo : t, valor = c ? c.valor : Math.max(Math.round(+$("#pos-desc-valor").value || 0), 0);
   const monto = Math.min(tipo === "%" ? Math.round((sub * Math.min(valor, 100)) / 100) : valor, sub);
   return monto > 0 ? { monto, cupon: c?.id || "", nombre: c ? `Descuento ${c.id}` : `Descuento${tipo === "%" ? ` ${Math.min(valor, 100)} %` : ""}` } : null;
@@ -1140,7 +1142,9 @@ function pintarTicket() {
       el("small", { textContent: lineasTicket(id, n).map((l) => `${l.cant} × ${plata(l.precio)}${l.oferta ? " oferta" : ""}`).join(" + ") + ` = ${plata(suma(lineasTicket(id, n), (l) => l.precio * l.cant))}` }));
   }), ticket.size ? "" : el("p", { className: "vacio", textContent: "Tocá un producto para agregarlo." }));
   const d = descTicket();
-  $("#pos-desc-linea").textContent = d ? `Subtotal ${plata(subtotalTicket())} · ${d.nombre}: − ${plata(d.monto)}` : "";
+  const c = db.cupones.find((x) => "c:" + x.id === $("#pos-desc-tipo").value), sinSumar = c && !c.acumula && subtotalTicket(true) < subtotalTicket();
+  $("#pos-desc-linea").textContent = d ? `Subtotal ${plata(subtotalTicket())} · ${d.nombre}: − ${plata(d.monto)}` + (sinSumar ? " (no se suma a lo que está en oferta)" : "")
+    : sinSumar ? `${c.id} no se suma a lo que está en oferta: este ticket no tiene nada a precio normal.` : "";
   $("#pos-total").textContent = plata(total);
   $("#pos-cobrar").textContent = total ? `Cobrar ${plata(total)}${conQr() ? " con QR" : ""}` : "Cobrar";
   $("#pos-cobrar").disabled = !total;
@@ -2836,7 +2840,7 @@ PINTAR.cupones = () => {
     const [txt, cls] = estadoCupon(c), u = usosCupon(c);
     const pedidos = db.ventas.filter((v) => !v._borrado && v.cupon === c.id);
     const descontado = pedidos.reduce((s, v) => s - (v.items.find((i) => i.id === DESCUENTO)?.precio || 0), 0);
-    return el("tr", {}, td(el("strong", { textContent: c.id })), td(c.tipo === "%" ? `${c.valor} %` : plata(c.valor)),
+    return el("tr", {}, td(el("strong", { textContent: c.id })), td(el("span", {}, c.tipo === "%" ? `${c.valor} %` : plata(c.valor), el("small", { textContent: c.acumula ? "Se suma a las ofertas" : "No se suma a las ofertas" }))),
       td(c.vence ? new Date(c.vence + "T12:00").toLocaleDateString("es-UY") : "Sin vencimiento"),
       td(el("span", {}, `${u}${c.max ? " de " + c.max : ""}`, u ? el("small", { textContent: `${plata(descontado)} descontados` }) : ""), "num"),
       td(el("span", {}, el("span", { className: "pill " + cls, textContent: txt }), c.promo ? el("small", { textContent: txt === "Activo" ? "Se ofrece al entrar a la tienda" : "En la ventana de la tienda: no se muestra mientras no esté activo" }) : "")),
@@ -2853,7 +2857,7 @@ function abrirCupon(c) {
   const f = $("#f-cupon");
   f.reset();
   f.codigo.value = c?.id || ""; f.codigo.readOnly = !!c && usosCupon(c) > 0; // con usos no se renombra: las ventas lo guardan por nombre
-  f.tipo.value = c?.tipo || "%"; f.valor.value = c?.valor || ""; f.vence.value = c?.vence || ""; f.max.value = c?.max || ""; f.activo.checked = c ? c.activo : true; f.promo.checked = !!c?.promo;
+  f.tipo.value = c?.tipo || "%"; f.valor.value = c?.valor || ""; f.vence.value = c?.vence || ""; f.max.value = c?.max || ""; f.activo.checked = c ? c.activo : true; f.promo.checked = !!c?.promo; f.acumula.checked = !!c?.acumula;
   $("#d-cupon-t").textContent = c ? "Editar código" : "Nuevo código de descuento";
   $("#cupon-error").textContent = "";
   $("#d-cupon").showModal();
@@ -2866,10 +2870,10 @@ $("#f-cupon").addEventListener("submit", (e) => {
   if (!/^[A-Z0-9]{3,20}$/.test(id)) return error("El código va de 3 a 20 letras o números, sin espacios.");
   if (db.cupones.some((x) => x !== cuponEdit && !x._borrado && x.id === id)) return error("Ya existe un código con ese nombre.");
   if (valor < 1 || (tipo === "%" && valor > 100)) return error(tipo === "%" ? "El porcentaje va de 1 a 100." : "Poné el monto del descuento.");
-  const datos = { id, tipo, valor, vence: f.vence.value, max: Math.max(Math.round(+f.max.value || 0), 0), activo: f.activo.checked, ...(f.promo.checked ? { promo: true } : {}) };
+  const datos = { id, tipo, valor, vence: f.vence.value, max: Math.max(Math.round(+f.max.value || 0), 0), activo: f.activo.checked, ...(f.promo.checked ? { promo: true } : {}), ...(f.acumula.checked ? { acumula: true } : {}) };
   if (datos.promo) for (const x of db.cupones) if (x !== cuponEdit && x.promo) delete x.promo; // la tienda ofrece uno solo
   if (cuponEdit && cuponEdit.id !== id) db.cupones = db.cupones.filter((x) => x !== cuponEdit); // renombrado: el viejo se borra
-  else if (cuponEdit) { delete cuponEdit.promo; Object.assign(cuponEdit, datos); guardar(); PINTAR.cupones(); return; }
+  else if (cuponEdit) { delete cuponEdit.promo; delete cuponEdit.acumula; Object.assign(cuponEdit, datos); guardar(); PINTAR.cupones(); return; }
   db.cupones.push(datos);
   guardar(); PINTAR.cupones();
   avisar(`Código ${id} guardado.`);

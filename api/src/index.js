@@ -306,11 +306,13 @@ async function nuevaResena(req, env) {
 }
 
 // ---------- códigos de descuento ----------
-// Cupón: { id = código en mayúsculas, tipo "%" o "$", valor, vence "AAAA-MM-DD" o "", max usos (0 = sin límite), activo }.
+// Cupón: { id = código en mayúsculas, tipo "%" o "$", valor, vence "AAAA-MM-DD" o "", max usos (0 = sin límite), activo, acumula }.
+// Sin acumula (V1.73) el código no descuenta las unidades en oferta: solo lo que va a precio normal.
 // Los usos se cuentan en las ventas que lo llevan (cupon), así no hay contador que se pise entre dispositivos.
 const DESCUENTO = "descuento"; // id del renglón de descuento dentro de los items de la venta
 const hoyUy = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10); // Montevideo, UTC-3
-const descuentoDe = (c, total) => Math.min(c.tipo === "%" ? Math.round((total * c.valor) / 100) : c.valor, total);
+const descuentoDe = (c, items) => { const total = items.reduce((s, i) => s + (c.acumula || !i.oferta ? i.precio * i.cant : 0), 0);
+  return Math.min(c.tipo === "%" ? Math.round((total * c.valor) / 100) : c.valor, total); };
 // Usos de un cupón: los pedidos confirmados y los que esperan el pago desde hace menos de 2 horas, salvo los del mismo cliente
 // (si una clienta no terminó de pagar y vuelve a intentar, no le dice "agotado"). Misma condición al contar y al guardar el pedido.
 const USOS_CUPON = `col = 'ventas' AND json_extract(data, '$.cupon') = ?1 AND json_extract(data, '$._borrado') IS NULL
@@ -328,7 +330,7 @@ async function cuponValido(env, codigo, cliente = null) {
     const u = await env.DB.prepare(`SELECT COUNT(*) AS n FROM docs WHERE ${USOS_CUPON}`).bind(id, Date.now() - ESPERA_CUPON, cliente).first();
     if (u.n >= c.max) return { error: "agotado" };
   }
-  return { cupon: { codigo: id, tipo: c.tipo === "%" ? "%" : "$", valor: Math.round(c.valor) }, max: c.max > 0 ? Math.round(c.max) : 0 };
+  return { cupon: { codigo: id, tipo: c.tipo === "%" ? "%" : "$", valor: Math.round(c.valor), ...(c.acumula === true ? { acumula: true } : {}) }, max: c.max > 0 ? Math.round(c.max) : 0 };
 }
 // Cupón que la tienda ofrece en una ventana al entrar (V1.72): el marcado "promo" en el panel, solo si hoy vale.
 async function cuponPromo(env) {
@@ -389,7 +391,7 @@ async function nuevoPedido(req, env) {
     if (cant - a) items.push({ id: String(p.id), nombre, precio: p.precio, cant: cant - a });
   }
   if (pedido) {
-    const d = descuentoDe(pedido.cupon, items.reduce((s, i) => s + i.precio * i.cant, 0));
+    const d = descuentoDe(pedido.cupon, items);
     if (d > 0) { cupon = pedido.cupon.codigo; items.push({ id: DESCUENTO, nombre: `Descuento ${cupon}`, precio: -d, cant: 1 }); }
   }
   const total = items.reduce((s, i) => s + i.precio * i.cant, 0);

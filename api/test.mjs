@@ -540,6 +540,17 @@ const vCupon = (await pedir("/api/admin/datos", { token })).j.ventas.find((v) =>
 assert.ok(vCupon.cupon === cod && vCupon.items.at(-1).id === "descuento" && vCupon.items.at(-1).precio === -desc, JSON.stringify(vCupon));
 const otra = await pedir("/api/pedidos", { body: { cliente: cliCupon, items: [{ id: idProd, cant: 1 }], cupon: cod }, ip: "10.5.0." + (unico % 250) });
 assert.ok(otra.r.status === 400 && otra.j.error === "cupon" && otra.j.motivo === "agotado", otra.t);
+// V1.73: sin "acumula" el código no descuenta las unidades en oferta; con "acumula" sí.
+const idOf2 = "9" + unico + "c", cliAc = (n) => ({ ...cliente, whatsapp: "+598 6" + n + unico.slice(-6), modo: "total" });
+assert.ok((await pedir("/api/admin/lote", { token, body: { set: [{ col: "productos", id: idOf2, data: { id: idOf2, nombre: "Oferta cupón", categoria: "Pruebas", precio: 1000, stock: 9, activo: true, oferta: { precio: 800, n: 9 } } }] } })).j.ok);
+assert.ok((await cupon({ id: "N" + unico, tipo: "%", valor: 10, vence: "", max: 0, activo: true })).j.ok);
+assert.ok((await cupon({ id: "A" + unico, tipo: "%", valor: 10, vence: "", max: 0, activo: true, acumula: true })).j.ok);
+assert.deepStrictEqual(await consulta("A" + unico), { ok: true, codigo: "A" + unico, tipo: "%", valor: 10, acumula: true });
+const mixto = (c, n) => pedir("/api/pedidos", { body: { cliente: cliAc(n), items: [{ id: idOf2, cant: 1 }, { id: idProd, cant: 1 }], cupon: c }, ip: "10.5.1." + n }).then((x) => x.j);
+assert.strictEqual((await mixto("N" + unico, 1)).descuento, Math.round(precioProd / 10));
+assert.strictEqual((await mixto("A" + unico, 2)).descuento, Math.round((800 + precioProd) / 10));
+const soloOf = (await pedir("/api/pedidos", { body: { cliente: cliAc(3), items: [{ id: idOf2, cant: 1 }], cupon: "N" + unico }, ip: "10.5.1.3" })).j;
+assert.ok(soloOf.ok && soloOf.total === 800 && soloOf.descuento === 0, JSON.stringify(soloOf));
 // Cupón en la ventana de la tienda (V1.72): solo el marcado promo y solo mientras vale.
 assert.ok((await cupon({ id: "P" + unico, tipo: "%", valor: 15, vence: "2099-12-31", max: 0, activo: true, promo: true })).j.ok);
 assert.deepStrictEqual((await pedir("/api/tienda")).j.promo, { codigo: "P" + unico, tipo: "%", valor: 15, vence: "2099-12-31" });

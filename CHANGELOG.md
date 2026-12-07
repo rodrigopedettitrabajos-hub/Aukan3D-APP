@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.73 · 2026-12-07
+- **Códigos de descuento y ofertas:** un código ya no se suma a los productos que están en oferta: descuenta solo lo que va a precio normal (si el carrito tiene solo ofertas, no descuenta nada). Para permitirlo en un código puntual, tildá **"Se suma a los productos en oferta"** al crearlo o editarlo; la lista dice debajo de cada descuento si se suma o no. En la tienda, el carrito explica por qué el código no se aplicó a esos productos y la ventana del código lo avisa. El servidor valida lo mismo, y en la feria los códigos siguen la misma regla (el descuento a mano descuenta todo). Nuevo artículo en Ayuda.
+
 ## V1.72 · 2026-12-07
 - **Tienda, ventana de descuento al entrar:** en **Códigos de descuento** cada código tiene la opción **"Mostrarlo en una ventana al entrar a la tienda"** (uno solo a la vez). Mientras ese código esté activo, sin vencer y sin agotar, al abrir la tienda aparece una ventana con el descuento, el código y hasta cuándo vale. **Usar el descuento** lo deja aplicado en el carrito; **Ahora no** la cierra. Sale una vez por visita, nunca encima de otra ventana. Nuevo artículo en Ayuda.
 
