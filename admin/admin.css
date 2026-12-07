@@ -1001,7 +1001,9 @@ legend { padding: 0 6px; font-weight: 600; }
 .t-tareas .acciones > *, .t-ventas-acc .acciones > * { width: 100%; }
 .t-tareas .acciones > :only-child { grid-column: 1 / -1; }
 .btn-estado::after { content: ""; width: 6px; height: 6px; margin: 0 0 3px 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); opacity: .8; flex: none; }
-@media (max-width: 1500px) { .t-ventas-acc th:nth-child(6), .t-ventas-acc td:nth-child(6) { display: none; } }
+.t-ventas-acc th:nth-child(6), .t-ventas-acc td:nth-child(6) { display: none; } /* V1.83: siempre escondida, el botón ya dice el estado */
+/* V1.83: donde no entran en fila, los botones se apilan en una columna pareja (sin desplazarse hacia el costado) */
+@media (max-width: 1200px) { .t-tareas .acciones, .t-ventas-acc .acciones { grid-template-columns: 11.5em; } }
 @media (max-width: 700px) {
   .t-ventas-acc th:nth-child(7), .t-ventas-acc td:nth-child(7), .t-ventas-acc .acciones > :not([aria-haspopup]) { display: none; }
   .t-ventas-acc .acciones { grid-template-columns: 8.5em; }
