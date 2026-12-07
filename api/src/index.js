@@ -212,7 +212,7 @@ const PUBLICOS = ["negocio", "direccion", "horario", "redes", "agencias", "costo
 async function datosTienda(env, url) {
   const r = await env.DB.prepare("SELECT data FROM docs WHERE col = 'mensajes' AND id = 'negocio'").first();
   const d = r ? JSON.parse(r.data) : {};
-  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env), populares: await productosPopulares(env), eventos: await eventosPublicos(env, url),
+  return json({ ok: true, ...Object.fromEntries(PUBLICOS.map((k) => [k, limpio(d[k], 300)])), resenas: await resenasPublicas(env), listos: await productosListos(env), populares: await productosPopulares(env), eventos: await eventosPublicos(env, url), promo: await cuponPromo(env),
     ...(Array.isArray(d.puntos) ? { puntos: d.puntos.filter((x) => x && x.activo !== false && x.nombre).slice(0, 30).map((x) => limpio(x.nombre, 80)) } : {}) },
     200, { "Cache-Control": "public, max-age=60" });
 }
@@ -329,6 +329,12 @@ async function cuponValido(env, codigo, cliente = null) {
     if (u.n >= c.max) return { error: "agotado" };
   }
   return { cupon: { codigo: id, tipo: c.tipo === "%" ? "%" : "$", valor: Math.round(c.valor) }, max: c.max > 0 ? Math.round(c.max) : 0 };
+}
+// Cupón que la tienda ofrece en una ventana al entrar (V1.72): el marcado "promo" en el panel, solo si hoy vale.
+async function cuponPromo(env) {
+  const r = await env.DB.prepare("SELECT id, json_extract(data, '$.vence') AS vence FROM docs WHERE col = 'cupones' AND json_extract(data, '$.promo') = 1 AND json_extract(data, '$.activo') = 1 AND json_extract(data, '$._borrado') IS NULL ORDER BY actualizado DESC LIMIT 1").first();
+  const v = r && (await cuponValido(env, r.id)).cupon;
+  return v ? { ...v, vence: FECHA_ISO.test(r.vence) ? r.vence : "" } : null;
 }
 async function consultaCupon(req, env, url) {
   if (!(await pasaLimite(env, "cup:" + (req.headers.get("CF-Connecting-IP") || ""), 30, 600_000))) return json({ ok: false, error: "limite" }, 429);

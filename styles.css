@@ -480,6 +480,18 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 
 /* Cerrar sesión */
 .salir { width: min(400px, calc(100% - 24px)); }
+/* Ventana del cupón al entrar (V1.72) */
+.promo { width: min(400px, calc(100% - 24px)); }
+.promo .cerrar { background: transparent; color: var(--muted); }
+.promo-body { display: grid; gap: 8px; padding: 32px 24px 16px; text-align: center; border-top: 6px solid var(--brand); }
+.promo-body > p { margin: 0; }
+.promo-eti { color: var(--brand-ink); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+.promo-body h2 { margin: 0; font-size: 30px; font-weight: 500; line-height: 1.15; }
+.promo-body h2 span { color: var(--brand-ink); font-size: 1.5em; display: block; }
+#promo-texto { color: var(--muted); }
+.promo-codigo { font: 600 22px/1 ui-monospace, Consolas, monospace; letter-spacing: .12em; padding: 12px; margin: 4px 0 !important; border: 2px dashed var(--line); border-radius: 12px; background: var(--soft); user-select: all; }
+.promo-body .primary { margin-top: 8px; }
+.promo-body .link-btn { justify-self: center; min-height: 44px; color: var(--muted); }
 /* Novedades: banda antes del pie y ventana para anotarse */
 .wrap.novedades-banda { width: calc(100% - 32px); max-width: 1128px; }
 .novedades-banda { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; margin-top: 40px; padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); }

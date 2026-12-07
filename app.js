@@ -510,6 +510,28 @@ function quitarCupon(texto = "") {
   pintarCarrito();
 }
 
+// Ventana del cupón que se promociona en el panel (V1.72): una vez por visita; si lo usa, sigue aplicado al recargar.
+function ofrecerPromo(p) {
+  let visto = "";
+  try { visto = sessionStorage.getItem("aukan_promo") || ""; } catch { /* sin almacenamiento */ }
+  if (visto === "usado:" + p.codigo) { if (!cupon) { cupon = { codigo: p.codigo, tipo: p.tipo, valor: p.valor }; pintarCarrito(); } return; }
+  if (visto || cupon) return;
+  const d = $("#promo");
+  $("#promo-valor").textContent = p.tipo === "%" ? `${p.valor}\u00a0%` : pesos(p.valor);
+  $("#promo-codigo").textContent = p.codigo;
+  $("#promo-vence").textContent = p.vence ? `Vale hasta el ${new Date(p.vence + "T12:00").toLocaleDateString("es-UY", { day: "numeric", month: "long" })}.` : "";
+  d.onclose = () => {
+    const usar = d.returnValue === "usar";
+    try { sessionStorage.setItem("aukan_promo", usar ? "usado:" + p.codigo : "visto"); } catch { /* sin almacenamiento */ }
+    if (!usar) return;
+    cupon = { codigo: p.codigo, tipo: p.tipo, valor: p.valor }; // el servidor lo vuelve a validar al hacer el pedido
+    pintarCarrito();
+    avisar(`Listo: el descuento ${p.codigo} ya está en tu carrito.`);
+  };
+  // Un rato después de entrar, y nunca encima de otra ventana (vuelta de Mercado Pago, un producto abierto).
+  setTimeout(() => { if (!document.querySelector("dialog[open]") && !cupon) { d.returnValue = ""; d.showModal(); } }, 1500);
+}
+
 function cambiar(id, d) {
   const antes = carrito.get(id) || 0, n = Math.min(MAX, antes + d);
   n > 0 ? carrito.set(id, n) : carrito.delete(id);
@@ -947,6 +969,7 @@ if (cfg.apiUrl) fetch(cfg.catalogoCsvUrl.replace("/api/productos.csv", "/api/tie
     sel.replaceChildren(new Option("Elegí un punto", ""), ...d.puntos.map((n) => new Option(n)));
     sel.value = d.puntos.includes(antes) ? antes : "";
   }
+  if (d.promo?.codigo) ofrecerPromo(d.promo);
   const t = textosEnvio({ ...d, puntos: Array.isArray(d.puntos) && d.puntos.length ? d.puntos : PUNTOS_RETIRO });
   $("#faq-envios").textContent = t.faq; $("#ayuda-entrega").textContent = t.entrega;
   $("#envio-info").textContent = t.info; $("#envio-info").hidden = !t.info;

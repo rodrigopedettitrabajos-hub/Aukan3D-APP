@@ -18,13 +18,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png?v=1.71">
+  <link rel="icon" href="favicon.png?v=1.72">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.71">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.72">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.71">
-  <script src="tema.js?v=1.71"></script>
+  <link rel="stylesheet" href="styles.css?v=1.72">
+  <script src="tema.js?v=1.72"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -464,6 +464,19 @@
     </form>
   </dialog>
 
+  <dialog id="promo" class="modal promo" aria-labelledby="promo-titulo" aria-describedby="promo-texto">
+    <form method="dialog" class="promo-body">
+      <button class="cerrar" value="cancel" aria-label="Cerrar">×</button>
+      <p class="promo-eti">Descuento en la tienda</p>
+      <h2 id="promo-titulo"><span id="promo-valor"></span> de descuento</h2>
+      <p id="promo-texto">en tu compra con el código</p>
+      <p class="promo-codigo" id="promo-codigo"></p>
+      <p class="fine" id="promo-vence"></p>
+      <button class="primary" value="usar" autofocus>Usar el descuento</button>
+      <button class="link-btn" value="cancel">Ahora no</button>
+    </form>
+  </dialog>
+
   <dialog id="salir" class="modal salir" aria-labelledby="salir-titulo">
     <form method="dialog" class="salir-body">
       <h2 id="salir-titulo">Cerrar sesión</h2>
@@ -479,11 +492,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.71"></script>
-  <script src="catalogo.js?v=1.71"></script>
-  <script src="productos.js?v=1.71"></script>
-  <script src="app.js?v=1.71"></script>
-  <script src="cuenta.js?v=1.71"></script>
-  <script src="novedades.js?v=1.71"></script>
+  <script src="config.js?v=1.72"></script>
+  <script src="catalogo.js?v=1.72"></script>
+  <script src="productos.js?v=1.72"></script>
+  <script src="app.js?v=1.72"></script>
+  <script src="cuenta.js?v=1.72"></script>
+  <script src="novedades.js?v=1.72"></script>
 </body>
 </html>

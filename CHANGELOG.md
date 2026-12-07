@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.72 · 2026-12-07
+- **Tienda, ventana de descuento al entrar:** en **Códigos de descuento** cada código tiene la opción **"Mostrarlo en una ventana al entrar a la tienda"** (uno solo a la vez). Mientras ese código esté activo, sin vencer y sin agotar, al abrir la tienda aparece una ventana con el descuento, el código y hasta cuándo vale. **Usar el descuento** lo deja aplicado en el carrito; **Ahora no** la cierra. Sale una vez por visita, nunca encima de otra ventana. Nuevo artículo en Ayuda.
+
 ## V1.71 · 2026-12-04
 - **Tareas pendientes, filtros:** al lado de Por hacer / Hechas se suman cuatro filtros: **origen** (Tienda web, En persona, Instagram… o "Tarea cargada a mano"), **tipo** (A imprimir, En impresión o el tipo de la tarea), **para** (a quién le toca, o Sin asignar) y **cliente**. Cada lista ofrece solo lo que hay en ese momento y se pueden combinar. Nuevo artículo en Ayuda: "Ver solo algunas tareas".
 - **Tareas pendientes, tipos nuevos:** en Nueva tarea (y Editar), la lista Tipo termina en **+ Tipo nuevo…**: se escribe el nombre (por ejemplo "Pintar") y desde ahí ese tipo aparece en la lista y en el filtro para todo el equipo. Artículo en Ayuda: "Crear un tipo de tarea nuevo".
