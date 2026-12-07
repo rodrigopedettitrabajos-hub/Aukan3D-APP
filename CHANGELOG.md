@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.75 · 2026-12-07
+- **Tienda, entrar con Google:** las cuentas de clientes pasan al servidor y se entra solo con **Continuar con Google** (sin contraseña propia; "olvidé mi contraseña" lo resuelve Google). Los datos y pedidos se ven desde cualquier celular o computadora; los pedidos hechos con la sesión abierta quedan en la cuenta. La primera vez, lo que la persona tenía guardado en el dispositivo (WhatsApp, dirección y pedidos) pasa a su cuenta; un pedido solo se suma si coincide el WhatsApp. Si Google no da el WhatsApp, lleva a Mis datos para cargarlo. **Cerrar sesión** corta la sesión en todos los dispositivos y **Borrar mi cuenta** (en Mis datos) borra la cuenta. El servidor verifica la firma de Google y da un pase propio de 30 días. Se prende al poner el ID de cliente de Google en `googleClientId` (config.js) y `GOOGLE_CLIENT_ID` (api/wrangler.toml); vacío, todo sigue como antes. Política de privacidad actualizada.
+
 ## V1.73 · 2026-12-07
 - **Códigos de descuento y ofertas:** un código ya no se suma a los productos que están en oferta: descuenta solo lo que va a precio normal (si el carrito tiene solo ofertas, no descuenta nada). Para permitirlo en un código puntual, tildá **"Se suma a los productos en oferta"** al crearlo o editarlo; la lista dice debajo de cada descuento si se suma o no. En la tienda, el carrito explica por qué el código no se aplicó a esos productos y la ventana del código lo avisa. El servidor valida lo mismo, y en la feria los códigos siguen la misma regla (el descuento a mano descuenta todo). Nuevo artículo en Ayuda.
 

@@ -20,6 +20,8 @@ crons = ["0 6 * * 1"]
 
 [vars]
 # Páginas que pueden usar el servidor (la tienda y el panel). Separadas por coma.
+# ID de cliente OAuth de Google para "Entrar con Google" en la tienda (no es secreto; el mismo que googleClientId en config.js). Vacío: apagado.
+GOOGLE_CLIENT_ID = ""
 ORIGENES = "https://aukan3d.uy,https://www.aukan3d.uy,https://aukan3d.pages.dev,https://*.aukan3d.pages.dev"
 
 # Secretos (no van acá): npx wrangler secret put ADMIN_USUARIO / ADMIN_CLAVE_HASH / DEV_CLAVE_HASH / FIRMA / MP_ACCESS_TOKEN

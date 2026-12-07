@@ -26,6 +26,7 @@ Plan gratis: alcanza de sobra para la tienda.
 - `POST /api/admin/push/alta`: el panel recibe avisos push de tareas nuevas que cargó otra cuenta.
 - Permisos: cada pedido relee la cuenta; desactivarla corta la sesión al instante. Escribir una colección pide su permiso (ver `ESCRIBE` en src/index.js); Mercado Pago, Base de datos y Accesos piden el suyo. Las cuentas fijas (ADMIN_USUARIO y dev) siguen con los secretos.
 - Reparto: `ventas.reparto = { cuenta, orden, dir, tel, entregado }`. Con el permiso `reparto` y sin el de Ventas, `/api/admin/lote` solo acepta marcar o desmarcar entregado en pedidos con `reparto.cuenta` = esa cuenta (el resto del pedido sale de la base). `dir` y `tel` solo los ve quien ve clientes o el repartidor del pedido.
+- Cuentas de clientes de la tienda (V1.75, solo con Google): `POST /api/cuenta/google` (`credencial` de Google Identity Services; se verifica firma RS256 con las claves públicas de Google, `iss`, `aud` = `GOOGLE_CLIENT_ID`, vencimiento y correo verificado; devuelve un pase de 30 días; con `perfil` y `pedidos` suma lo que había en el dispositivo), `GET/POST /api/cuenta` (datos y pedidos; `Authorization: Bearer <pase>`), `POST /api/cuenta/salir` (anula todos los pases) y `POST /api/cuenta/borrar`. Tabla `clientes_web` de cada base (id = `sub` de Google). Un pedido se suma a la cuenta si se hizo con el pase (`cuenta` en `POST /api/pedidos`) o con número + WhatsApp. 60 pedidos por IP cada 10 min. Pruebas locales: `GOOGLE_CERTS=http://localhost:8797` y `GOOGLE_CLIENT_ID=id-de-prueba` en `.dev.vars`.
 - `POST /api/mp/aviso`: aviso de Mercado Pago (webhook). Va en cada link de pago como `notification_url`, no hace falta configurarlo en Mercado Pago. Pide el pago a Mercado Pago y, si está aprobado, lo anota una sola vez en el pedido `AUKAN-N°`.
 - Pruebas locales de Mercado Pago: `MP_API=http://localhost:8799` en `.dev.vars` (test.mjs levanta un Mercado Pago de mentira ahí).
 
@@ -33,7 +34,8 @@ Plan gratis: alcanza de sobra para la tienda.
 ```
 npm install
 node clave.mjs "clave-de-prueba-123"     # pegar el resultado en .dev.vars como ADMIN_CLAVE_HASH
-# .dev.vars: ADMIN_USUARIO=admin, ADMIN_CLAVE_HASH=..., FIRMA=<texto largo al azar>, ORIGENES=http://localhost:8090
+# .dev.vars: ADMIN_USUARIO=admin, ADMIN_CLAVE_HASH=..., DEV_CLAVE_HASH=... (dev-de-prueba-123), FIRMA=<texto largo al azar>,
+#   ORIGENES=http://localhost:8090,https://aukan3d.pages.dev,https://*.aukan3d.pages.dev, MP_API y PUSH_PRUEBA=http://localhost:8799, GOOGLE_CERTS=http://localhost:8797, GOOGLE_CLIENT_ID=id-de-prueba
 node semilla.mjs
 npx wrangler d1 execute aukan3d --local --file=schema.sql
 npx wrangler d1 execute aukan3d --local --file=semilla.sql

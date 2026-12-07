@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; connect-src 'self' https:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://www.google.com https://maps.google.com; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; img-src 'self' https: data:; connect-src 'self' https:; style-src 'self' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; frame-src https://www.google.com https://maps.google.com https://accounts.google.com/gsi/; form-action 'none'; base-uri 'none'">
   <title>Pedidos Aukan3D</title>
   <meta name="description" content="Figuras y objetos impresos en 3D y crochet. Elegí, pedí y pagá online; envíos a todo Uruguay.">
   <link rel="canonical" href="https://aukan3d.uy/">
@@ -18,13 +18,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.png?v=1.73">
+  <link rel="icon" href="favicon.png?v=1.75">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.73">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=1.75">
   <meta name="apple-mobile-web-app-title" content="Aukan3D">
-  <link rel="stylesheet" href="styles.css?v=1.73">
-  <script src="tema.js?v=1.73"></script>
+  <link rel="stylesheet" href="styles.css?v=1.75">
+  <script src="tema.js?v=1.75"></script>
 </head>
 <body>
   <!-- Íconos: Simple Icons (CC0) -->
@@ -215,6 +215,7 @@
       <p id="datos-ok" class="ok" role="status"></p>
       <button class="primary azul" type="submit">Guardar cambios</button>
     </form>
+    <p class="borrar-cuenta" id="borrar-cuenta" hidden><button type="button" class="link-btn" id="borrar-cuenta-btn">Borrar mi cuenta</button></p>
     <p class="fine izq nota-estado">Tus datos y esta lista de pedidos se guardan en este dispositivo. El estado de cada pedido lo actualiza Aukan3D.</p>
   </section>
 
@@ -390,6 +391,13 @@
           <li>Seguís tus pedidos y ves tu historial</li>
           <li>Tus datos se completan solos al pedir</li>
         </ul>
+        <div id="cuenta-google" class="cuenta-google" hidden>
+          <div id="google-boton" class="google-boton"></div>
+          <p id="google-error" class="error" role="alert"></p>
+          <form class="checkout"><label class="check-promos"><input type="checkbox" id="google-promos"> Quiero enterarme primero de promociones y novedades por correo. Me puedo dar de baja cuando quiera.</label></form>
+          <p class="fine aviso-previa">Entrás con tu cuenta de Google, sin contraseña nueva. Tus datos y pedidos quedan guardados y los ves desde cualquier celular o computadora. <a href="/privacidad/" target="_blank">Privacidad</a></p>
+        </div>
+        <div id="cuenta-local">
         <div class="tabs" role="tablist">
           <button id="tab-registro" role="tab" aria-selected="true" aria-controls="form-registro" type="button">Crear cuenta</button>
           <button id="tab-ingreso" role="tab" aria-selected="false" aria-controls="form-ingreso" type="button">Ingresar</button>
@@ -413,6 +421,7 @@
           <button class="primary azul" type="submit">Ingresar</button>
         </form>
         <p class="fine aviso-previa">Tu cuenta se guarda en este dispositivo (celular o computadora), no en internet. Si lo compartís con otra persona, mejor pedí sin cuenta.</p>
+        </div>
       </div>
     </div>
   </dialog>
@@ -493,11 +502,11 @@
 
   <div id="comprobante" class="comprobante" aria-hidden="true"></div>
 
-  <script src="config.js?v=1.73"></script>
-  <script src="catalogo.js?v=1.73"></script>
-  <script src="productos.js?v=1.73"></script>
-  <script src="app.js?v=1.73"></script>
-  <script src="cuenta.js?v=1.73"></script>
-  <script src="novedades.js?v=1.73"></script>
+  <script src="config.js?v=1.75"></script>
+  <script src="catalogo.js?v=1.75"></script>
+  <script src="productos.js?v=1.75"></script>
+  <script src="app.js?v=1.75"></script>
+  <script src="cuenta.js?v=1.75"></script>
+  <script src="novedades.js?v=1.75"></script>
 </body>
 </html>

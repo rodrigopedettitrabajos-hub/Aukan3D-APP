@@ -277,6 +277,12 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .user-btn { background: none; color: #fff; border: 1px solid #444; border-radius: 999px; padding: 7px 14px; font: 500 15px Oswald, sans-serif; letter-spacing: .02em; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-btn:hover { border-color: #888; }
 .cuenta { width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.cuenta-google { display: grid; justify-items: center; gap: 10px; }
+.google-boton { min-height: 44px; }
+.cuenta-google .checkout { max-width: 340px; }
+.borrar-cuenta { margin: 18px 0 0; text-align: left; }
+.borrar-cuenta .link-btn { color: var(--muted); font-size: 14px; }
+.borrar-cuenta .link-btn.seguro { color: var(--error); font-weight: 600; }
 .cuenta-body { padding: 28px 8px 8px; text-align: center; }
 .cuenta-body > p { padding: 0 16px; }
 .cuenta-logo { border-radius: 50%; }
@@ -648,3 +654,4 @@ p, li, .plazo-chip { text-wrap: pretty; }
 @media (max-width: 600px) { .invita-row { gap: 8px; padding-block: 6px; } .invita-row p { font-size: 14px; } .invita-mas { display: none; } .invita-btn { padding: 8px 14px; min-height: 40px; } .hero .hero-sub { display: none; } .hero { padding: 12px 0 14px; } .hero h2 { font-size: 24px; } .mascotas > img { width: 40px; } .tools { padding-top: 10px; } .lista-barra { gap: 6px 10px; } .lista-barra #conteo { flex: 1 1 auto; } .lista-barra label { gap: 4px; } }
 #carrito.vacio :is(#checkout, .total, #plazo, #cupon) { display: none; }
 .items .vacio .ver-catalogo { display: block; width: 100%; margin-top: 14px; }
+.checkout input[readonly] { color: var(--muted); }

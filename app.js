@@ -424,7 +424,7 @@ $("#f-solicitud").addEventListener("submit", async (e) => {
   let r = {};
   try {
     r = await (await fetch(cfg.pedidosUrl, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ presupuesto: true,
-      cliente: { nombre: d.nombre, whatsapp: d.whatsapp, comentario: d.comentario, web: d.web, entrega: "A coordinar" }, items: [{ id: pidiendo.id, cant: d.cant }] }) })).json();
+      cliente: { nombre: d.nombre, whatsapp: d.whatsapp, comentario: d.comentario, web: d.web, entrega: "A coordinar" }, items: [{ id: pidiendo.id, cant: d.cant }], cuenta: sesion()?.token }) })).json();
   } catch { /* sin conexión */ }
   b.disabled = false; b.textContent = "Enviar solicitud";
   if (!r.ok) { err.textContent = r.error === "limite" ? "Mandaste varias seguidas. Esperá unos minutos y probá de nuevo." : r.error === "datos" ? "Revisá tu nombre y tu WhatsApp." : "No pudimos enviarla. Probá de nuevo o escribinos por WhatsApp."; return; }
@@ -629,7 +629,7 @@ async function enviar(ev) {
   try {
     // text/plain evita el preflight CORS que Apps Script no responde.
     const res = await fetch(cfg.pedidosUrl, { method: "POST", headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ cliente, items: items.map((i) => ({ id: i.id, cant: i.cant })), ...(cupon ? { cupon: cupon.codigo } : {}) }) });
+      body: JSON.stringify({ cliente, items: items.map((i) => ({ id: i.id, cant: i.cant })), ...(cupon ? { cupon: cupon.codigo } : {}), cuenta: sesion()?.token }) });
     r = await res.json();
   } catch { /* sin respuesta: queda el WhatsApp */ }
   $("#enviar-txt").textContent = TEXTO_ENVIAR;
