@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=1.72">
-  <link rel="stylesheet" href="admin.css?v=1.72">
-  <script src="../tema.js?v=1.72"></script>
+  <link rel="icon" href="../favicon.png?v=1.73">
+  <link rel="stylesheet" href="admin.css?v=1.73">
+  <script src="../tema.js?v=1.73"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -978,6 +978,7 @@
       <label>Máximo de usos <input name="max" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin límite"></label>
       <label class="check todo"><input name="activo" type="checkbox"> Activo (se puede usar en la tienda)</label>
       <label class="check todo"><input name="promo" type="checkbox"> Mostrarlo en una ventana al entrar a la tienda (uno solo a la vez)</label>
+      <label class="check todo"><input name="acumula" type="checkbox"> Se suma a los productos en oferta (si no, descuenta solo lo que está a precio normal)</label>
     </div>
     <p class="sub chico">Vence al terminar ese día. Los usos cuentan los pedidos hechos con el código.</p>
     <p class="error" id="cupon-error" aria-live="polite"></p>
@@ -1132,12 +1133,12 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=1.72"></script>
-<script src="../productos.js?v=1.72"></script>
-<script src="../catalogo.js?v=1.72"></script>
-<script src="datos.js?v=1.72"></script>
-<script src="excel.js?v=1.72"></script>
-<script src="ayuda.js?v=1.72"></script>
-<script src="admin.js?v=1.72"></script>
+<script src="../config.js?v=1.73"></script>
+<script src="../productos.js?v=1.73"></script>
+<script src="../catalogo.js?v=1.73"></script>
+<script src="datos.js?v=1.73"></script>
+<script src="excel.js?v=1.73"></script>
+<script src="ayuda.js?v=1.73"></script>
+<script src="admin.js?v=1.73"></script>
 </body>
 </html>

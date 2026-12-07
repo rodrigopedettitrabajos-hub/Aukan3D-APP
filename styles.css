@@ -210,6 +210,7 @@ html { scroll-padding-top: 120px; }
 .cupon-linea { display: flex; align-items: center; gap: 8px; margin: 0 16px 6px; font-size: 15px; color: var(--ok); }
 .cupon-linea span { flex: 1; }
 .cupon-linea .link-btn { padding: 0; }
+.cupon-nota { margin: -4px 16px 8px; font-size: 13px; color: var(--muted); }
 /* Carrito */
 .sheet { border: 0; padding: 0; width: min(480px, 100%); max-width: 100%; max-height: 100dvh; height: 100dvh; margin: 0 0 0 auto; background: var(--bg); color: var(--ink); overflow-y: auto; }
 .sheet :is(input, select, textarea) { scroll-margin-top: 80px; } /* el campo con error no queda tapado por la cabecera fija */

@@ -489,8 +489,11 @@ function itemsCarrito() {
 
 const sumar = (items) => items.reduce((s, i) => s + i.precio * i.cant, 0);
 // Código de descuento: lo valida el servidor (/api/cupon) y lo vuelve a aplicar al hacer el pedido (misma cuenta que acá).
-let cupon = null; // { codigo, tipo: "%" | "$", valor }
-const descuentoCupon = (suma) => (cupon ? Math.min(cupon.tipo === "%" ? Math.round((suma * cupon.valor) / 100) : cupon.valor, suma) : 0);
+let cupon = null; // { codigo, tipo: "%" | "$", valor, acumula }
+// Sin "acumula" (V1.73) el código no se suma a las unidades en oferta: descuenta solo lo que va a precio normal (igual que el servidor).
+const descuentoCupon = (items) => { if (!cupon) return 0; const suma = sumar(items.filter((i) => cupon.acumula || !i.oferta));
+  return Math.min(cupon.tipo === "%" ? Math.round((suma * cupon.valor) / 100) : cupon.valor, suma); };
+const usarCupon = (c) => { cupon = { codigo: c.codigo, tipo: c.tipo, valor: c.valor, acumula: !!c.acumula }; };
 const MOTIVO_CUPON = { "no-existe": "Ese código no existe.", vencido: "Ese código ya venció.", agotado: "Ese código ya se usó todas las veces posibles.", limite: "Probaste muchas veces. Esperá unos minutos." };
 async function aplicarCupon() {
   const c = $("#cupon-c").value.trim().toUpperCase(), msj = $("#cupon-msj");
@@ -499,7 +502,7 @@ async function aplicarCupon() {
   let r = {};
   try { r = await (await fetch(cfg.pedidosUrl.replace("/api/pedidos", "/api/cupon") + (cfg.pedidosUrl.includes("?") ? "&" : "?") + "c=" + encodeURIComponent(c))).json(); } catch { /* sin conexión */ }
   if (!r.ok) { msj.className = "cupon-msj mal"; msj.textContent = MOTIVO_CUPON[r.error] || "No pudimos revisar el código. Probá de nuevo."; return; }
-  cupon = { codigo: r.codigo, tipo: r.tipo, valor: r.valor };
+  usarCupon(r);
   msj.textContent = ""; $("#cupon").open = false;
   pintarCarrito();
 }
@@ -514,17 +517,18 @@ function quitarCupon(texto = "") {
 function ofrecerPromo(p) {
   let visto = "";
   try { visto = sessionStorage.getItem("aukan_promo") || ""; } catch { /* sin almacenamiento */ }
-  if (visto === "usado:" + p.codigo) { if (!cupon) { cupon = { codigo: p.codigo, tipo: p.tipo, valor: p.valor }; pintarCarrito(); } return; }
+  if (visto === "usado:" + p.codigo) { if (!cupon) { usarCupon(p); pintarCarrito(); } return; }
   if (visto || cupon) return;
   const d = $("#promo");
   $("#promo-valor").textContent = p.tipo === "%" ? `${p.valor}\u00a0%` : pesos(p.valor);
   $("#promo-codigo").textContent = p.codigo;
-  $("#promo-vence").textContent = p.vence ? `Vale hasta el ${new Date(p.vence + "T12:00").toLocaleDateString("es-UY", { day: "numeric", month: "long" })}.` : "";
+  $("#promo-vence").textContent = [p.vence ? `Vale hasta el ${new Date(p.vence + "T12:00").toLocaleDateString("es-UY", { day: "numeric", month: "long" })}.` : "",
+    p.acumula ? "" : "No se suma a los productos que ya están en oferta."].filter(Boolean).join(" ");
   d.onclose = () => {
     const usar = d.returnValue === "usar";
     try { sessionStorage.setItem("aukan_promo", usar ? "usado:" + p.codigo : "visto"); } catch { /* sin almacenamiento */ }
     if (!usar) return;
-    cupon = { codigo: p.codigo, tipo: p.tipo, valor: p.valor }; // el servidor lo vuelve a validar al hacer el pedido
+    usarCupon(p); // el servidor lo vuelve a validar al hacer el pedido
     pintarCarrito();
     avisar(`Listo: el descuento ${p.codigo} ya está en tu carrito.`);
   };
@@ -565,10 +569,15 @@ function avisar(texto, deshacer) {
 function pintarCarrito() {
   const items = itemsCarrito();
   const n = items.reduce((s, i) => s + i.cant, 0);
-  const bruto = sumar(items), desc = descuentoCupon(bruto), suma = bruto - desc, total = pesos(suma);
+  const bruto = sumar(items), desc = descuentoCupon(items), suma = bruto - desc, total = pesos(suma);
   $("#cupon").hidden = !cfg.pedidosUrl || !n || !!cupon;
   $("#cupon-linea").hidden = !cupon || !n;
   if (cupon) { $("#cupon-txt").textContent = `Descuento ${cupon.codigo}` + (cupon.tipo === "%" ? ` (${cupon.valor}\u00a0%)` : ""); $("#cupon-monto").textContent = "−" + pesos(desc); }
+  // Por qué el código descuenta menos (o nada): los productos en oferta ya tienen su descuento.
+  const sinSumar = !!cupon && !cupon.acumula && items.some((i) => i.oferta);
+  $("#cupon-nota").hidden = !sinSumar || !n;
+  $("#cupon-nota").textContent = !sinSumar ? "" : items.every((i) => i.oferta) ? "Este código no se suma a las ofertas, y todo tu pedido ya tiene descuento."
+    : "Este código no se suma a las ofertas: descuenta solo los productos a precio normal.";
   $("#cart-count").textContent = n;
   $("#total").textContent = total;
   $("#barra").hidden = !n;
@@ -599,7 +608,7 @@ async function enviar(ev) {
   cliente.envio = [cliente.envio_dir, cliente.envio_depto, cliente.retiro_punto].filter(Boolean).join(", ");
   delete cliente.envio_dir; delete cliente.envio_depto; delete cliente.retiro_punto;
   const items = itemsCarrito(), sena = cliente.modo !== "total";
-  const desc = descuentoCupon(sumar(items)), suma = sumar(items) - desc;
+  const desc = descuentoCupon(items), suma = sumar(items) - desc;
   const conDescuento = (d) => (d > 0 ? [...items, { id: "descuento", nombre: `Descuento ${cupon.codigo}`, precio: -d, cant: 1 }] : items);
   const perfil = sesion();
   const direccion = (agencia && cliente.envio) || [...new Set([perfil?.direccion, perfil?.barrio, perfil?.ciudad, perfil?.departamento].filter(Boolean))].join(", ");
