@@ -189,6 +189,20 @@ tr.clic:focus-visible { outline-offset: -3px; }
 .pill.e2 { background: var(--soft); color: var(--ink); border: 1px solid var(--line); }
 .pill.e3 { background: var(--ok-soft); color: var(--pill-verde); border: 1px solid currentColor; }
 .pill.e4 { background: var(--soft); color: var(--muted); } /* entregado: terminado, sin color que llame */
+/* V1.78: estado que se cambia desde la lista (Panel principal, Ventas, Tareas) */
+button.pill { border: 1px solid transparent; line-height: inherit; }
+button.pill.e2, button.pill.e3 { border-color: currentColor; }
+button.pill.e2 { border-color: var(--line); }
+button.pill::after { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 2px 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); opacity: .75; }
+button.pill:hover { filter: brightness(1.15); border-color: currentColor; }
+button.pill:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.menu-estados { position: fixed; z-index: 70; display: grid; gap: 2px; min-width: 190px; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
+.menu-estados button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 14px; }
+.menu-estados button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; opacity: .8; }
+.menu-estados .e0::before { background: var(--warn); } .menu-estados .e1::before { background: var(--pill-azul); } .menu-estados .e3::before { background: var(--pill-verde); } .menu-estados .e4::before { background: var(--muted); }
+.menu-estados button:hover, .menu-estados button:focus-visible { background: var(--soft); outline: none; }
+.menu-estados .actual { font-weight: 700; }
+.menu-estados .actual::after { content: "✓"; margin-left: auto; color: var(--brand-ink); }
 .tabla .pill.e4 { background: none; border: 1px solid var(--line); }
 
 .mini-foto { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; display: grid; place-items: center; background: var(--soft); }
@@ -280,6 +294,7 @@ legend { padding: 0 6px; font-weight: 600; }
 
 .aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; background: #000; color: #fff; padding: 12px 18px; border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .3); max-width: calc(100% - 32px); }
 .aviso { display: flex; align-items: center; gap: 4px 12px; }
+.aviso a { color: #7fd3f5; font-weight: 700; }
 .aviso .link { color: #7fd3f5; margin-left: auto; min-height: 44px; padding: 0 12px; font-weight: 700; flex: none; }
 @media (max-width: 760px) { .aviso { left: 16px; right: 16px; transform: none; max-width: none; } }
 .saldo-mini, .salir-movil { display: none; }
@@ -427,7 +442,7 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-ventas th:nth-child(2), .t-ventas td:nth-child(2), .t-ventas th:nth-child(5), .t-ventas td:nth-child(5) { display: none; }
   .t-tareas th:nth-child(2), .t-tareas td:nth-child(2), .t-tareas th:nth-child(4), .t-tareas td:nth-child(4) { display: none; }
   .t-tareas td, .t-tareas th { padding-inline: 8px; }
-  .t-tareas .acciones { flex-direction: column; align-items: stretch; }
+  .t-tareas .acciones { grid-template-columns: 1fr; }
   .t-tareas .para .btn { white-space: normal; text-align: center; }
   .t-dist th:nth-child(2), .t-dist td:nth-child(2), .t-dist th:nth-child(4), .t-dist td:nth-child(4) { display: none; }
   .t-dist td, .t-dist th { padding-inline: 8px; }
@@ -974,3 +989,23 @@ legend { padding: 0 6px; font-weight: 600; }
   .menu-movil { padding: 0 10px; }
 }
 @media (max-width: 380px) { .menu-txt { display: none; } .menu-movil { width: 38px; padding: 0; justify-content: center; } }
+/* V1.80: Ventas con botones (Ver pedido, paso siguiente, Eliminar): en pantallas medianas la fecha y el saldo se esconden (el saldo va debajo del total) */
+@media (max-width: 1500px) {
+  .t-ventas-acc th:nth-child(2), .t-ventas-acc td:nth-child(2), .t-ventas-acc th:nth-child(5), .t-ventas-acc td:nth-child(5) { display: none; }
+  .t-ventas-acc .saldo-mini { display: block; }
+}
+/* V1.81: la columna Estado es solo lectura (el botón de la derecha dice el estado y lo cambia); donde no entra, se esconde.
+   En el celular queda solo ese botón: la fila abre el pedido y Eliminar está adentro. */
+/* V1.82: botones de cada fila en columnas fijas (Ver pedido / Editar · estado / Hecha · Eliminar / Borrar), así quedan alineados fila a fila */
+.t-tareas .acciones, .t-ventas-acc .acciones { display: grid; grid-template-columns: 7.8em 12.6em 6.6em; justify-content: end; }
+.t-tareas .acciones > *, .t-ventas-acc .acciones > * { width: 100%; }
+.t-tareas .acciones > :only-child { grid-column: 1 / -1; }
+.btn-estado::after { content: ""; width: 6px; height: 6px; margin: 0 0 3px 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); opacity: .8; flex: none; }
+.t-ventas-acc th:nth-child(6), .t-ventas-acc td:nth-child(6) { display: none; } /* V1.83: siempre escondida, el botón ya dice el estado */
+/* V1.83: donde no entran en fila, los botones se apilan en una columna pareja (sin desplazarse hacia el costado) */
+@media (max-width: 1200px) { .t-tareas .acciones, .t-ventas-acc .acciones { grid-template-columns: 11.5em; } }
+@media (max-width: 700px) {
+  .t-ventas-acc th:nth-child(7), .t-ventas-acc td:nth-child(7), .t-ventas-acc .acciones > :not([aria-haspopup]) { display: none; }
+  .t-ventas-acc .acciones { grid-template-columns: 8.5em; }
+  .t-ventas-acc .acciones .btn { white-space: normal; text-align: center; padding: 6px 10px; line-height: 1.2; }
+}

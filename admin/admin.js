@@ -463,6 +463,40 @@ async function suscribirPanel() {
 const pagadoTodo = (v) => !aCotizar(v) && (!v.sena || !saldo(v));
 const nombreEstado = (v) => ESTADOS[v.estado];
 const pastilla = (v) => el("span", { className: `pill e${v.estado}`, textContent: nombreEstado(v) });
+// V1.78-V1.79: el estado se cambia desde la lista (Panel principal, Ventas y el botón Empezar/Impreso de Tareas) con un mini menú
+// de estados, sin abrir el pedido ("Ver pedido" o la fila lo abren). Mismas reglas que en el detalle (cambiarEstado).
+function menuEstados(boton, v) {
+  cerrarMenuEstados();
+  const m = el("div", { className: "menu-estados", role: "menu", ariaLabel: `Estado del pedido N° ${v.numero}` },
+    ...ESTADOS.map((x, i) => el("button", { type: "button", role: "menuitemradio", ariaChecked: String(i === v.estado), className: `e${i}` + (i === v.estado ? " actual" : ""),
+      textContent: x, onclick: () => { cerrarMenuEstados(); cambiarEstado(v, i, false); } })));
+  document.body.append(m);
+  const r = boton.getBoundingClientRect(), ancho = m.offsetWidth, alto = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - ancho - 8)) + "px";
+  m.style.top = (r.bottom + alto + 8 > innerHeight ? Math.max(8, r.top - alto - 4) : r.bottom + 4) + "px";
+  boton.setAttribute("aria-expanded", "true");
+  menuAbierto = { m, boton };
+  (m.querySelector(".actual") || m.firstChild).focus();
+}
+let menuAbierto = null;
+function cerrarMenuEstados(volver) {
+  if (!menuAbierto) return;
+  menuAbierto.m.remove(); menuAbierto.boton.setAttribute("aria-expanded", "false");
+  if (volver && menuAbierto.boton.isConnected) menuAbierto.boton.focus();
+  menuAbierto = null;
+}
+document.addEventListener("pointerdown", (e) => { if (menuAbierto && !menuAbierto.m.contains(e.target) && !menuAbierto.boton.contains(e.target)) cerrarMenuEstados(); });
+document.addEventListener("keydown", (e) => {
+  if (!menuAbierto) return;
+  if (e.key === "Escape") { e.preventDefault(); cerrarMenuEstados(true); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const bs = [...menuAbierto.m.children], i = bs.indexOf(document.activeElement);
+    bs[(i + (e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length].focus(); }
+});
+addEventListener("scroll", () => cerrarMenuEstados(), true);
+addEventListener("resize", () => cerrarMenuEstados());
+const abreMenu = (v) => ({ ariaHasPopup: "menu", ariaExpanded: "false", onclick: (e) => { e.stopPropagation(); menuAbierto?.boton === e.currentTarget ? cerrarMenuEstados() : menuEstados(e.currentTarget, v); } });
+const celdaEstado = (v) => puede("ventas pendientes") ? el("button", { type: "button", className: `pill e${v.estado}`, textContent: nombreEstado(v),
+  title: "Cambiar el estado", ariaLabel: `Estado del pedido N° ${v.numero}: ${nombreEstado(v)}. Tocá para cambiarlo`, ...abreMenu(v) }) : pastilla(v);
 const kpi = (titulo, valor, pista, tono = "") => el("div", { className: "kpi" },
   el("p", { textContent: titulo }), el("strong", { className: tono, textContent: valor }), pista ? el("small", { textContent: pista }) : "");
 function barras(filas) { // filas: [[etiqueta, valor, texto]]
@@ -482,17 +516,24 @@ const td = (t, cls = "") => el("td", { className: cls }, t);
 const opMp = (id, texto = `MP ${id}`) => el("button", { type: "button", className: "op-mp", textContent: texto, title: "Copiar el número de operación de Mercado Pago",
   onclick: async (e) => { e.stopPropagation(); const b = e.currentTarget; try { await navigator.clipboard.writeText(String(id)); b.textContent = "Copiado"; } catch { b.textContent = String(id); } setTimeout(() => { b.textContent = texto; }, 1500); } });
 const opsMp = (v) => v.pagos.filter((p) => p.mp).map((p) => opMp(p.mp));
-function filaVenta(v, extra = []) {
+function filaVenta(v, extra = [], soloLectura = false) {
+  const est = soloLectura ? pastilla(v) : celdaEstado(v);
   const tr = el("tr", { className: "clic", tabIndex: 0, ariaLabel: `Abrir pedido ${v.numero}` },
     td(el("span", {}, el("b", { textContent: `N° ${v.numero}` }), el("small", { textContent: `${esVenta(v) ? "Venta" : "Pedido"} · ${tipoVenta(v)}` }))),
     td(fecha(v.fecha)), td(cliente(v.cliente).nombre),
     td(aCotizar(v) ? el("span", { className: "pill e0", textContent: "A cotizar" }) : el("span", {}, plata(totalVenta(v), v.moneda), saldo(v) ? el("small", { className: "saldo-mini ambar", textContent: `Saldo ${plata(saldo(v), v.moneda)}` }) : ""), "num"),
-    td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, pastilla(v), ...opsMp(v)) : pastilla(v)), ...extra);
+    td(saldo(v) ? plata(saldo(v), v.moneda) : "—", "num" + (saldo(v) ? " ambar" : "")), td(opsMp(v).length ? el("span", { className: "estado-mp" }, est, ...opsMp(v)) : est), ...extra);
   tr.addEventListener("click", (e) => { if (!e.target.closest("button, a")) abrirDetalle(v.numero); });
   tr.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === tr) abrirDetalle(v.numero); });
   return tr;
 }
 const CAB_VENTAS = ["Pedido", "Fecha", "Cliente", "#Total", "#Saldo", "Estado"];
+// V1.80: botones de cada pedido, iguales en Tareas y en Ventas: Ver pedido, el estado (abre el mini menú de estados) y Eliminar (doble confirmación).
+// V1.81: el botón dice el estado actual del pedido (Rodrigo: si está En impresión no puede decir "Impreso"). En Ventas la columna Estado queda solo lectura.
+const PASO = ["btn chico btn-estado", "btn chico btn-estado", "btn chico lleno-ok btn-estado", "btn chico lleno-ok btn-estado", "btn sec chico btn-estado"];
+const accionesPedido = (v) => el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
+  puede("ventas pendientes") ? el("button", { type: "button", className: PASO[v.estado], textContent: nombreEstado(v),
+    ariaLabel: `Cambiar el estado del pedido N° ${v.numero} (ahora ${nombreEstado(v)})`, title: "Elegir el estado", ...abreMenu(v) }) : "", botonEliminarVenta(v));
 // Comprobante del pedido: abre la impresión, donde también se guarda como PDF ("Guardar como PDF").
 const botonImp = (v, formato, texto, nombre) => el("button", { type: "button", className: "btn sec chico", textContent: texto, title: `Comprobante ${nombre}: imprimir o guardar como PDF`,
   ariaLabel: `Comprobante del pedido ${v.numero} en ${nombre}`, onclick: () => imprimirPedido(v.numero, formato) });
@@ -555,7 +596,7 @@ $("#ventas-csv").addEventListener("click", () => {
 });
 PINTAR.ventas = () => {
   const lista = ventasFiltradas();
-  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante"], lista.map((v) => filaVenta(v, [celdaComprobante(v)])), "No hay ventas con esos filtros.", "t-ventas"));
+  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")], true)), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
 };
 
 // Hoja del pedido para imprimir (o guardar como PDF), en A4 o en ticket de 80 mm. Se arma en #imprimir y el CSS de
@@ -759,17 +800,20 @@ const tarjetaResena = (r, conPedido = false) => el("div", { className: "resena" 
       onclick: () => { r.oculta = !r.oculta; guardar(); PINTAR.reportes(); avisar(r.oculta ? "La reseña ya no se ve en la tienda." : "La reseña vuelve a verse en la tienda."); } })) : "");
 
 let confirmarEstado = ""; // D1: pasar a impresión o más sin ningún pago pide un segundo toque
-function cambiarEstado(v, i) {
+function cambiarEstado(v, i, abrir = true) { // abrir=false: se cambió desde una lista, sin abrir el pedido
   const antes = v.estado;
   if (i === antes) return;
   const clave = v.numero + ":" + i;
   if (i >= 2 && antes < 2 && !cobrado(v) && confirmarEstado !== clave) {
     confirmarEstado = clave;
-    return avisar(`El pedido N° ${v.numero} no tiene ningún pago. Tocá "${ESTADOS[i]}" de nuevo para pasarlo igual.`);
+    return avisar(`El pedido N° ${v.numero} no tiene ningún pago. ${abrir ? "Tocá" : "Elegí"} "${ESTADOS[i]}" de nuevo para pasarlo igual.`);
   }
   confirmarEstado = "";
-  v.estado = i; recienCambiado = { numero: v.numero, estado: i }; guardar(); repintar(); abrirDetalle(v.numero);
-  avisar(`Pedido N° ${v.numero}: pasó a ${ESTADOS[i]}.`, () => { v.estado = antes; if ($("#d-detalle").open) abrirDetalle(v.numero); });
+  v.estado = i; recienCambiado = { numero: v.numero, estado: i }; guardar(); repintar(); if (abrir) abrirDetalle(v.numero);
+  // Desde una lista no se ve el detalle: el aviso trae el link para avisarle al cliente por WhatsApp.
+  const c = cliente(v.cliente), wa = !abrir && c.whatsapp ? mensajeEstado(v, c.nombre.split(" ")[0]) : "";
+  avisar(wa ? el("span", {}, `Pedido N° ${v.numero}: pasó a ${ESTADOS[i]}. `, el("a", { href: `https://wa.me/${waDe(c.whatsapp)}?text=${encodeURIComponent(wa)}`, target: "_blank", rel: "noopener",
+    textContent: "Avisarle por WhatsApp", onclick: () => { recienCambiado = null; } }), " ") : `Pedido N° ${v.numero}: pasó a ${ESTADOS[i]}.`, () => { v.estado = antes; if ($("#d-detalle").open) abrirDetalle(v.numero); });
 }
 
 // Registrar un pago sobre el saldo.
@@ -1388,9 +1432,7 @@ PINTAR.tareas = () => {
     td(el("span", {}, el("b", { textContent: `Imprimir pedido N° ${v.numero}` }), el("small", { textContent: `Cliente: ${cliente(v.cliente).nombre}` }),
       el("small", { textContent: productosDe(v) }), v.presupuesto && v.nota ? el("small", { textContent: `Pidió: ${v.nota}` }) : "")), td(ESTADOS[v.estado]),
     celdaPara(v, puede("ventas pendientes")), td(el("span", {}, tipoVenta(v), el("small", { textContent: fechaHoraCorta(v.fecha) }))),
-    td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ver pedido", onclick: () => abrirDetalle(v.numero) }),
-      puede("ventas pendientes") ? el("button", { type: "button", className: v.estado < 2 ? "btn chico" : "btn chico lleno-ok", textContent: v.estado < 2 ? "Empezar" : "Impreso",
-        ariaLabel: `${v.estado < 2 ? "Empezar a imprimir" : "Marcar impreso"} el pedido N° ${v.numero}`, onclick: () => cambiarEstado(v, v.estado < 2 ? 2 : 3) }) : "", botonEliminarVenta(v)), "num"))]);
+    td(accionesPedido(v), "num"))]);
   const filas = [...pedidos, ...lista.map((t) => [t.creada, { origen: "Tarea cargada a mano", tipo: t.tipo || "Sin tipo", para: para(t), cliente: t.cliente ? cliente(t.cliente).nombre : "Sin cliente" }, el("tr", {},
     td(el("span", {}, el("b", { textContent: t.titulo }), t.cliente ? el("small", { textContent: `Cliente: ${cliente(t.cliente).nombre}` }) : "",
       t.detalle ? el("small", { textContent: t.detalle }) : "")), td(t.tipo),

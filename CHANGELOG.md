@@ -2,8 +2,25 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
-## V1.77 · 2026-12-07
+## V1.84 · 2026-12-08
 - **Tienda, cuenta con correo y contraseña:** además de Google, en la ventana de la cuenta se puede **Ingresar** o **Crear cuenta** con correo y contraseña (8 o más caracteres). Al crearla llega un **código de 6 números** por correo para confirmarla. **¿Olvidaste tu contraseña?** manda otro código y con él se elige una nueva (los ingresos abiertos en otros dispositivos se cierran). Una cuenta por correo: si ya existe con Google, se puede entrar con el botón de Google o ponerle contraseña con "Olvidé". Los correos salen de contacto@aukan3d.uy por Brevo (secreto `BREVO_API_KEY` del servidor). Códigos de 15 minutos, 5 intentos y 5 envíos por hora por correo. Política de privacidad actualizada.
+## V1.83 · 2026-12-07
+- **Sin desplazarse hacia el costado:** con los botones alineados, Ventas y pedidos se pasaba de ancho en pantallas grandes y Ventas y Tareas en pantallas chicas. Ahora la columna Estado de Ventas no se muestra nunca (el botón ya dice el estado) y, en pantallas de menos de 1200 px, los tres botones se apilan en una columna pareja. Probado de 1024 a 1920 px sin barra horizontal.
+
+## V1.82 · 2026-12-07
+- **Botones alineados:** en Ventas y pedidos y en Tareas, los tres botones de cada fila (Ver pedido, estado, Eliminar) tienen ancho fijo y quedan en columnas parejas fila a fila; el botón de estado lleva una flechita que indica que abre el menú.
+
+## V1.81 · 2026-12-07
+- **Botón de estado sin confusiones:** en Ventas y pedidos y en Tareas, el botón de cada pedido ahora dice el estado en que está (A imprimir, En impresión, Listo para entregar…) y al tocarlo abre el mini menú para cambiarlo; antes decía la acción ("Impreso") y un pedido En impresión parecía ya impreso. En Ventas y pedidos la columna Estado queda solo lectura (en pantallas medianas se esconde, porque el botón ya lo muestra); en el celular queda solo el botón de estado.
+
+## V1.80 · 2026-12-07
+- **Ventas y pedidos, botones como en Tareas:** cada fila tiene **Ver pedido**, el paso siguiente (**Empezar**, **Impreso**, **Entregar**; abre el mini menú de estados) y **Eliminar**, que sigue pidiendo doble confirmación con cartel y deja Deshacer. En pantallas medianas la fecha y la columna Saldo se esconden (el saldo va debajo del total) para que entre todo; en el celular esos botones no se muestran (el estado se cambia tocándolo y Eliminar está dentro del pedido).
+
+## V1.79 · 2026-12-07
+- **Panel, mini menú de estados:** en Tareas pendientes la columna Tipo vuelve a ser solo texto, y el botón **Empezar / Impreso** ahora abre un mini menú con los estados para elegir a cuál pasa el pedido (sin abrirlo). En Panel principal y Ventas, tocar el estado abre el mismo mini menú en vez de la lista desplegable. Mismas reglas de antes (sin pagos se elige dos veces, Deshacer, Avisarle por WhatsApp).
+
+## V1.78 · 2026-12-07
+- **Panel, cambiar el estado sin abrir el pedido:** en Panel principal (Últimas ventas), Ventas y Tareas pendientes, tocar el estado de un pedido abre la lista de estados para cambiarlo ahí mismo; el pedido se abre con la fila o con "Ver pedido". Mismas reglas que en el detalle: pasar a En impresión o más sin ningún pago pide elegirlo dos veces, y queda Deshacer. El aviso de abajo trae **Avisarle por WhatsApp** si el cliente tiene WhatsApp. Sin permiso de ventas, el estado se ve como antes.
 
 ## V1.76 · 2026-12-07
 - **Tienda, botón de Google:** en la ventana de la cuenta el botón "Continuar con Google" se veía roto (el logo de Google gigante y el texto repetido). La política de seguridad de la página bloqueaba los estilos que Google pone dentro de la página para dibujar el botón; ahora se permiten.
