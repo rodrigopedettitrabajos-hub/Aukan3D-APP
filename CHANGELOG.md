@@ -2,6 +2,8 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.84 · 2026-12-08
+- **Tienda, cuenta con correo y contraseña:** además de Google, en la ventana de la cuenta se puede **Ingresar** o **Crear cuenta** con correo y contraseña (8 o más caracteres). Al crearla llega un **código de 6 números** por correo para confirmarla. **¿Olvidaste tu contraseña?** manda otro código y con él se elige una nueva (los ingresos abiertos en otros dispositivos se cierran). Una cuenta por correo: si ya existe con Google, se puede entrar con el botón de Google o ponerle contraseña con "Olvidé". Los correos salen de contacto@aukan3d.uy por Brevo (secreto `BREVO_API_KEY` del servidor). Códigos de 15 minutos, 5 intentos y 5 envíos por hora por correo. Política de privacidad actualizada.
 ## V1.83 · 2026-12-07
 - **Sin desplazarse hacia el costado:** con los botones alineados, Ventas y pedidos se pasaba de ancho en pantallas grandes y Ventas y Tareas en pantallas chicas. Ahora la columna Estado de Ventas no se muestra nunca (el botón ya dice el estado) y, en pantallas de menos de 1200 px, los tres botones se apilan en una columna pareja. Probado de 1024 a 1920 px sin barra horizontal.
 

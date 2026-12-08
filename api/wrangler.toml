@@ -24,4 +24,4 @@ crons = ["0 6 * * 1"]
 GOOGLE_CLIENT_ID = "741240889116-c17jflhs9qkhjh4bmqtmgvumddqrnhvs.apps.googleusercontent.com"
 ORIGENES = "https://aukan3d.uy,https://www.aukan3d.uy,https://aukan3d.pages.dev,https://*.aukan3d.pages.dev"
 
-# Secretos (no van acá): npx wrangler secret put ADMIN_USUARIO / ADMIN_CLAVE_HASH / DEV_CLAVE_HASH / FIRMA / MP_ACCESS_TOKEN
+# Secretos (no van acá): npx wrangler secret put ADMIN_USUARIO / ADMIN_CLAVE_HASH / DEV_CLAVE_HASH / FIRMA / MP_ACCESS_TOKEN / BREVO_API_KEY

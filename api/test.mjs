@@ -854,4 +854,69 @@ mock3.close();
   assert.ok((await pedir("/api/admin/datos", { token })).j.ventas.some((v) => v.numero === String(conCuenta.j.numero)));
   certs.close();
 }
+// Cuentas con correo y contraseña (V1.77), contra un Brevo de mentira (en .dev.vars: BREVO_API=http://localhost:8796, BREVO_API_KEY=clave-brevo-prueba).
+{
+  const mails = [];
+  const brevo = http.createServer((q, s) => { let t = ""; q.on("data", (d) => (t += d)); q.on("end", () => { mails.push({ key: q.headers["api-key"], ...JSON.parse(t) }); s.writeHead(201); s.end("{}"); }); }).listen(8796);
+  const ipC = () => "10.80." + (unico % 200) + "." + Math.floor(Math.random() * 250);
+  const post = (ruta, body) => pedir("/api/cuenta/" + ruta, { body, ip: ipC() });
+  const codigoDe = (para) => mails.filter((m) => m.to[0].email === para).at(-1).subject.match(/\d{6}/)[0];
+  const email = `pepe${unico}@mail.com`;
+  assert.strictEqual((await post("registro", { nombre: "Pepe", email, clave: "corta" })).r.status, 400);
+  assert.strictEqual((await post("registro", { nombre: "", email, clave: "larga-123" })).r.status, 400);
+  assert.ok((await post("registro", { nombre: "Pepe", email: email.toUpperCase(), clave: "clave-pepe-1" })).j.ok);
+  assert.strictEqual(mails.at(-1).key, "clave-brevo-prueba");
+  assert.strictEqual(mails.at(-1).sender.email, "contacto@aukan3d.uy");
+  // Sin confirmar no entra.
+  assert.strictEqual((await post("ingresar", { email, clave: "clave-pepe-1" })).r.status, 401);
+  // Código equivocado: cuenta los intentos.
+  const cod = codigoDe(email);
+  const mal = await post("codigo", { email, codigo: cod === "000000" ? "111111" : "000000" });
+  assert.strictEqual(mal.j.quedan, 4);
+  const ok = await post("codigo", { email, codigo: cod });
+  assert.ok(ok.j.ok && ok.j.token && ok.j.nueva, ok.t);
+  assert.strictEqual(ok.j.cuenta.nombre, "Pepe");
+  assert.strictEqual(ok.j.cuenta.email, email);
+  assert.strictEqual(ok.j.cuenta.hash, undefined); // la contraseña nunca sale
+  assert.strictEqual((await post("codigo", { email, codigo: cod })).r.status, 400); // el código se usa una vez
+  // Ya existe: no se puede volver a crear.
+  assert.strictEqual((await post("registro", { nombre: "Otro", email, clave: "otra-clave-1" })).r.status, 409);
+  // Ingresar.
+  assert.strictEqual((await post("ingresar", { email, clave: "mala-clave-1" })).r.status, 401);
+  const ing = await post("ingresar", { email, clave: "clave-pepe-1" });
+  assert.ok(ing.j.ok && ing.j.token);
+  assert.strictEqual((await pedir("/api/cuenta", { token: ing.j.token })).r.status, 200);
+  // Olvidé mi contraseña: correo sin cuenta responde igual y no manda nada.
+  const antesN = mails.length;
+  assert.ok((await post("olvide", { email: "nadie" + unico + "@mail.com" })).j.ok);
+  assert.strictEqual(mails.length, antesN);
+  assert.ok((await post("olvide", { email })).j.ok);
+  assert.strictEqual(mails.length, antesN + 1);
+  assert.strictEqual((await post("codigo", { email, codigo: codigoDe(email) })).r.status, 400); // falta la contraseña nueva
+  const cambio = await post("codigo", { email, codigo: codigoDe(email), clave: "clave-nueva-2" });
+  assert.ok(cambio.j.ok && cambio.j.token);
+  assert.strictEqual((await pedir("/api/cuenta", { token: ing.j.token })).r.status, 401); // el pase de antes no vale más
+  assert.strictEqual((await post("ingresar", { email, clave: "clave-pepe-1" })).r.status, 401);
+  assert.ok((await post("ingresar", { email, clave: "clave-nueva-2" })).j.ok);
+  // Cinco intentos de código y se acaba.
+  assert.ok((await post("olvide", { email })).j.ok);
+  for (let i = 0; i < 5; i++) await post("codigo", { email, codigo: "999999" === codigoDe(email) ? "888888" : "999999", clave: "x-clave-123" });
+  assert.strictEqual((await post("codigo", { email, codigo: codigoDe(email), clave: "x-clave-123" })).r.status, 400);
+  // Alguien crea una cuenta con el correo de otra persona y no la confirma: no la bloquea. Esa persona puede crearla de nuevo.
+  const ajeno = `ana${unico}@gmail.com`; // la de Google de más arriba se borró y se volvió a crear con Google
+  const conG = await post("registro", { nombre: "Intruso", email: ajeno, clave: "intruso-123" });
+  assert.strictEqual(conG.r.status, 409); // ya es cuenta de Google: no se crea otra
+  assert.strictEqual(conG.j.google, true);
+  const sinConfirmar = `luz${unico}@mail.com`;
+  assert.ok((await post("registro", { nombre: "Intruso", email: sinConfirmar, clave: "intruso-123" })).j.ok);
+  assert.ok((await post("registro", { nombre: "Luz", email: sinConfirmar, clave: "clave-luz-12" })).j.ok);
+  assert.strictEqual((await post("codigo", { email: sinConfirmar, codigo: codigoDe(sinConfirmar) })).j.cuenta.nombre, "Luz");
+  assert.strictEqual((await post("ingresar", { email: sinConfirmar, clave: "intruso-123" })).r.status, 401);
+  // Límite de códigos por correo: 5 por hora.
+  const lim = `lim${unico}@mail.com`;
+  const st = [];
+  for (let i = 0; i < 6; i++) st.push((await post("registro", { nombre: "L", email: lim, clave: "clave-lim-12" })).r.status);
+  assert.deepStrictEqual(st, [200, 200, 200, 200, 200, 429]);
+  brevo.close();
+}
 console.log("api ok");

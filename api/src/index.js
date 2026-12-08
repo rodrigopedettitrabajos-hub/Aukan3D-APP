@@ -1694,13 +1694,17 @@ async function cuentaTienda(req, env, p, m) {
   if (m === "POST" && p === "/api/cuenta/google") {
     const g = await datosDeGoogle(env, b.credencial);
     if (!g) return json({ ok: false, error: "google" }, 401);
-    const antes = await cuentaWeb(env, g.sub);
+    // Una cuenta por correo (V1.77): si ya la creó con correo y contraseña, Google entra a esa misma.
+    const antes = await cuentaWeb(env, g.sub) || await cuentaPorCorreo(env, g.email);
     // Primera vez: se suman los datos y pedidos que la persona tenía guardados en este dispositivo (cuentas de antes de V1.75).
-    let c = { ...datosCuenta(b.perfil, antes || { nombre: g.nombre, creada: Date.now() }, true), id: g.sub, email: g.email, pedidos: antes ? antes.pedidos : [] };
+    let c = { ...datosCuenta(b.perfil, antes || { nombre: g.nombre, creada: Date.now() }, true), id: antes ? antes.id : g.sub, email: g.email, google: g.sub, verificado: true, pedidos: antes ? antes.pedidos : [] };
+    if (antes && !confirmada(antes)) delete c.hash; // contraseña de alguien que nunca confirmó el correo: no vale (Google sí lo confirmó)
+    delete c.codigo;
     c = await reclamar(env, c, b.pedidos);
     await guardarCuentaWeb(env, c);
     return respuestaCuenta(env, c, { token: await paseCliente(env, g.sub), nueva: !antes });
   }
+  if (m === "POST" && CON_CORREO[p]) return CON_CORREO[p](env, b, ip);
   const c = await cuentaDePase(env, req.headers.get("Authorization"));
   if (!c) return json({ ok: false, error: "sesion" }, 401);
   if (m === "GET" && p === "/api/cuenta") return respuestaCuenta(env, c);
@@ -1719,3 +1723,90 @@ async function reclamar(env, c, lista) {
   const suyos = await pedidosDelCliente(env, lista);
   return suyos.length ? { ...c, pedidos: [...suyos.map((v) => String(v.numero)), ...c.pedidos] } : c;
 }
+
+// ---------- cuentas con correo y contraseña (V1.77) ----------
+// Crear la cuenta manda un código de 6 números al correo (Brevo); recién con el código la cuenta queda confirmada y se puede entrar.
+// "Olvidé mi contraseña" manda otro código y con él se elige una contraseña nueva (sirve también para ponerle contraseña a una cuenta de Google).
+// Una cuenta por correo: id "e:<correo>" si nació así; si nació con Google, la misma fila. La contraseña usa el mismo PBKDF2 que el panel.
+const CORREO_OK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/, MIN_CLAVE = 8, VENCE_CODIGO = 15 * 60_000, INTENTOS_CODIGO = 5;
+async function cuentaPorCorreo(env, email) {
+  const r = await (await tablaCuentasWeb(env)).prepare("SELECT id, data FROM clientes_web WHERE json_extract(data, '$.email') = ? LIMIT 1").bind(email).first();
+  return r ? { id: r.id, pedidos: [], ...JSON.parse(r.data) } : null;
+}
+// Las cuentas que nacieron con Google (id = sub, V1.75) ya tienen el correo confirmado por Google.
+const confirmada = (c) => !!c && (c.verificado || !String(c.id).startsWith("e:"));
+const correoDe = (b) => limpio(b && b.email, 120).toLowerCase();
+const claveValida = (k) => typeof k === "string" && k.length >= MIN_CLAVE && k.length <= 72;
+const hashCodigo = (env, email, codigo) => hmac(env.FIRMA, `codigo.${email}.${codigo}`);
+// Brevo (BREVO_API_KEY, secreto del Worker). Remitente contacto@aukan3d.uy, verificado en Brevo. BREVO_API: solo para pruebas locales.
+async function mandarMail(env, para, asunto, lineas) {
+  if (!env.BREVO_API_KEY) return false;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#222">${lineas.map((l) => `<p>${l}</p>`).join("")}<p style="color:#777;font-size:13px">Aukan3D · aukan3d.uy</p></div>`;
+  try {
+    const r = await fetch((env.BREVO_API || "https://api.brevo.com") + "/v3/smtp/email", { method: "POST",
+      headers: { "api-key": String(env.BREVO_API_KEY).trim(), "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ sender: { name: "Aukan3D", email: env.MAIL_REMITENTE || "contacto@aukan3d.uy" }, to: [{ email: para }], subject: asunto, htmlContent: html,
+        textContent: lineas.join("\n\n").replace(/<[^>]+>/g, "") }) });
+    if (!r.ok) console.error("brevo", r.status, await r.text());
+    return r.ok;
+  } catch (e) { console.error("brevo", e); return false; }
+}
+// Pocos códigos por correo (5 por hora) para que nadie use la tienda para llenarle la casilla a otra persona.
+async function mandarCodigo(env, c, para) {
+  if (!(await pasaLimite(env, "cod:" + c.email, 5, 3600_000))) return "limite";
+  const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
+  const ok = await mandarMail(env, c.email, `Tu código de Aukan3D: ${codigo}`, [para === "clave" ? "Pediste cambiar la contraseña de tu cuenta en la tienda de Aukan3D." : "¡Gracias por crear tu cuenta en la tienda de Aukan3D!",
+    `Tu código es: <b style="font-size:24px;letter-spacing:4px">${codigo}</b>`, "Vence en 15 minutos. Si no fuiste vos, ignorá este correo: tu cuenta sigue igual."]);
+  if (!ok) return "correo";
+  await guardarCuentaWeb(env, { ...c, codigo: { h: await hashCodigo(env, c.email, codigo), vence: Date.now() + VENCE_CODIGO, intentos: 0, para } });
+  return "";
+}
+const CON_CORREO = {
+  "/api/cuenta/registro": async (env, b) => {
+    const email = correoDe(b), nombre = limpio(b.nombre, 80);
+    if (!CORREO_OK.test(email) || !nombre) return json({ ok: false, error: "datos" }, 400);
+    if (!claveValida(b.clave)) return json({ ok: false, error: "clave" }, 400);
+    const antes = await cuentaPorCorreo(env, email);
+    if (confirmada(antes)) return json({ ok: false, error: "existe", google: !antes.hash }, 409);
+    // Sin confirmar (nunca puso el código): se puede volver a crear; lo de antes no vale.
+    const c = { ...datosCuenta(b.perfil, { nombre, creada: Date.now() }, true), nombre, id: antes ? antes.id : "e:" + email, email, hash: await hashClave(b.clave), verificado: false, pedidos: [] };
+    const error = await mandarCodigo(env, c, "registro");
+    return error ? json({ ok: false, error }, error === "limite" ? 429 : 502) : json({ ok: true });
+  },
+  // Siempre "ok" aunque el correo no tenga cuenta: así no sirve para averiguar quién es cliente.
+  "/api/cuenta/olvide": async (env, b) => {
+    const c = await cuentaPorCorreo(env, correoDe(b));
+    if (confirmada(c)) {
+      const error = await mandarCodigo(env, c, "clave");
+      if (error === "correo") return json({ ok: false, error }, 502);
+    }
+    return json({ ok: true });
+  },
+  "/api/cuenta/codigo": async (env, b) => {
+    const email = correoDe(b), c = email && await cuentaPorCorreo(env, email), k = c && c.codigo;
+    if (!k || k.vence < Date.now() || k.intentos >= INTENTOS_CODIGO) return json({ ok: false, error: "codigo" }, 400);
+    if (k.para === "clave" && !claveValida(b.clave)) return json({ ok: false, error: "clave" }, 400);
+    if (!mismo(await hashCodigo(env, email, limpio(b.codigo, 10).replace(/\D/g, "")), k.h)) {
+      await guardarCuentaWeb(env, { ...c, codigo: { ...k, intentos: k.intentos + 1 } });
+      return json({ ok: false, error: "codigo", quedan: INTENTOS_CODIGO - k.intentos - 1 }, 400);
+    }
+    const { codigo, ...resto } = c, ahora = Date.now();
+    // Contraseña nueva: los pases de antes dejan de valer (si alguien más había entrado, queda afuera).
+    let nueva = { ...resto, verificado: true, ...(k.para === "clave" ? { hash: await hashClave(b.clave), salio: ahora - 1 } : {}) };
+    nueva = await reclamar(env, nueva, b.pedidos);
+    await guardarCuentaWeb(env, nueva);
+    return respuestaCuenta(env, nueva, { token: await paseCliente(env, c.id), nueva: k.para === "registro" });
+  },
+  // Límite por correo además del de la conexión: 10 intentos cada 15 minutos.
+  "/api/cuenta/ingresar": async (env, b) => {
+    const email = correoDe(b);
+    if (!email || typeof b.clave !== "string") return json({ ok: false, error: "datos" }, 400);
+    if (!(await pasaLimite(env, "clv:" + email, 10, 900_000))) return json({ ok: false, error: "limite" }, 429);
+    const c = await cuentaPorCorreo(env, email);
+    const ok = await claveCorrecta(b.clave.slice(0, 72), confirmada(c) && c.hash ? c.hash : env.ADMIN_CLAVE_HASH); // sin cuenta igual se calcula, para tardar lo mismo
+    if (!confirmada(c) || !c.hash || !ok) return json({ ok: false, error: "credenciales" }, 401);
+    const nueva = await reclamar(env, c, b.pedidos);
+    if (nueva !== c) await guardarCuentaWeb(env, nueva);
+    return respuestaCuenta(env, nueva, { token: await paseCliente(env, c.id) });
+  },
+};

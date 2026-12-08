@@ -25,12 +25,16 @@ const invitaCerrada = () => { try { return Date.now() - (+localStorage.getItem(I
 $("#invita-cerrar").addEventListener("click", () => { try { localStorage.setItem(INVITA, String(Date.now())); } catch { /* sin almacenamiento */ } $("#invita-cuenta").hidden = true; });
 $("#invita-crear").addEventListener("click", () => { elegirTab(true); $("#cuenta").showModal(); });
 
-function elegirTab(registro) {
-  $("#tab-registro").ariaSelected = String(registro);
-  $("#tab-ingreso").ariaSelected = String(!registro);
-  $("#form-registro").hidden = !registro;
-  $("#form-ingreso").hidden = registro;
+// Ventanita de la cuenta: pestañas Ingresar / Crear cuenta, y los pasos "Olvidé mi contraseña" y "Código" (sin pestañas).
+const FORMS_CUENTA = ["form-ingreso", "form-registro", "form-olvide", "form-codigo"];
+function mostrarForm(id) {
+  for (const f of FORMS_CUENTA) $("#" + f).hidden = f !== id;
+  $("#cuenta-tabs").hidden = !["form-ingreso", "form-registro"].includes(id);
+  $("#tab-registro").ariaSelected = String(id === "form-registro");
+  $("#tab-ingreso").ariaSelected = String(id === "form-ingreso");
+  for (const f of FORMS_CUENTA) $("#" + f).querySelector(".error").textContent = "";
 }
+const elegirTab = (registro) => mostrarForm(registro ? "form-registro" : "form-ingreso");
 
 const ESTADOS = ["Recibido", "Seña pagada", "En impresión", "Listo para entregar", "Entregado"];
 // Pagos que registró Aukan3D (llegan del servidor). Sin servidor no hay datos y no se muestra nada.
@@ -301,38 +305,8 @@ addEventListener("hashchange", () => { cuidarCuenta(); $("#datos-ok").textConten
 $("#tab-registro").addEventListener("click", () => elegirTab(true));
 $("#tab-ingreso").addEventListener("click", () => elegirTab(false));
 
-$("#form-registro").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(e.target));
-  if (d.clave !== d.clave2) { $("#registro-error").textContent = "Las contraseñas no coinciden."; return; }
-  $("#registro-error").textContent = "";
-  guardarPerfil({ nombre: d.nombre.trim(), whatsapp: d.whatsapp.trim(), email: d.email.trim().toLowerCase(), activo: true });
-  if (d.promos === "si") anotarNovedadesDeCuenta(leerPerfil()); // con su permiso: la misma lista que "Novedades"
-  // Si recién pidió como invitado, ese pedido pasa a su cuenta.
-  // También si recargó la página antes de crear la cuenta: se busca el último pedido guardado y se compara el WhatsApp (últimos 8 números).
-  const ocho = (t) => String(t || "").replace(/\D/g, "").slice(-8), ult = ultimoPedido || leerJson(CLAVE_ULTIMO, null);
-  if (ult && !ult.guardado && (ult === ultimoPedido || (ocho(d.whatsapp).length === 8 && ocho(ult.cliente?.whatsapp) === ocho(d.whatsapp)))) {
-    guardarPedidos([ult, ...leerPedidos().filter((x) => String(x.numero) !== String(ult.numero))]); ult.guardado = true; escribir(CLAVE_ULTIMO, ult);
-  }
-  e.target.reset();
-  pintarCuenta();
-  irACuenta();
-});
-
-$("#form-ingreso").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const email = new FormData(e.target).get("email").trim().toLowerCase();
-  const p = leerPerfil();
-  if (!p || p.email !== email) { $("#ingreso-error").textContent = "No encontramos una cuenta con ese correo en este dispositivo."; return; }
-  $("#ingreso-error").textContent = "";
-  guardarPerfil({ ...p, activo: true });
-  e.target.reset();
-  pintarCuenta();
-  irACuenta();
-});
-
 // Cerrar sesión pregunta si olvidar los datos (dispositivo compartido) o recordarlos para la próxima.
-$("#cuenta-salir").addEventListener("click", () => { abrirMenu(false); sesion()?.token ? salirDeGoogle() : $("#salir").showModal(); });
+$("#cuenta-salir").addEventListener("click", () => { abrirMenu(false); sesion()?.token ? salirDeCuenta() : $("#salir").showModal(); });
 $("#salir").addEventListener("close", () => {
   const v = $("#salir").returnValue;
   $("#salir").returnValue = "";
@@ -345,7 +319,7 @@ $("#salir").addEventListener("close", () => {
 });
 
 // ---------- Entrar con Google (V1.75) ----------
-// Con googleClientId en config.js la cuenta vive en el servidor y se entra solo con Google (sin contraseña nuestra).
+// Con servidor la cuenta vive ahí (V1.75). Con googleClientId en config.js se puede entrar con Google; también con correo y contraseña (V1.77).
 // El script de Google se carga recién al abrir la ventanita de la cuenta: quien solo mira la tienda no lo baja.
 const GOOGLE = !!(cfg.googleClientId && API_BASE);
 const cuentaApi = (ruta, body) => fetch(API_BASE + "/api/cuenta" + ruta + CON_E, { method: body ? "POST" : "GET",
@@ -371,11 +345,79 @@ async function entrarConGoogle({ credential }) {
   if (!r.ok) { error.textContent = r.error === "limite" ? "Muchos intentos seguidos. Probá de nuevo en unos minutos." : "No pudimos entrar con Google. Probá de nuevo en un rato."; return; }
   error.textContent = "";
   tomarCuenta(r, antes);
-  if ($("#google-promos").checked) anotarNovedadesDeCuenta(leerPerfil()); // con su permiso: la misma lista que "Novedades"
-  pintarCuenta();
-  irACuenta(leerPerfil().whatsapp ? "#mis-pedidos" : "#mis-datos"); // sin WhatsApp (Google no lo da): que lo complete
-  if (!leerPerfil().whatsapp) $("#datos-ok").textContent = "Sumá tu WhatsApp para que podamos coordinar tus pedidos.";
+  entro(r, antes);
 }
+// Entró (con Google, con contraseña o con el código): la cuenta del servidor pasa a este dispositivo.
+function entro(r, antes) {
+  tomarCuenta(r, antes);
+  if ($("#cuenta-promos").checked) anotarNovedadesDeCuenta(leerPerfil()); // con su permiso: la misma lista que "Novedades"
+  for (const f of FORMS_CUENTA) $("#" + f).reset();
+  mostrarForm("form-ingreso");
+  pintarCuenta();
+  const destino = leerPerfil().whatsapp ? "#mis-pedidos" : "#mis-datos"; // sin WhatsApp (Google no lo da): que lo complete
+  const aviso = () => { if (!leerPerfil().whatsapp) $("#datos-ok").textContent = "Sumá tu WhatsApp para que podamos coordinar tus pedidos."; };
+  if (location.hash !== destino) addEventListener("hashchange", () => setTimeout(aviso), { once: true }); // el cambio de pantalla borra el aviso
+  irACuenta(destino);
+  aviso();
+}
+
+// ---------- Correo y contraseña (V1.77): el código de 6 números llega por mail para confirmar el correo o cambiar la contraseña ----------
+const ERRORES_CUENTA = { limite: "Muchos intentos seguidos. Probá de nuevo en unos minutos.", red: "No hay conexión. Probá de nuevo.",
+  correo: "No pudimos mandar el correo. Probá de nuevo en un rato.", clave: "La contraseña tiene que tener 8 o más caracteres.", datos: "Revisá los datos." };
+async function enviarCuenta(f, ruta, body) {
+  const b = f.querySelector("button[type=submit]"), err = f.querySelector(".error");
+  b.disabled = true; err.textContent = "";
+  const r = await cuentaApi(ruta, body);
+  b.disabled = false;
+  if (!r.ok) err.textContent = ERRORES_CUENTA[r.error] || "";
+  return r;
+}
+let paso = null; // { email, para: "registro" | "clave", registro: datos para mandar otro código }
+function pedirCodigo(datos) {
+  paso = datos;
+  const f = $("#form-codigo");
+  $("#codigo-txt").textContent = `Te mandamos un código de 6 números a ${datos.email}. Si no lo ves, revisá la carpeta de spam.`;
+  $("#codigo-clave").hidden = datos.para !== "clave";
+  f.clave.required = datos.para === "clave";
+  f.reset();
+  mostrarForm("form-codigo");
+  f.codigo.focus();
+}
+$("#form-registro").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, d = Object.fromEntries(new FormData(f)), body = { nombre: d.nombre.trim(), email: d.email.trim().toLowerCase(), clave: d.clave, perfil: leerPerfil() || {} };
+  const r = await enviarCuenta(f, "/registro", body);
+  if (r.ok) return pedirCodigo({ email: body.email, para: "registro", registro: body });
+  if (r.error === "existe") f.querySelector(".error").textContent = r.google
+    ? "Ese correo ya tiene cuenta con Google. Entrá con el botón de Google, o tocá Ingresar → ¿Olvidaste tu contraseña? para ponerle una."
+    : "Ya hay una cuenta con ese correo. Ingresá, o recuperá la contraseña desde Ingresar.";
+});
+$("#form-ingreso").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, antes = leerPerfil();
+  const r = await enviarCuenta(f, "/ingresar", { email: f.email.value.trim().toLowerCase(), clave: f.clave.value, pedidos: pedidosParaReclamar(antes) });
+  if (r.ok) return entro(r, antes);
+  if (r.error === "credenciales") f.querySelector(".error").textContent = "El correo o la contraseña no coinciden. Si tu cuenta es de Google, entrá con ese botón.";
+});
+$("#ir-olvide").addEventListener("click", () => { $("#form-olvide").email.value = $("#form-ingreso").email.value; mostrarForm("form-olvide"); $("#form-olvide").email.focus(); });
+$("#form-olvide").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = e.target.email.value.trim().toLowerCase();
+  if ((await enviarCuenta(e.target, "/olvide", { email })).ok) pedirCodigo({ email, para: "clave" });
+});
+$("#form-codigo").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, antes = leerPerfil();
+  const r = await enviarCuenta(f, "/codigo", { email: paso.email, codigo: f.codigo.value, clave: f.clave.value, pedidos: pedidosParaReclamar(antes) });
+  if (r.ok) return entro(r, antes);
+  if (r.error === "codigo") f.querySelector(".error").textContent = r.quedan > 0 ? `El código no coincide. Te quedan ${r.quedan} intento${r.quedan > 1 ? "s" : ""}.` : "El código venció o se probó demasiadas veces. Pedí otro.";
+});
+$("#codigo-reenviar").addEventListener("click", async () => {
+  const f = $("#form-codigo");
+  const r = await enviarCuenta(f, paso.para === "registro" ? "/registro" : "/olvide", paso.para === "registro" ? paso.registro : { email: paso.email });
+  if (r.ok) f.querySelector(".error").textContent = "Listo, te mandamos otro código.";
+});
+for (const b of document.querySelectorAll("#cuenta-forms [data-volver]")) b.addEventListener("click", () => mostrarForm("form-ingreso"));
 // Lo que manda el servidor pasa a ser la cuenta de este dispositivo. Los pedidos que solo están acá (sin número del servidor) se conservan.
 function tomarCuenta(r, antes = leerPerfil()) {
   const locales = antes?.email ? leerPedidos(antes.email) : [], deAca = new Map(locales.map((p) => [String(p.numero), p]));
@@ -405,7 +447,7 @@ async function refrescarCuenta() {
   if (r.ok) { tomarCuenta(r); pintarCuenta(); } else if (r.error === "sesion") sesionVencida();
 }
 // Cerrar sesión: el servidor anula el pase (en todos los dispositivos) y acá se borra todo; la cuenta sigue en el servidor.
-function salirDeGoogle() {
+function salirDeCuenta() {
   cuentaApi("/salir", {});
   try { google.accounts.id.disableAutoSelect(); } catch { /* el script no se cargó */ }
   olvidarCuenta();
@@ -436,10 +478,11 @@ $("#borrar-cuenta-btn").addEventListener("click", async (e) => {
 if (GOOGLE) {
   const d = $("#cuenta"), abrir = d.showModal.bind(d);
   d.showModal = () => { abrir(); prepararGoogle(); };
-  $("#cuenta-local").hidden = true;
   $("#cuenta-google").hidden = false;
+}
+if (API_BASE) {
   $("#borrar-cuenta").hidden = false;
-  $("#form-datos").email.readOnly = true; // es el de Google
+  $("#form-datos").email.readOnly = true; // el correo es la cuenta: no se cambia desde acá
   for (const n of document.querySelectorAll(".nota-estado")) n.textContent = "Tus datos y tus pedidos quedan en tu cuenta: los ves desde cualquier celular o computadora. El estado de cada pedido lo actualiza Aukan3D.";
   if (sesion() && !sesion().token) guardarPerfil({ ...leerPerfil(), activo: false }); // cuenta vieja de este dispositivo: se pasa al entrar con Google
 }
