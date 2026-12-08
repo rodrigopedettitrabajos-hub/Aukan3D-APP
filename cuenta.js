@@ -267,8 +267,14 @@ $("#form-datos").addEventListener("submit", (e) => {
   const f = $("#checkout");
   for (const k of ["nombre", "whatsapp", "email"]) f[k].value = ""; // que el pedido tome los datos nuevos
   pintarCuenta();
-  $("#datos-ok").textContent = "Listo, guardamos tus datos.";
+  datosGuardados();
 });
+// Cartel de confirmación y, a los 3 s, vuelta a la pantalla principal (si sigue en Mis datos).
+function datosGuardados() {
+  $("#datos-ok").textContent = "";
+  avisar("Datos ingresados correctamente");
+  setTimeout(() => { if (location.hash === "#mis-datos") location.hash = ""; }, 3000);
+}
 
 // Con sesión, "Hola, X" abre un desplegable con las pantallas de la cuenta; sin sesión, la ventanita de ingreso.
 const menuCuenta = $("#menu-cuenta");
@@ -434,7 +440,7 @@ async function guardarEnCuenta(datos) {
   tomarCuenta(r);
   for (const k of ["nombre", "whatsapp", "email"]) $("#checkout")[k].value = ""; // que el pedido tome los datos nuevos
   pintarCuenta();
-  ok.textContent = "Listo, guardamos tus datos.";
+  datosGuardados();
 }
 // Pase vencido o cerrado desde otro dispositivo: vuelve a pedir Google. Lo de este dispositivo queda para la próxima vez.
 function sesionVencida() {

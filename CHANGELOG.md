@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V1.85 · 2026-12-08
+- **Tienda, Mis datos:** al tocar **Guardar cambios** aparece el cartel "Datos ingresados correctamente" y a los 3 segundos vuelve a la pantalla principal de la tienda (antes quedaba un texto verde "Listo, guardamos tus datos.").
+
 ## V1.84 · 2026-12-08
 - **Tienda, cuenta con correo y contraseña:** además de Google, en la ventana de la cuenta se puede **Ingresar** o **Crear cuenta** con correo y contraseña (8 o más caracteres). Al crearla llega un **código de 6 números** por correo para confirmarla. **¿Olvidaste tu contraseña?** manda otro código y con él se elige una nueva (los ingresos abiertos en otros dispositivos se cierran). Una cuenta por correo: si ya existe con Google, se puede entrar con el botón de Google o ponerle contraseña con "Olvidé". Los correos salen de contacto@aukan3d.uy por Brevo (secreto `BREVO_API_KEY` del servidor). Códigos de 15 minutos, 5 intentos y 5 envíos por hora por correo. Política de privacidad actualizada.
 ## V1.83 · 2026-12-07
