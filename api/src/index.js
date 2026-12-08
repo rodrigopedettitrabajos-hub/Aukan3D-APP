@@ -203,9 +203,20 @@ async function usoBase(db) {
       SUM(LENGTH(data)) AS bytes, SUM(CASE WHEN col = 'productos' AND data LIKE '%"foto":"data:%' THEN 1 ELSE 0 END) AS fotos FROM docs GROUP BY col`).all();
   return { tamano: r.meta?.size_after ?? null, colecciones: r.results.map((x) => ({ col: x.col, n: x.n, borrados: x.borrados, bytes: x.bytes, fotos: x.fotos })) };
 }
+// Plan de Brevo (correos que quedan). Si la clave no tiene permiso para leer la cuenta, Brevo da 401: se avisa en el panel.
+async function usoBrevo(env) {
+  if (!env.BREVO_API_KEY) return { error: "sin-clave" };
+  try {
+    const r = await fetch((env.BREVO_API || "https://api.brevo.com") + "/v3/account", { headers: { "api-key": String(env.BREVO_API_KEY).trim(), Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
+    if (r.status === 401 || r.status === 403) return { error: "permiso" };
+    if (!r.ok) return { error: "brevo" };
+    const j = await r.json();
+    return { planes: (j.plan || []).map((x) => ({ tipo: x.type, creditos: x.credits, clase: x.creditsType, vence: x.endDate || "" })) };
+  } catch { return { error: "brevo" }; }
+}
 async function estadoBases(env) {
-  const [real, pruebas] = await Promise.all([usoBase(env.DB_REAL || env.DB), usoBase(env.DB_PRUEBAS)]);
-  return json({ ok: true, limite: 500 * 1024 * 1024, real, pruebas });
+  const [real, pruebas, correos] = await Promise.all([usoBase(env.DB_REAL || env.DB), usoBase(env.DB_PRUEBAS), usoBrevo(env)]);
+  return json({ ok: true, limite: 500 * 1024 * 1024, real, pruebas, correos });
 }
 
 // ---------- datos públicos para la tienda (envíos y negocio, se editan en el panel) ----------

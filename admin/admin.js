@@ -3486,10 +3486,22 @@ PINTAR.base = async () => {
           kpi("Fotos subidas", String(suma(b.colecciones, (c) => c.fotos)), "Desde el panel")),
         barras([...b.colecciones].sort((a, c) => c.bytes - a.bytes).map((c) => [`${NOMBRE_COL[c.col] || c.col} (${c.n})`, c.bytes, MB(c.bytes)])));
     };
-    caja.replaceChildren(el("div", { className: "grilla" }, bloque("Base real", r.real), bloque("Base de pruebas", r.pruebas)),
+    caja.replaceChildren(correosBrevo(r.correos), el("div", { className: "grilla" }, bloque("Base real", r.real), bloque("Base de pruebas", r.pruebas)),
       el("p", { className: "sub chico", textContent: `Actualizado a las ${new Date().toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" })}` }));
   } catch (e) { caja.replaceChildren(el("p", { className: "error", textContent: "No pudimos traer el uso de la base. Revisá la conexión." })); }
 };
+// Plan de Brevo: correos que quedan (el gratis da 300 por día; cada código de la cuenta de la tienda usa uno).
+const ERROR_BREVO = { "sin-clave": "Falta la clave de Brevo en el servidor.", permiso: "La clave de Brevo no puede leer el plan: en Brevo, SMTP y API → Claves API, dale permiso de lectura de la cuenta.", brevo: "Brevo no respondió. Probá Actualizar en un rato." };
+function correosBrevo(c) {
+  const caja = el("div", { className: "caja" }, el("h2", { textContent: "Correos (Brevo)" }));
+  if (!c || c.error) return caja.appendChild(el("p", { className: "sub", textContent: ERROR_BREVO[c?.error] || ERROR_BREVO.brevo })), caja;
+  const envios = c.planes.filter((x) => x.clase === "sendLimit");
+  caja.append(el("div", { className: "kpis" }, ...(envios.length ? envios : c.planes).map((x) => {
+    const gratis = x.tipo === "free", pct = gratis ? (x.creditos / 300) * 100 : null;
+    return kpi(gratis ? "Quedan hoy" : "Correos que quedan", Number(x.creditos).toLocaleString("es-UY"), gratis ? "de 300 por día (plan gratis)" : x.vence ? `Plan ${x.tipo}, vence ${x.vence.slice(0, 10)}` : `Plan ${x.tipo}`, pct == null ? "" : pct < 20 ? "rojo" : pct < 50 ? "ambar" : "verde");
+  })));
+  return caja;
+}
 $("#base-actualizar").addEventListener("click", () => PINTAR.base());
 
 // --- Mercado Pago (admin y dev ven lo mismo: la credencial vive en el servidor, en la base real) ---

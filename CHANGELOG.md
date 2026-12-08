@@ -2,6 +2,10 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.00 · 2026-12-08
+- **Salida a producción.** Desde acá las versiones son V2.XX.
+- **Panel > Base de datos, correos de Brevo:** además del uso de las bases de Cloudflare, muestra cuántos correos quedan hoy en el plan de Brevo (el gratis da 300 por día; cada código de registro o de "Olvidé mi contraseña" usa uno), en verde, ámbar o rojo según lo que queda. Si la clave de Brevo no tiene permiso para leer el plan, el cuadro lo dice y explica dónde dárselo.
+
 ## V1.85 · 2026-12-08
 - **Tienda, Mis datos:** al tocar **Guardar cambios** aparece el cartel "Datos ingresados correctamente" y a los 3 segundos vuelve a la pantalla principal de la tienda (antes quedaba un texto verde "Listo, guardamos tus datos.").
 

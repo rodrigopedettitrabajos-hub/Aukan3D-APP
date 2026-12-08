@@ -9,7 +9,7 @@ Plan gratis: alcanza de sobra para la tienda.
 - `POST /api/pedidos/estado`: estado de los pedidos para "Mis pedidos" (número + WhatsApp; 60 consultas por IP cada 10 min).
 - `POST /api/login`: ingreso al panel (10 intentos por IP cada 15 min). Devuelve un token de 12 h.
 - `GET /api/admin/datos?desde=`, `POST /api/admin/lote`, `POST /api/admin/numero`: datos del panel (con token).
-- `GET /api/admin/estado`: tamaño y registros de las bases (solo usuario dev).
+- `GET /api/admin/estado`: tamaño y registros de las bases y, en `correos`, el plan de Brevo (`GET /v3/account`; la clave necesita permiso de lectura de la cuenta) (solo usuario dev).
 - `GET /api/admin/mp`, `POST /api/admin/mp`: estado de Mercado Pago (cuenta, modo, últimos 30 cobros) y carga de la credencial. Admin y dev ven la misma: se guarda en la tabla `ajustes` de la base real y nunca vuelve al navegador (solo los últimos 4 caracteres). Si no hay, usa el secreto `MP_ACCESS_TOKEN`.
 - `POST /api/admin/mp/cobro`: link de pago (para el QR del panel) por la seña o el saldo de un pedido.
 - `GET/POST /api/admin/cuentas`, `POST /api/admin/cuentas/clave` (permiso Accesos): cuentas del panel con permisos por sección y base (real, pruebas o ambas). Al crear o reiniciar devuelve una contraseña temporal una sola vez. `POST /api/admin/cuentas/borrar` borra una cuenta ya desactivada. Nadie maneja una cuenta con permisos que no tiene, ni da la base real si no entra a ella.

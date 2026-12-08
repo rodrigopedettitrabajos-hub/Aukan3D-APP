@@ -1009,3 +1009,4 @@ legend { padding: 0 6px; font-weight: 600; }
   .t-ventas-acc .acciones { grid-template-columns: 8.5em; }
   .t-ventas-acc .acciones .btn { white-space: normal; text-align: center; padding: 6px 10px; line-height: 1.2; }
 }
+#base-estado > .caja { margin-bottom: 16px; } /* correos de Brevo, arriba de las bases */
