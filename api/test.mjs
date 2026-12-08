@@ -857,11 +857,13 @@ mock3.close();
 // Cuentas con correo y contraseña (V1.77), contra un Brevo de mentira (en .dev.vars: BREVO_API=http://localhost:8796, BREVO_API_KEY=clave-brevo-prueba).
 {
   const mails = [];
-  const brevo = http.createServer((q, s) => { let t = ""; q.on("data", (d) => (t += d)); q.on("end", () => { mails.push({ key: q.headers["api-key"], ...JSON.parse(t) }); s.writeHead(201); s.end("{}"); }); }).listen(8796);
+  const brevo = http.createServer((q, s) => { if (q.method === "GET" && q.url === "/v3/account") { s.writeHead(q.headers["api-key"] === "clave-brevo-prueba" ? 200 : 401, { "Content-Type": "application/json" }); return s.end(JSON.stringify({ plan: [{ type: "free", creditsType: "sendLimit", credits: 287 }] })); } let t = ""; q.on("data", (d) => (t += d)); q.on("end", () => { mails.push({ key: q.headers["api-key"], ...JSON.parse(t) }); s.writeHead(201); s.end("{}"); }); }).listen(8796);
   const ipC = () => "10.80." + (unico % 200) + "." + Math.floor(Math.random() * 250);
   const post = (ruta, body) => pedir("/api/cuenta/" + ruta, { body, ip: ipC() });
   const codigoDe = (para) => mails.filter((m) => m.to[0].email === para).at(-1).subject.match(/\d{6}/)[0];
   const email = `pepe${unico}@mail.com`;
+  // Panel > Base de datos (V1.86): correos que quedan en el plan de Brevo.
+  assert.deepStrictEqual((await pedir("/api/admin/estado", { token: dev.token })).j.correos, { planes: [{ tipo: "free", creditos: 287, clase: "sendLimit", vence: "" }] });
   assert.strictEqual((await post("registro", { nombre: "Pepe", email, clave: "corta" })).r.status, 400);
   assert.strictEqual((await post("registro", { nombre: "", email, clave: "larga-123" })).r.status, 400);
   assert.ok((await post("registro", { nombre: "Pepe", email: email.toUpperCase(), clave: "clave-pepe-1" })).j.ok);
