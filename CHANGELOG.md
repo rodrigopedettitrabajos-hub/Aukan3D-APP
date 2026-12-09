@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.01 · 2026-12-09
+- **Panel > Gastos, columna Cantidad:** la lista de gastos muestra la cantidad comprada en una columna propia (ej. "2 kg", "400 unidades"; "—" si el gasto no sumó material) y el Excel exportado suma las columnas **Cantidad** y **Unidad**. Debajo del concepto queda "Suma stock a …" con el material.
+
 ## V2.00 · 2026-12-08
 - **Salida a producción.** Desde acá las versiones son V2.XX.
 - **Panel > Base de datos, correos de Brevo:** además del uso de las bases de Cloudflare, muestra cuántos correos quedan hoy en el plan de Brevo (el gratis da 300 por día; cada código de registro o de "Olvidé mi contraseña" usa uno), en verde, ámbar o rojo según lo que queda. Si la clave de Brevo no tiene permiso para leer el plan, el cuadro lo dice y explica dónde dárselo.

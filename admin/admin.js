@@ -3712,16 +3712,19 @@ PINTAR.gastos = () => {
     ...(db.gastos.some((g) => !g.proveedor) ? [opcion("-", "Sin proveedor")] : [])]);
   const lista = filtroGastos(), tot = porMoneda(lista, (g) => g.monto);
   $("#gastos-total").textContent = lista.length ? `${plural(lista.length, "gasto")} · ${plata(tot.UYU)}${tot.USD ? ` y ${plata(tot.USD, "USD")}` : ""}` : "";
-  $("#gastos-lista").replaceChildren(tabla(["Fecha", "Concepto", "Proveedor", "#Monto", ""], lista.map((g) => el("tr", {},
+  $("#gastos-lista").replaceChildren(tabla(["Fecha", "Concepto", "Proveedor", "#Cantidad", "#Monto", ""], lista.map((g) => el("tr", {},
     td(fecha(g.fecha + "T12:00")), td(el("span", {}, g.concepto, el("small", { className: "fecha-movil", textContent: [fecha(g.fecha + "T12:00"), g.proveedor].filter(Boolean).join(" · ") }),
-      materialDeGasto(g) ? el("small", { textContent: `+${cantidad(g.cantidad, materialDeGasto(g).unidad)} a ${materialDeGasto(g).nombre}` }) : "")), td(g.proveedor || "—"), td(plata(g.monto, g.moneda), "num"),
+      materialDeGasto(g) ? el("small", { textContent: `Suma stock a ${materialDeGasto(g).nombre}` }) : "")), td(g.proveedor || "—"),
+    td(g.cantidad ? cantidadGasto(g).join(" ") : "—", "num"), td(plata(g.monto, g.moneda), "num"),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar gasto ${g.concepto}`, onclick: () => abrirGasto(g) }),
       el("button", { type: "button", className: "btn sec chico peligro", textContent: "Borrar", ariaLabel: `Borrar gasto ${g.concepto}`, onclick: () => confirmar(`¿Borrar el gasto "${g.concepto}"?`, `${plata(g.monto, g.moneda)} del ${fecha(g.fecha + "T12:00")}. Si te arrepentís, tocá Deshacer en el aviso.`, "Borrar", () => borrarGasto(g)) })), "num"))),
   db.gastos.length ? "No hay gastos con ese filtro." : "Todavía no hay gastos. Cargá el primero con \"+ Registrar gasto\".", "t-gastos"));
 };
 for (const s of ["#gastos-mes", "#gastos-prov"]) $(s).addEventListener("input", () => PINTAR.gastos());
-$("#gastos-excel").addEventListener("click", () => bajarArchivo(crearXlsx([["Fecha", "Concepto", "Proveedor", "Monto", "Moneda"],
-  ...filtroGastos().map((g) => [g.fecha, g.concepto, g.proveedor || "", g.monto, g.moneda])], { hoja: "Gastos", anchos: [12, 30, 24, 12, 8] }), `gastos-aukan3d-${hoy()}.xlsx`));
+// V2.01: la cantidad va en columna propia (lista y Excel). Gastos sin material quedan vacíos; si el material se borró, va sin unidad.
+const cantidadGasto = (g) => { const m = materialDeGasto(g), n = +g.cantidad || 0; return [n.toLocaleString("es-UY", { maximumFractionDigits: 2 }), m ? (m.unidad === "unidad" ? (n === 1 ? "unidad" : "unidades") : m.unidad) : ""]; };
+$("#gastos-excel").addEventListener("click", () => bajarArchivo(crearXlsx([["Fecha", "Concepto", "Proveedor", "Cantidad", "Unidad", "Monto", "Moneda"],
+  ...filtroGastos().map((g) => [g.fecha, g.concepto, g.proveedor || "", g.cantidad || "", g.cantidad ? cantidadGasto(g)[1] : "", g.monto, g.moneda])], { hoja: "Gastos", anchos: [12, 30, 24, 10, 10, 12, 8] }), `gastos-aukan3d-${hoy()}.xlsx`));
 // V1.54: un gasto puede sumar stock a un material (ej. 5 kg de PLA negro). Editarlo o borrarlo corrige ese stock. Mueve materiales: pide Productos.
 const materialDeGasto = (g) => g?.material && db.materiales.find((m) => m.id === g.material);
 function stockGasto(g, signo) {
