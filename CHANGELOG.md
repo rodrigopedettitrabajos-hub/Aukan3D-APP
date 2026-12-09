@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.02 · 2026-12-09
+- **Panel > Gastos en celular:** con la columna Cantidad la tabla se pasaba de ancho y el monto quedaba fuera de la pantalla. En pantallas de hasta 700 px, la cantidad y el monto pasan a un renglón bajo el concepto (ej. "2 kg · USD 26") y la tabla entra sin desplazarse hacia el costado.
+
 ## V2.01 · 2026-12-09
 - **Panel > Gastos, columna Cantidad:** la lista de gastos muestra la cantidad comprada en una columna propia (ej. "2 kg", "400 unidades"; "—" si el gasto no sumó material) y el Excel exportado suma las columnas **Cantidad** y **Unidad**. Debajo del concepto queda "Suma stock a …" con el material.
 

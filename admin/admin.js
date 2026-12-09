@@ -3714,6 +3714,7 @@ PINTAR.gastos = () => {
   $("#gastos-total").textContent = lista.length ? `${plural(lista.length, "gasto")} · ${plata(tot.UYU)}${tot.USD ? ` y ${plata(tot.USD, "USD")}` : ""}` : "";
   $("#gastos-lista").replaceChildren(tabla(["Fecha", "Concepto", "Proveedor", "#Cantidad", "#Monto", ""], lista.map((g) => el("tr", {},
     td(fecha(g.fecha + "T12:00")), td(el("span", {}, g.concepto, el("small", { className: "fecha-movil", textContent: [fecha(g.fecha + "T12:00"), g.proveedor].filter(Boolean).join(" · ") }),
+      el("small", { className: "fecha-movil", textContent: [g.cantidad ? cantidadGasto(g).join(" ") : "", plata(g.monto, g.moneda)].filter(Boolean).join(" · ") }),
       materialDeGasto(g) ? el("small", { textContent: `Suma stock a ${materialDeGasto(g).nombre}` }) : "")), td(g.proveedor || "—"),
     td(g.cantidad ? cantidadGasto(g).join(" ") : "—", "num"), td(plata(g.monto, g.moneda), "num"),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Editar", ariaLabel: `Editar gasto ${g.concepto}`, onclick: () => abrirGasto(g) }),
