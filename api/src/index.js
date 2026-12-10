@@ -1561,7 +1561,8 @@ async function verAuditoria(env, url, q) {
 }
 
 // ---------- Feedback del equipo (V1.56): mejoras, errores o problemas con capturas, como tickets ----------
-// Cualquier cuenta del panel manda y ve los suyos; quien tiene "base" (dev) ve todos, cambia el estado y responde.
+// Cualquier cuenta del panel manda tickets y ve los de todo el equipo con sus respuestas (V2.04, pedido del cliente);
+// comenta solo en los suyos. Quien tiene "base" (dev) cambia el estado y responde en todos.
 // Van a la base real siempre (también desde pruebas, marcados con la base), para que la bandeja sea una sola.
 const TIPOS_TICKET = ["Mejora", "Error", "Otro"], ESTADOS_TICKET = ["nuevo", "curso", "resuelto"];
 const MAX_CAPTURAS = 3, MAX_CAPTURA = 450_000; // el panel las achica a ~300 KB en WebP; 3 entran holgadas en una fila de D1 (2 MB)
@@ -1572,13 +1573,12 @@ const tablaTickets = (env) => tabla(baseAjustes(env), "tickets");
 async function listaTickets(env, q) {
   const { results } = await (await tablaTickets(env)).prepare(`SELECT id, fecha, usuario, nombre, base, tipo, texto, estado, actualizado,
     json_array_length(capturas) AS capturas, json_array_length(comentarios) AS comentarios,
-    json_extract(comentarios, '$[#-1].dev') AS ultimoDev FROM tickets WHERE ? OR usuario = ? ORDER BY id DESC LIMIT 300`)
-    .bind(esDev(q) ? 1 : 0, q.usuario).all();
+    json_extract(comentarios, '$[#-1].dev') AS ultimoDev FROM tickets ORDER BY id DESC LIMIT 300`).all();
   return json({ ok: true, tickets: results });
 }
 async function ticketDe(env, q, id) {
   const t = await (await tablaTickets(env)).prepare("SELECT * FROM tickets WHERE id = ?").bind(id).first();
-  return t && (esDev(q) || t.usuario === q.usuario) ? { ...t, capturas: JSON.parse(t.capturas), comentarios: JSON.parse(t.comentarios) } : null;
+  return t ? { ...t, capturas: JSON.parse(t.capturas), comentarios: JSON.parse(t.comentarios) } : null;
 }
 async function verTicket(env, q, id) {
   const t = await ticketDe(env, q, id);
@@ -1605,6 +1605,7 @@ async function cambiarTicket(req, env, q) {
   if (!capturasOk(capturas)) return json({ ok: false, error: "capturas" }, 400);
   const t = await ticketDe(env, q, Number(b.id) || 0);
   if (!t) return json({ ok: false, error: "no existe" }, 404);
+  if (!esDev(q) && t.usuario !== q.usuario) return json({ ok: false, error: "permiso" }, 403); // el equipo lee todos, comenta los suyos
   const texto = limpio(b.comentario, 2000), estado = b.estado && b.estado !== t.estado ? b.estado : "";
   if (estado && (!esDev(q) || !ESTADOS_TICKET.includes(estado))) return json({ ok: false, error: "permiso" }, 403);
   if (!texto && !estado && !capturas.length) return json({ ok: false, error: "invalido" }, 400);

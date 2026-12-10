@@ -3082,19 +3082,18 @@ $("#fb-flotante").addEventListener("click", (e) => {
 document.addEventListener("click", () => { if ($("#fb-flotante").ariaExpanded === "true") fbAbierto(false); });
 setInterval(() => { if (API && conSesion()) traerTickets(); }, 60000);
 const corto = (t, n = 110) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
-function tablaTickets(lista, conAutor, vacio) {
+function tablaTickets(lista, conAutor, vacio, conNuevas = !conAutor) {
   return tabla(["N°", "Fecha", ...(conAutor ? ["De"] : []), "Tipo", "Qué pasó", "Estado"], lista.map((t) => el("tr", {},
     td(String(t.id), "num"), el("td", {}, new Date(t.fecha).toLocaleDateString("es-UY"), el("small", { textContent: new Date(t.fecha).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" }) })), ...(conAutor ? [td(t.nombre)] : []), td(t.tipo),
     el("td", {}, el("button", { type: "button", className: "link tk-texto", textContent: corto(t.texto), onclick: () => abrirTicket(t.id) }),
       el("small", { textContent: [t.capturas && plural(t.capturas, "captura"), t.comentarios && plural(t.comentarios, "respuesta"), t.base === "pruebas" && "desde pruebas"].filter(Boolean).join(" · ") })),
-    el("td", {}, pillTk(t.estado), ...(!conAutor && respuestasNuevas().includes(t) ? [el("small", { className: "tk-nueva", textContent: "Respuesta nueva" })] : [])))), vacio, "t-tickets");
+    el("td", {}, pillTk(t.estado), ...(conNuevas && respuestasNuevas().includes(t) ? [el("small", { className: "tk-nueva", textContent: "Respuesta nueva" })] : [])))), vacio, "t-tickets");
 }
 const sinTickets = (caja) => $(caja).replaceChildren(el("p", { className: "vacio caja", textContent: "No pudimos traer los tickets. Probá de nuevo." }));
 PINTAR.feedback = async () => {
   await traerTickets();
   if (!tickets) return sinTickets("#feedback-lista");
-  const yo = cuentaActual().usuario;
-  $("#feedback-lista").replaceChildren(tablaTickets(tickets.filter((t) => t.usuario === yo), false, "Todavía no mandaste nada. Cuando lo hagas, acá ves en qué quedó y la respuesta."));
+  $("#feedback-lista").replaceChildren(tablaTickets(tickets, true, "Todavía nadie mandó nada. Cuando alguien lo haga, acá ves en qué quedó y la respuesta.", true)); // todo el equipo ve todos (V2.04)
 };
 PINTAR.tickets = async () => { await traerTickets(); pintarListaTickets(); };
 function pintarListaTickets() {
@@ -3213,6 +3212,8 @@ async function abrirTicket(id) {
   const fotos = (lista, i0 = 0) => el("div", { className: "tk-fotos" }, ...lista.map((u, i) => el("button", { type: "button", ariaLabel: `Ver la captura ${i0 + i + 1} en grande`,
     onclick: () => zoomCaptura(u, i0 + i) }, el("img", { src: u, alt: `Captura ${i0 + i + 1}` }))));
   f.estado.value = t.estado; $("#ticket-estado").hidden = !puede("base");
+  const escribe = puede("base") || t.usuario === cuentaActual().usuario; // el de otro se lee, no se comenta (V2.04)
+  f.querySelector(".campos").hidden = !escribe; f.querySelector('footer [value="ok"]').hidden = !escribe;
   $("#d-ticket-t").textContent = `Ticket N° ${t.id} · ${t.tipo}`;
   $("#ticket-cuerpo").replaceChildren(
     el("p", { className: "sub chico tk-meta" }, `${t.nombre} · ${fechaHora(t.fecha)} `, pillTk(t.estado), ...(t.base === "pruebas" ? [" ", el("span", { className: "pill e2", textContent: "Desde pruebas" })] : [])),
