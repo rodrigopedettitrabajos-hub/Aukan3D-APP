@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.05 · 2026-12-10
+- **Comisiones solo de ventas finalizadas (pedido de Francisco, ticket N° 11):** en **Usuarios y comisiones**, las columnas Ventas, Vendido y A liquidar, el **Detalle** de cada vendedor y los CSV cuentan solo las ventas en estado **Entregado**. Un pedido que sigue en curso (Recibido, A imprimir, En impresión, Listo para entregar) no comisiona; entra solo cuando se marca entregado, en el mes de la venta. Las ventas de feria y las "+ Nueva venta" ya nacen entregadas, así que comisionan como antes.
+
 ## V2.03 · 2026-12-10
 - **Fecha de ventas y pedidos (pedido de Damarys, ticket N° 10):** en **Nueva venta / Nuevo pedido** hay un campo **Fecha** (hoy por defecto) para cargar una venta de un día anterior; el pago que se anota con ella queda con esa misma fecha. En **Editar datos** del pedido se puede cambiar la fecha: se conserva la hora y los pagos anotados ese mismo día se mueven con la venta (los de Mercado Pago no, su fecha es la del cobro real). No se aceptan fechas futuras. Estadísticas, comisiones y Excel siguen la fecha nueva; el cierre de caja de feria no cambia (va por caja).
 - **Medio de pago de un pago ya registrado:** en **Editar datos** aparece "Medio de pago" con cada pago y su medio para corregirlo. Los cobros de Mercado Pago no se cambian.

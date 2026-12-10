@@ -206,10 +206,12 @@ function masVendidos(ventas, n = 10) {
   return [...m.values()].sort((a, b) => b.cant - a.cant || b.pesos - a.pesos).slice(0, n);
 }
 
+// V2.05: solo comisiona la venta finalizada (Entregado); la que sigue en curso entra cuando se entrega.
+const comisiona = (v, mes) => v.vendedor && v.estado === ESTADOS.length - 1 && mesDe(v.fecha) === mes;
 // Comisión: % sobre lo vendido en el mes por cada vendedor, con el % guardado en cada venta (los pedidos de la tienda no tienen vendedor).
 function comisiones(db, mes) {
   return db.usuarios.map((u) => {
-    const ventas = db.ventas.filter((v) => v.vendedor === u.id && mesDe(v.fecha) === mes);
+    const ventas = db.ventas.filter((v) => v.vendedor === u.id && comisiona(v, mes));
     const comision = porMoneda(ventas, (v) => Math.round(totalVenta(v) * (v.comision ?? u.comision) / 100)); // el % que regía al vender; redondeo por venta, igual que el detalle
     return { ...u, porcentaje: u.comision, cantidad: ventas.length, vendido: porMoneda(ventas, totalVenta),
       comision: { UYU: Math.round(comision.UYU), USD: Math.round(comision.USD) } };
@@ -391,7 +393,7 @@ function ventasAFilas(db, ventas) {
 }
 // Comisiones venta por venta del mes (de un vendedor o de todos): el % es el que regía al vender.
 function detalleComisiones(db, mes, uid = "") {
-  return db.ventas.filter((v) => v.vendedor && (!uid || v.vendedor === uid) && mesDe(v.fecha) === mes).map((v) => {
+  return db.ventas.filter((v) => comisiona(v, mes) && (!uid || v.vendedor === uid)).map((v) => {
     const u = db.usuarios.find((x) => x.id === v.vendedor), pct = v.comision ?? u?.comision ?? 0, total = totalVenta(v);
     return { venta: v, vendedor: u?.nombre || "", total, pct, comision: Math.round((total * pct) / 100) };
   });

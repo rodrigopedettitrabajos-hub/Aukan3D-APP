@@ -3423,20 +3423,20 @@ PINTAR.usuarios = () => {
     td(el("span", { className: "botones-fila" }, el("button", { type: "button", className: "btn sec chico", textContent: "Detalle", onclick: () => abrirComisiones(u, mes) }),
       el("button", { type: "button", className: "btn sec chico", textContent: "Editar", onclick: () => abrirUsuario(db.usuarios.find((x) => x.id === u.id)) }))))),
   "Todavía no hay usuarios.", "t-usuarios"),
-  el("p", { className: "sub", textContent: `Comisiones de ${nombreMes(mes)}: ${plata(total)}. Se calculan sobre lo vendido; los pedidos de la tienda web no llevan comisión.` }));
+  el("p", { className: "sub", textContent: `Comisiones de ${nombreMes(mes)}: ${plata(total)}. Se calculan solo sobre las ventas entregadas (finalizadas); las que siguen en curso entran cuando se entregan. Los pedidos de la tienda web no llevan comisión.` }));
 };
 // Detalle venta por venta y CSV (de un vendedor en la ventana, o de todos con el botón de arriba).
 const bajarComisiones = (filas, nombre) => (filas.length
   ? bajarArchivo(new Blob([aCsv(comisionesAFilas(db, filas))], { type: "text/csv;charset=utf-8" }), nombre)
-  : avisar("No hay ventas con comisión en ese mes."));
+  : avisar("No hay ventas entregadas con comisión en ese mes."));
 $("#comisiones-csv").addEventListener("click", () => { const mes = $("#usuarios-mes").value || mesActual(); bajarComisiones(detalleComisiones(db, mes), `comisiones-${mes}.csv`); });
 function abrirComisiones(u, mes) {
   const filas = detalleComisiones(db, mes, u.id);
   $("#d-comisiones-t").textContent = `Comisiones de ${u.nombre} · ${nombreMes(mes)}`;
   $("#comisiones-cuerpo").replaceChildren(tabla(["Venta", "Fecha", "Cliente", "#Total", "#%", "#Comisión"], filas.map((x) => el("tr", {},
     td(`N° ${x.venta.numero}`), td(fecha(x.venta.fecha)), td(cliente(x.venta.cliente).nombre), td(plata(x.total, x.venta.moneda), "num"),
-    td(`${x.pct}%`, "num"), td(plata(x.comision, x.venta.moneda), "num verde"))), "Sin ventas en ese mes."),
-  el("p", { className: "sub", textContent: `Total a liquidar: ${dosMonedas(porMoneda(filas, (x) => x.comision, (x) => x.venta.moneda))}` }));
+    td(`${x.pct}%`, "num"), td(plata(x.comision, x.venta.moneda), "num verde"))), "Sin ventas entregadas en ese mes."),
+  el("p", { className: "sub", textContent: `Solo ventas entregadas. Total a liquidar: ${dosMonedas(porMoneda(filas, (x) => x.comision, (x) => x.venta.moneda))}` }));
   $("#comisiones-csv-uno").onclick = () => bajarComisiones(filas, `comisiones-${slug(u.nombre)}-${mes}.csv`);
   $("#d-comisiones").showModal();
 }
