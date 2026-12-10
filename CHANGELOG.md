@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.05 · 2026-12-10
+- **Comisiones solo de ventas finalizadas (pedido de Francisco, ticket N° 11):** en **Usuarios y comisiones**, las columnas Ventas, Vendido y A liquidar, el **Detalle** de cada vendedor y los CSV cuentan solo las ventas en estado **Entregado**. Un pedido que sigue en curso (Recibido, A imprimir, En impresión, Listo para entregar) no comisiona; entra solo cuando se marca entregado, en el mes de la venta. Las ventas de feria y las "+ Nueva venta" ya nacen entregadas, así que comisionan como antes.
+
 ## V2.04 · 2026-12-10
 - **Feedback visible para todo el equipo (pedido de Francisco, ticket N° 11):** en **Enviar feedback** cada cuenta ve ahora todos los tickets del equipo, con quién lo mandó (columna "De"), fecha, tipo, estado y las respuestas con sus capturas. En los propios se puede seguir contestando; los de otros se leen sin poder comentar. Cambiar el estado sigue siendo solo de Rodrigo (Panel Developers). El aviso de "Respuesta nueva" sigue siendo solo para lo que mandó cada uno.
 

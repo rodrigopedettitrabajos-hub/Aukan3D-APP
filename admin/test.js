@@ -107,8 +107,8 @@ assert.strictEqual(d.mesDe("2026-12-01T03:30:00.000Z"), "2026-12");
 assert.strictEqual(d.mesDe("2026-11-30"), "2026-11");
 // La comisión usa el % que regía al vender, no el actual.
 const db2 = { usuarios: [{ id: "u", nombre: "R", comision: 12 }], ventas: [
-  { vendedor: "u", fecha: "2026-11-10T15:00:00.000Z", moneda: "UYU", comision: 10, items: [{ precio: 1000, cant: 1 }], pagos: [] },
-  { vendedor: "u", fecha: "2026-11-11T15:00:00.000Z", moneda: "UYU", items: [{ precio: 1000, cant: 1 }], pagos: [] }] };
+  { vendedor: "u", fecha: "2026-11-10T15:00:00.000Z", moneda: "UYU", comision: 10, estado: 4, items: [{ precio: 1000, cant: 1 }], pagos: [] },
+  { vendedor: "u", fecha: "2026-11-11T15:00:00.000Z", moneda: "UYU", estado: 4, items: [{ precio: 1000, cant: 1 }], pagos: [] }] };
 assert.strictEqual(d.comisiones(db2, "2026-11")[0].comision.UYU, 100 + 120); // la vieja sin % guardado usa el actual
 // Puente de la demo: un pedido de la tienda entra una sola vez, con cliente nuevo y precios saneados.
 const db3 = { ventas: [], clientes: [] };
@@ -222,15 +222,20 @@ const filasV = d.ventasAFilas({ clientes: [{ id: "c1", nombre: "Ana", whatsapp: 
 assert.deepStrictEqual(filasV[1].slice(3, 13), ["WhatsApp", "", "Ana", "099", "Jhoan", "150 x Gato", "UYU", 45000, 1000, 44000]);
 // V0.82: comisiones venta por venta (el % que regía al vender) y CSV.
 const dbc = { clientes: [{ id: "c1", nombre: "Ana" }], usuarios: [{ id: "j", nombre: "Jhoan", comision: 10, cuenta: "jhoan" }, { id: "a", nombre: "Admin", comision: 0 }],
-  ventas: [{ numero: "1", fecha: "2026-11-10T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 1235, cant: 1 }], pagos: [] },
-    { numero: "2", fecha: "2026-11-11T15:00:00Z", vendedor: "j", comision: 5, cliente: "c1", moneda: "UYU", items: [{ precio: 1000, cant: 2 }], pagos: [] },
-    { numero: "3", fecha: "2026-12-01T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 999, cant: 1 }], pagos: [] },
-    { numero: "4", fecha: "2026-11-12T15:00:00Z", vendedor: "a", cliente: "c1", moneda: "UYU", items: [{ precio: 500, cant: 1 }], pagos: [] }] };
+  ventas: [{ numero: "1", estado: 4, fecha: "2026-11-10T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 1235, cant: 1 }], pagos: [] },
+    { numero: "2", estado: 4, fecha: "2026-11-11T15:00:00Z", vendedor: "j", comision: 5, cliente: "c1", moneda: "UYU", items: [{ precio: 1000, cant: 2 }], pagos: [] },
+    { numero: "3", estado: 4, fecha: "2026-12-01T15:00:00Z", vendedor: "j", cliente: "c1", moneda: "UYU", items: [{ precio: 999, cant: 1 }], pagos: [] },
+    { numero: "4", estado: 4, fecha: "2026-11-12T15:00:00Z", vendedor: "a", cliente: "c1", moneda: "UYU", items: [{ precio: 500, cant: 1 }], pagos: [] }] };
 const det = d.detalleComisiones(dbc, "2026-11", "j");
 assert.deepStrictEqual(det.map((x) => [x.venta.numero, x.pct, x.comision]), [["1", 10, 124], ["2", 5, 100]]);
 assert.strictEqual(d.comisiones(dbc, "2026-11").find((u) => u.id === "j").comision.UYU, 224); // mismo total que el detalle
 assert.deepStrictEqual(d.comisionesAFilas(dbc, det)[1], ["1", "2026-11-10", "Jhoan", "Ana", "UYU", 1235, 10, 124]);
 assert.strictEqual(d.detalleComisiones(dbc, "2026-11").length, 3);
+// V2.05: solo comisiona la venta entregada; la que sigue en curso no cuenta en el total ni en el detalle.
+dbc.ventas[1].estado = 3;
+assert.deepStrictEqual(d.detalleComisiones(dbc, "2026-11", "j").map((x) => x.venta.numero), ["1"]);
+assert.strictEqual(d.comisiones(dbc, "2026-11").find((u) => u.id === "j").comision.UYU, 124);
+assert.strictEqual(d.comisiones(dbc, "2026-11").find((u) => u.id === "j").cantidad, 1);
 // V0.83: resultados por evento (dos cajas con el mismo nombre = una feria de dos días; el descuento no cuenta como unidad).
 const dbe = { medios: [], cajas: [{ id: "k1", abierta: "2026-11-14T17:00:00Z", evento: "Friki Fest", movimientos: [], fondo: 0 }, { id: "k2", abierta: "2026-11-15T17:00:00Z", evento: "friki fest ", movimientos: [], fondo: 0 },
   { id: "k3", abierta: "2026-11-20T17:00:00Z", evento: "", movimientos: [], fondo: 0 }],
