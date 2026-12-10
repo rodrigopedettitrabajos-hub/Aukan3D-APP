@@ -52,6 +52,14 @@ assert.strictEqual(d.saldo(v), 650);
 assert.strictEqual(v.estado, 1); // la seña lo pasa a "A imprimir"
 assert.throws(() => d.registrarPago(v, 651, "m1")); // no se puede pagar de más
 assert.throws(() => d.registrarPago(v, 0, "m1"));
+// V2.03: cambiar la fecha de una venta mantiene la hora y lleva los pagos de ese día (no los de Mercado Pago ni los de otro día).
+const vf = { fecha: "2026-12-08T22:30:00-03:00", pagos: [{ fecha: "2026-12-08T22:31:00-03:00", medio: "m1", monto: 1 },
+  { fecha: "2026-12-08T23:00:00-03:00", medio: "m3", monto: 1, mp: "9" }, { fecha: "2026-12-09T10:00:00-03:00", medio: "m1", monto: 1 }] };
+d.cambiarFecha(vf, "2026-11-30");
+assert.strictEqual(new Date(vf.fecha).toLocaleString("sv"), "2026-11-30 22:30:00");
+assert.strictEqual(new Date(vf.pagos[0].fecha).toLocaleString("sv"), "2026-11-30 22:31:00");
+assert.strictEqual(vf.pagos[1].fecha, "2026-12-08T23:00:00-03:00");
+assert.strictEqual(vf.pagos[2].fecha, "2026-12-09T10:00:00-03:00");
 
 const db = d.datosEjemplo(cat, Date.parse("2026-11-27T15:00:00Z"));
 assert.deepStrictEqual(db, d.datosEjemplo(cat, Date.parse("2026-11-27T15:00:00Z"))); // siempre los mismos ejemplos
