@@ -298,7 +298,7 @@ assert.ok(lp2.ok && !lp2.cambiarClave);
 // Sin permiso de Medios no escribe medios; con Ventas sí escribe ventas.
 await cu({ usuario: usu, nombre: "Probador Uno", entorno: "pruebas", permisos: ["ventas"] });
 assert.strictEqual((await pedir("/api/admin/lote?e=pruebas", { token: lp2.token, body: { set: [{ col: "medios", id: "zz", data: { id: "zz" } }] } })).j.error, "permiso");
-// Feedback (V1.56): cualquier cuenta manda tickets y ve solo los suyos; dev ve todos, cambia el estado y responde.
+// Feedback (V1.56): cualquier cuenta manda tickets y ve los de todos (V2.04); dev, cambia el estado y responde.
 {
   const png = "data:image/png;base64,iVBORw0KGgo=";
   const tk = (body, tok = lp2.token, ruta = "/api/admin/tickets?e=pruebas") => pedir(ruta, { token: tok, body });
@@ -310,15 +310,15 @@ assert.strictEqual((await pedir("/api/admin/lote?e=pruebas", { token: lp2.token,
   assert.ok(t1.ok && t1.id, JSON.stringify(t1));
   const t2 = (await tk({ tipo: "Mejora", texto: "Del admin " + unico }, token, "/api/admin/tickets")).j;
   const mios = (await pedir("/api/admin/tickets?e=pruebas", { token: lp2.token })).j.tickets;
-  assert.ok(mios.some((t) => t.id === t1.id && t.capturas === 1 && t.base === "pruebas" && t.estado === "nuevo") && !mios.some((t) => t.id === t2.id));
-  assert.strictEqual((await pedir("/api/admin/tickets/" + t2.id + "?e=pruebas", { token: lp2.token })).r.status, 404); // el de otro, no
+  assert.ok(mios.some((t) => t.id === t1.id && t.capturas === 1 && t.base === "pruebas" && t.estado === "nuevo") && mios.some((t) => t.id === t2.id && t.nombre));
+  assert.strictEqual((await pedir("/api/admin/tickets/" + t2.id + "?e=pruebas", { token: lp2.token })).j.ticket.texto, "Del admin " + unico); // el de otro se lee (V2.04)
   const todos = (await pedir("/api/admin/tickets", { token: dev.token })).j.tickets;
   assert.ok(todos.some((t) => t.id === t1.id) && todos.some((t) => t.id === t2.id));
   assert.deepStrictEqual((await pedir("/api/admin/tickets/" + t1.id, { token: dev.token })).j.ticket.capturas, [png]);
   // Solo dev cambia el estado; quien lo mandó puede comentar.
   assert.strictEqual((await tk({ id: t1.id, estado: "resuelto" }, lp2.token, "/api/admin/tickets/cambiar?e=pruebas")).j.error, "permiso");
   assert.strictEqual((await tk({ id: t1.id, estado: "curso", comentario: "Lo miro" }, dev.token, "/api/admin/tickets/cambiar")).j.ticket.estado, "curso");
-  assert.strictEqual((await tk({ id: t2.id, comentario: "hola" }, lp2.token, "/api/admin/tickets/cambiar?e=pruebas")).r.status, 404);
+  assert.strictEqual((await tk({ id: t2.id, comentario: "hola" }, lp2.token, "/api/admin/tickets/cambiar?e=pruebas")).j.error, "permiso"); // en el de otro no comenta
   const resp = (await tk({ id: t1.id, comentario: "Gracias" }, lp2.token, "/api/admin/tickets/cambiar?e=pruebas")).j.ticket;
   assert.deepStrictEqual(resp.comentarios.map((c) => [c.texto, c.estado || "", c.dev]), [["Lo miro", "curso", true], ["Gracias", "", false]]);
   // Solución con capturas (V1.68): dev resuelve con una captura; las malas no pasan; quien lo mandó la ve.
