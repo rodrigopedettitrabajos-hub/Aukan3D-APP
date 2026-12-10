@@ -734,6 +734,18 @@ function abrirEditarPedido(v) {
   fep.vendedor.replaceChildren(el("option", { value: "", textContent: "Sin vendedor" }), ...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
   if (v.vendedor && !usuario(v.vendedor)) fep.vendedor.append(el("option", { value: v.vendedor, textContent: "(vendedor borrado)" }));
   fep.vendedor.value = v.vendedor || ""; fep.vendedor.disabled = !!miVendedor() && !tiene("usuarios");
+  // V2.03: fecha (no a futuro) y medio de cada pago. Los de Mercado Pago no se tocan: el medio lo puso Mercado Pago.
+  // Solo con permiso de Ventas (el modo feria no los cambia): mueven Estadísticas, cierres y comisiones.
+  fep.fecha.value = diaLocal(new Date(v.fecha)); fep.fecha.max = hoy(); fep.fecha.disabled = !puede("ventas");
+  const pagos = puede("ventas") ? v.pagos.map((p, n) => [p, n]).filter(([p]) => !p.mp) : [];
+  $("#editar-pagos-caja").hidden = !pagos.length;
+  $("#editar-pagos").replaceChildren(...pagos.map(([p, n]) => {
+    const sel = el("select", { dataset: { n }, ariaLabel: `Medio del pago de ${plata(p.monto, v.moneda)}` });
+    opcionesMedios(sel);
+    if (!db.medios.some((m) => m.id === p.medio)) sel.append(el("option", { value: p.medio, textContent: medio(p.medio) }));
+    sel.value = p.medio;
+    return el("label", { className: "editar-item" }, el("span", { textContent: `${fecha(p.fecha)} · ${plata(p.monto, v.moneda)}` }), sel);
+  }));
   const fijas = cantidadesFijas(v);
   $("#editar-items").replaceChildren(fijas ? el("p", { className: "sub chico", textContent: v.origen === "feria" ? "Las ventas de feria no cambian cantidades." : "El pedido ya se entregó: las cantidades no se cambian." }) : "",
     ...v.items.map((i, n) => (i.id === DESCUENTO ? "" : el("label", { className: "editar-item" }, el("span", { textContent: i.nombre }),
@@ -748,6 +760,7 @@ fep.addEventListener("submit", (e) => {
   if (!d.nombre) return error("Poné el nombre del cliente.");
   if (d.whatsapp && !/^\+?[0-9 ]{8,20}$/.test(d.whatsapp)) return error("El WhatsApp tiene que tener solo números (ej. 099 123 456).");
   if (d.email && !fep.email.checkValidity()) return error("Revisá el correo.");
+  if (!fep.fecha.disabled && (!fep.fecha.value || fep.fecha.value > hoy())) return error("Poné una fecha de hoy o anterior.");
   let cambio = null;
   if (!cantidadesFijas(v)) {
     cambio = editarCantidades(v, Object.fromEntries([...$("#editar-items").querySelectorAll("input")].map((x) => [x.dataset.n, x.value])));
@@ -757,6 +770,8 @@ fep.addEventListener("submit", (e) => {
   if (c) Object.assign(c, { nombre: d.nombre, whatsapp: d.whatsapp, email: d.email });
   Object.assign(v, { entrega: fep.entrega.value + (d.donde ? " · " + d.donde : ""), nota: d.nota });
   if (!fep.vendedor.disabled && fep.vendedor.value !== (v.vendedor || "")) Object.assign(v, { vendedor: fep.vendedor.value, comision: usuario(fep.vendedor.value)?.comision ?? 0 });
+  for (const sel of $("#editar-pagos").querySelectorAll("select")) v.pagos[sel.dataset.n].medio = sel.value;
+  if (!fep.fecha.disabled) { cambiarFecha(v, fep.fecha.value); db.ventas.sort((a, b) => b.fecha.localeCompare(a.fecha)); }
   if (cambio) {
     v.items = cambio.items;
     // Las ventas del panel descontaron stock al guardarse: se mueve la diferencia. Los pedidos de la tienda no lo tocan.
@@ -1009,6 +1024,7 @@ function abrirVenta(pedido = false) {
     ...db.clientes.filter(vivo).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((c) => el("option", { value: c.id, textContent: c.nombre })));
   fv.vendedor.replaceChildren(...db.usuarios.map((u) => el("option", { value: u.id, textContent: u.nombre })));
   opcionesMedios(fv.medio);
+  fv.fecha.max = hoy(); if (!borrador || !fv.fecha.value) fv.fecha.value = hoy(); // V2.03: se puede cargar una venta de otro día
   if (borrador) for (const k in borrador) if ([...fv[k].options].some((o) => o.value === borrador[k])) fv[k].value = borrador[k];
   fijarVendedor(fv.vendedor);
   $("#lista-productos").replaceChildren(...db.productos.filter(vivo).map((p) => el("option", { value: opcionProducto(p) })));
@@ -1072,17 +1088,18 @@ fv.addEventListener("submit", (e) => {
   if (!itemsVenta.length) return error("Agregá al menos un producto.");
   if (itemsVenta.some((i) => i.id === LIBRE && !i.nombre.trim())) return error("Poné el nombre del artículo libre.");
   if (itemsVenta.some((i) => !(i.precio > 0))) return error("Hay productos sin precio.");
+  if (!fv.fecha.value || fv.fecha.value > hoy()) return error("Poné una fecha de hoy o anterior.");
   if (API && reservado == null) { reservarNumero(); return error("Esperá un segundo: estamos pidiendo el número de venta."); }
-  const v = { numero: numeroVenta(), fecha: new Date().toISOString(), origen: "local", cliente: fv.cliente.value, vendedor: fv.vendedor.value,
+  const v = { numero: numeroVenta(), fecha: conDia(new Date().toISOString(), fv.fecha.value), origen: "local", cliente: fv.cliente.value, vendedor: fv.vendedor.value,
     moneda: fv.moneda.value, items: itemsVenta.map((i) => (i.id === LIBRE ? { ...i, id: `${LIBRE}:${i.nombre.trim()}`, nombre: i.nombre.trim() } : { ...i })), pagos: [], estado: 0, sena: true, entrega: esPedido ? fv.entrega.value : "En el momento", nota: fv.nota.value.trim(), canal: fv.canal.value,
     comision: usuario(fv.vendedor.value)?.comision ?? 0 };
   const pago = Math.round(+fv.pago.value || 0);
   if (pago < 0 || pago > totalVenta(v)) { if (API) reservado = v.numero; else db.ultimo--; return error(`El pago tiene que ser entre 0 y ${plata(totalVenta(v), v.moneda)}.`); }
-  if (pago) { registrarPago(v, pago, fv.medio.value); v.sena = pago < totalVenta(v); }
+  if (pago) { registrarPago(v, pago, fv.medio.value, v.fecha); v.sena = pago < totalVenta(v); }
   if (!esPedido) v.estado = 4; // venta de mostrador: se la llevó ahora (si queda saldo, sigue en Cuentas pendientes)
   // Lo que había listo en stock se descuenta; lo demás se imprime a pedido.
   for (const i of v.items) { const p = productoDe(i.id); if (p) restarStock(p, i); }
-  db.ventas.unshift(v);
+  db.ventas.unshift(v); db.ventas.sort((a, b) => b.fecha.localeCompare(a.fecha)); // una venta de otro día queda en su lugar
   itemsVenta = null;
   guardar(); repintar();
   avisar(`${esPedido ? "Pedido" : "Venta"} N° ${v.numero} guardado${esPedido ? "" : "a"}.`);

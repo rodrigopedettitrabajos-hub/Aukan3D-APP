@@ -245,6 +245,20 @@ function registrarPago(v, monto, medio, fecha = new Date().toISOString()) {
   if (v.estado === 0) v.estado = 1; // con la seña (o el pago) pasa a "A imprimir" (V1.38: no todo lo que llega se imprime en el momento)
 }
 
+// V2.03: llevar una venta a otro día ("AAAA-MM-DD"), con la misma hora. Los pagos anotados ese mismo día van con ella
+// (una venta cargada tarde se cobró el día de la venta); los de Mercado Pago no, su fecha es la real del cobro.
+function conDia(iso, dia) {
+  const d = new Date(iso), [a, m, n] = dia.split("-").map(Number);
+  d.setFullYear(a, m - 1, n);
+  return d.toISOString();
+}
+function cambiarFecha(v, dia) {
+  const antes = diaLocal(new Date(v.fecha));
+  if (dia === antes) return;
+  for (const p of v.pagos) if (!p.mp && diaLocal(new Date(p.fecha)) === antes) p.fecha = conDia(p.fecha, dia);
+  v.fecha = conDia(v.fecha, dia);
+}
+
 // Datos de ejemplo, con fechas relativas a hoy para que la muestra siempre se vea al día.
 function datosEjemplo(catalogo, ahora = Date.now()) {
   let semilla = 7;
@@ -562,5 +576,5 @@ function cajaSinBorde(px, w, h) {
 }
 
 if (typeof module !== "undefined") module.exports = { editarCantidades, cajaSinBorde, vivo, productoUsado, clienteUsado, proveedorUsado, materialUsado, marcarEntrega, dirReparto, rutaMaps, resumenVisitas, ESTADOS, activosPor, PLANTILLAS_NOVEDAD, conNombre, descCantidad, precioDistribuidor, proximoTramo, resumenDistribuidores, resultadosEventos, ORIGEN, tipoVenta, esVenta, aCsv, enRango, ventasAFilas, detalleComisiones, comisionesAFilas, bajoMinimo, totalVenta, cobrado, saldo, pagoMpVivo, devuelveStock, porMoneda, catalogoDesdeCsv, precioConGanancia, gananciaPct, inventario, margenes, resumenResenas, productosAFilas, inventarioAFilas, COL_NUEVO_STOCK, numeroCelda, filasAProductos,
-  resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
+  resumenMes, resumenRango, serieVentas, masVendidos, comisiones, registrarPago, conDia, cambiarFecha, datosEjemplo, nuevoNumero, mesDe, suma, hoy, importarPedidosWeb,
   dbVacia, cambiosDb, marcarEnviado, aplicarServidor, resumenCaja, cajaAbierta, cierreCaja, textoCierre, respaldoAHojas, esEfectivo, MENSAJES_BASE, NEGOCIO_BASE, DATOS_MENSAJE, claveMensaje, armarMensaje, mensajeDe };

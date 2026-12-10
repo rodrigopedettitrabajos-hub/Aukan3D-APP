@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=2.02">
-  <link rel="stylesheet" href="admin.css?v=2.02">
-  <script src="../tema.js?v=2.02"></script>
+  <link rel="icon" href="../favicon.png?v=2.03">
+  <link rel="stylesheet" href="admin.css?v=2.03">
+  <script src="../tema.js?v=2.03"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -527,6 +527,7 @@
       <label>Vendedor <select name="vendedor" required></select></label>
       <label>Moneda <select name="moneda"><option value="UYU">Pesos uruguayos ($)</option><option value="USD">Dólares (USD)</option></select></label>
       <label id="venta-entrega">Entrega <select name="entrega"><option>Retiro coordinado</option><option>En la feria</option><option>Envío por agencia</option></select></label>
+      <label>Fecha <input name="fecha" type="date" required></label>
       <label>¿De dónde vino? <select name="canal"><option value="">En persona o no sé</option><option>Instagram</option><option>Facebook Marketplace</option><option>WhatsApp</option><option>TikTok</option><option>Recomendación</option><option>Distribuidor</option><option>Otro</option></select></label>
     </div>
     <fieldset class="items-venta"><legend>Productos</legend>
@@ -752,7 +753,9 @@
       <label>Entrega <select name="entrega"><option>Retiro coordinado</option><option>Envío por agencia</option><option>En la feria</option></select></label>
       <label>Dirección o punto de retiro <input name="donde" maxlength="160" placeholder="Ej.: Shopping Tres Cruces" list="puntos-retiro"><datalist id="puntos-retiro"></datalist></label>
       <label>Vendedor <select name="vendedor"></select></label>
+      <label>Fecha <input name="fecha" type="date" required></label>
       <label class="todo">Nota (opcional) <textarea name="nota" maxlength="1000" rows="2"></textarea></label>
+      <fieldset class="todo editar-items" id="editar-pagos-caja"><legend>Medio de pago</legend><div id="editar-pagos"></div></fieldset>
       <fieldset class="todo editar-items"><legend>Cantidades</legend><div id="editar-items"></div></fieldset>
     </div>
     <p class="error" id="editar-pedido-error" aria-live="polite"></p>
@@ -1138,12 +1141,12 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=2.02"></script>
-<script src="../productos.js?v=2.02"></script>
-<script src="../catalogo.js?v=2.02"></script>
-<script src="datos.js?v=2.02"></script>
-<script src="excel.js?v=2.02"></script>
-<script src="ayuda.js?v=2.02"></script>
-<script src="admin.js?v=2.02"></script>
+<script src="../config.js?v=2.03"></script>
+<script src="../productos.js?v=2.03"></script>
+<script src="../catalogo.js?v=2.03"></script>
+<script src="datos.js?v=2.03"></script>
+<script src="excel.js?v=2.03"></script>
+<script src="ayuda.js?v=2.03"></script>
+<script src="admin.js?v=2.03"></script>
 </body>
 </html>

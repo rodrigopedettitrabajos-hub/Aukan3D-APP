@@ -2,6 +2,11 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.03 · 2026-12-10
+- **Fecha de ventas y pedidos (pedido de Damarys, ticket N° 10):** en **Nueva venta / Nuevo pedido** hay un campo **Fecha** (hoy por defecto) para cargar una venta de un día anterior; el pago que se anota con ella queda con esa misma fecha. En **Editar datos** del pedido se puede cambiar la fecha: se conserva la hora y los pagos anotados ese mismo día se mueven con la venta (los de Mercado Pago no, su fecha es la del cobro real). No se aceptan fechas futuras. Estadísticas, comisiones y Excel siguen la fecha nueva; el cierre de caja de feria no cambia (va por caja).
+- **Medio de pago de un pago ya registrado:** en **Editar datos** aparece "Medio de pago" con cada pago y su medio para corregirlo. Los cobros de Mercado Pago no se cambian.
+- Fecha y medio solo los cambia quien tiene permiso de Ventas. Todo queda en la **Auditoría** ("Modificó pedido · N° … · fecha …; pagos").
+
 ## V2.02 · 2026-12-09
 - **Panel > Gastos en celular:** con la columna Cantidad la tabla se pasaba de ancho y el monto quedaba fuera de la pantalla. En pantallas de hasta 700 px, la cantidad y el monto pasan a un renglón bajo el concepto (ej. "2 kg · USD 26") y la tabla entra sin desplazarse hacia el costado.
 
