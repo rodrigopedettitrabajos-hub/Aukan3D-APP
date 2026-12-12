@@ -638,12 +638,30 @@ async function enviar(ev) {
   // Los montos del servidor mandan; si falló, los calculamos acá y el pedido sale por WhatsApp.
   registro(r.ok ? r.numero : undefined, r.ok ? r.total : suma);
   const pago = r.ok && /^https:\/\/([\w-]+\.)*mercadopago\.com(\.[a-z]{2})?\//.test(r.pago || "") ? r.pago : "";
+  if (pago) escribir(CLAVE_SIN_PAGAR, { numero: String(r.numero), whatsapp: cliente.whatsapp });
   mostrarPago({ pago, sena, recibido: !!r.ok, total: r.ok ? r.total : suma, aPagar: r.ok ? r.aPagar : undefined,
     texto: `${texto}\nPedido N° ${ultimoPedido.numero}` + (pago ? `\nLink de pago: ${pago}` : "") });
   if (r.ok) terminar(form); // ya está en la planilla; si falló, el carrito queda hasta que lo manden
 }
 
 let ultimoPedido = null;
+// V2.06: pedido con link de Mercado Pago que todavía no se pagó. Si el cliente vuelve a la tienda sin pagar (cierra la ventana
+// del pago, vuelve atrás desde Mercado Pago o el pago no se completa), el servidor devuelve sus unidades en oferta y el
+// catálogo se vuelve a leer, así el descuento sigue a la vista. El pedido no se borra: si igual lo paga, entra.
+const CLAVE_SIN_PAGAR = "aukan_sin_pagar";
+async function liberarSinPagar() {
+  const p = leerJson(CLAVE_SIN_PAGAR, null);
+  if (!p || !cfg.pedidosUrl) return;
+  escribir(CLAVE_SIN_PAGAR, null);
+  try {
+    const r = await (await fetch(cfg.pedidosUrl.replace("/api/pedidos", "/api/pedidos/liberar"), { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(p) })).json();
+    if (!(r.devueltas > 0)) return;
+    productos = productosDesdeCsv(await (await fetch(cfg.catalogoCsvUrl, { cache: "no-store" })).text());
+    pintar();
+    if (enDetalle) pintarDetalle();
+  } catch { /* sin conexión: las unidades vuelven solas cuando vence el link */ }
+}
+addEventListener("pageshow", (e) => { if (e.persisted) liberarSinPagar(); }); // volvió atrás desde Mercado Pago (página guardada por el navegador)
 // Con servidor el pedido llega solo al panel: el botón no pasa por WhatsApp y después se paga con Mercado Pago.
 const TEXTO_ENVIAR = cfg.pedidosUrl ? "Hacer pedido y pagar" : "Enviar pedido por WhatsApp";
 if (cfg.pedidosUrl) {
@@ -735,6 +753,7 @@ $("#pago-listo").addEventListener("click", () => {
 });
 
 $("#carrito").addEventListener("close", () => {
+  if (!$("#pago").hidden) liberarSinPagar(); // cerró la ventana del pago
   for (const e of [$("#items"), $(".total"), $("#plazo"), $("#checkout")]) e.hidden = false;
   $("#pago").hidden = true;
 });
@@ -761,6 +780,7 @@ function volverDeMp() {
   const numero = (String(q.get("external_reference") || "").match(/^AUKAN-(?:P-)?(\w+)$/) || [])[1];
   if (!numero) return;
   const estado = q.get("collection_status") || q.get("status") || "";
+  if (/approved|pending|in_process/.test(estado)) escribir(CLAVE_SIN_PAGAR, null); // pagó (o se está acreditando): nada que devolver
   const [titulo, texto] = VUELTA_MP[estado === "approved" ? "approved" : /pending|in_process/.test(estado) ? "pending" : "otro"];
   const p = leerPedidos().find((x) => String(x.numero) === numero) || [leerJson(CLAVE_ULTIMO, null)].find((x) => String(x?.numero) === numero);
   $("#volvio-titulo").textContent = titulo;
@@ -963,7 +983,7 @@ $("#f-avisame").addEventListener("submit", async (e) => {
 $("#cupon-ok").addEventListener("click", aplicarCupon);
 $("#cupon-c").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); aplicarCupon(); } });
 $("#cupon-quitar").addEventListener("click", () => quitarCupon());
-cargar();
+cargar().then(liberarSinPagar); // volvió a entrar sin pagar el último pedido
 // Envíos y datos del negocio que se editan en el panel.
 if (cfg.apiUrl) fetch(cfg.catalogoCsvUrl.replace("/api/productos.csv", "/api/tienda")).then((r) => r.json()).then((d) => {
   if (!d.ok) return;
