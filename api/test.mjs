@@ -785,6 +785,21 @@ const pid6 = "of" + unico;
 assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid6, data: { id: pid6, nombre: "OFERTA", categoria: "X", precio: 1000, stock: 5, activo: true, oferta: { precio: 500, n: 1 } } }] })).ok);
 const r6 = await Promise.all([1, 2, 3, 4].map((i) => pedir("/api/pedidos", { body: { cliente: { nombre: "Of " + i, whatsapp: "092 " + i + unico.slice(-5), entrega: "Retiro", modo: "total" }, items: [{ id: pid6, cant: 1 }] }, ip: "10.64.0." + i })));
 assert.deepStrictEqual(r6.map((x) => x.j.total).sort(), [1000, 1000, 1000, 500], JSON.stringify(r6.map((x) => x.j)));
+// V2.06: pedido con la última unidad en oferta, sin pagar; el cliente vuelve a la tienda: la oferta vuelve. Si después paga, se vuelve a restar.
+const pid7 = "ol" + unico, tel7 = "091 7" + unico.slice(-5), quedan7 = async () => (await pedir("/api/productos.csv")).t.match(new RegExp(`^${pid7},.*,(\\d*)\r?$`, "m"))[1];
+assert.ok((await guardarL(token, { set: [{ col: "productos", id: pid7, data: { id: pid7, nombre: "OFERTA7", categoria: "X", precio: 1000, stock: 5, activo: true, oferta: { precio: 500, n: 1 } } }] })).ok);
+const p7 = (await pedir("/api/pedidos", { body: { cliente: { nombre: "Vuelve", whatsapp: tel7, entrega: "Retiro", modo: "total" }, items: [{ id: pid7, cant: 1 }] }, ip: "10.65.0.1" })).j;
+assert.ok(p7.ok && p7.pago && p7.total === 500, JSON.stringify(p7));
+assert.strictEqual(await quedan7(), "");
+const liberar = (whatsapp) => pedir("/api/pedidos/liberar", { body: { numero: String(p7.numero), whatsapp }, ip: "10.65.0.2" });
+assert.strictEqual((await liberar("099 000 000")).j.devueltas, 0); // otro WhatsApp: no
+assert.strictEqual((await liberar(tel7)).j.devueltas, 1);
+assert.strictEqual(await quedan7(), "1");
+assert.strictEqual((await liberar(tel7)).j.devueltas, 0); // una sola vez
+pagos3.set("7790", { id: 7790, status: "approved", external_reference: "AUKAN-" + p7.numero, transaction_amount: 500, currency_id: "UYU", date_approved: new Date().toISOString() });
+assert.strictEqual((await avisoMp("7790")).j.registrado, true);
+assert.strictEqual(await quedan7(), ""); // lo pagó igual: la unidad se vuelve a descontar
+assert.ok(!(await datosDe(token)).ventas.find((v) => v.numero === String(p7.numero)).ofertaDevuelta);
 await mp({ token: "" });
 mock3.close();
 

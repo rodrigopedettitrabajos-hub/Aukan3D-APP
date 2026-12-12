@@ -40,6 +40,7 @@ async function rutear(req, env, url) {
   if (m === "GET" && p.startsWith("/api/fotos/")) return foto(env, p.slice(11).replace(/\.webp$/, ""));
   if (m === "POST" && p === "/api/pedidos") return nuevoPedido(req, env);
   if (m === "POST" && p === "/api/pedidos/estado") return estadoPedidos(req, env);
+  if (m === "POST" && p === "/api/pedidos/liberar") return liberarPedido(req, env);
   if (m === "POST" && p === "/api/resenas") return nuevaResena(req, env);
   if (m === "GET" && p === "/api/cupon") return consultaCupon(req, env, url);
   if (m === "POST" && p === "/api/avisos") return nuevoAviso(req, env);
@@ -299,6 +300,23 @@ async function estadoPedidos(req, env) {
   return json({ ok: true, estados, pagos });
 }
 
+// V2.06: el cliente hizo el pedido, no pagó y volvió a la tienda. Sus unidades en oferta vuelven al producto ya, para que el
+// descuento siga a la vista (antes quedaban tomadas hasta que vencía el link, 7 días). El pedido queda, por si igual lo paga.
+// Mismo control que "Mis pedidos": número + WhatsApp. La marca ofertaDevuelta se pone en la misma consulta: no se devuelve dos veces.
+async function liberarPedido(req, env) {
+  let b;
+  try { b = await leerJson(req, 5_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
+  if (!(await pasaLimite(env, "lib:" + (req.headers.get("CF-Connecting-IP") || ""), 30, 600_000))) return json({ ok: false, error: "limite" }, 429);
+  const [v] = await pedidosDelCliente(env, [{ numero: b.numero, whatsapp: b.whatsapp }]);
+  const ofertas = v?.espera && !v.ofertaDevuelta ? (v.items || []).filter((i) => i.oferta).map((i) => ({ id: String(i.id), precio: i.precio, cant: i.cant })) : [];
+  if (!ofertas.length) return json({ ok: true, devueltas: 0 });
+  const marcado = await env.DB.prepare(`UPDATE docs SET data = json_set(data, '$.ofertaDevuelta', json('true')) WHERE col = 'ventas' AND id = ?
+    AND json_extract(data, '$.espera') = 1 AND json_extract(data, '$.ofertaDevuelta') IS NULL RETURNING id`).bind(String(v.numero)).first();
+  if (!marcado) return json({ ok: true, devueltas: 0 });
+  await devolverOferta(env, ofertas, Date.now());
+  return json({ ok: true, devueltas: ofertas.reduce((s, x) => s + x.cant, 0) });
+}
+
 // ---------- reseñas: el cliente califica un pedido entregado (mismo control: número + WhatsApp del pedido) ----------
 // Una por pedido (id = número); si la manda de nuevo, la reemplaza.
 async function nuevaResena(req, env) {
@@ -451,7 +469,7 @@ const devolverOferta = (env, lista, ahora) => lista.length ? env.DB.batch(lista.
 async function limpiarSinPagar(env, ahora) {
   const antes = ahora - (DIAS_ESPERA + 1) * 86400_000;
   const { results } = await env.DB.prepare(`DELETE FROM docs WHERE col = 'ventas' AND actualizado < ? AND data LIKE '%"espera":true%' RETURNING data`).bind(antes).all();
-  const ofertas = results.flatMap((r) => (JSON.parse(r.data).items || []).filter((i) => i.oferta).map((i) => ({ id: String(i.id), precio: i.precio, cant: i.cant })));
+  const ofertas = results.map((r) => JSON.parse(r.data)).filter((v) => !v.ofertaDevuelta).flatMap((v) => (v.items || []).filter((i) => i.oferta).map((i) => ({ id: String(i.id), precio: i.precio, cant: i.cant })));
   await devolverOferta(env, ofertas, ahora);
   await env.DB.prepare(`DELETE FROM docs WHERE col = 'clientes' AND actualizado < ? AND json_extract(data, '$.pendiente') IS NOT NULL
     AND id NOT IN (SELECT CAST(json_extract(data, '$.cliente') AS TEXT) FROM docs WHERE col = 'ventas' AND json_extract(data, '$.cliente') IS NOT NULL)`).bind(antes).run();
@@ -590,6 +608,14 @@ async function anotarPagoMp(env, numero, x) {
   const avanza = v.estado === 0;
   if (avanza) v.estado = 1;
   delete v.espera; // pagado: ahora sí entra al panel (llega como pedido nuevo)
+  // Lo pagó después de volver a la tienda (liberarPedido): sus unidades en oferta se vuelven a restar, sin bajar de 0.
+  // shortcut: si en el mismo instante otro cliente compró la última, esa oferta se vendió una vez de más (el stock igual manda).
+  if (v.ofertaDevuelta) {
+    delete v.ofertaDevuelta;
+    const ofs = v.items.filter((i) => i.oferta);
+    if (ofs.length) await env.DB.batch(ofs.map((i) => env.DB.prepare(`UPDATE docs SET data = json_set(data, '$.oferta.n', MAX(COALESCE(json_extract(data, '$.oferta.n'), 0) - ?1, 0))
+      WHERE col = 'productos' AND id = ?2 AND json_extract(data, '$.oferta') IS NOT NULL`).bind(i.cant, String(i.id))));
+  }
   await guardarDoc(env, "ventas", String(v.numero), v).run();
   await anotar(env, { usuario: "mercadopago", nombre: "Mercado Pago" }, "", "Registró un pago", `Pedido N° ${v.numero} · $ ${monto} · operación ${x.id}`);
   // Cliente nuevo que esperaba este pago: ahora sí entra a Clientes.

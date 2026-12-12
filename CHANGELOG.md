@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.06 · 2026-12-12
+- **Tienda, oferta que se perdía al no pagar:** si el cliente hacía el pedido de un producto en oferta y no lo pagaba (cerraba la ventana del pago, volvía atrás desde Mercado Pago o el pago no se completaba), las unidades en oferta quedaban tomadas por ese pedido hasta que vencía el link, unos 7 días, y al volver a la tienda el producto ya no aparecía con descuento. Ahora, al volver sin pagar, esas unidades vuelven a la oferta en el momento y el catálogo se actualiza. El pedido sin pagar no se borra: si igual lo paga con el link, entra normal y las unidades se vuelven a descontar.
+
 ## V2.05 · 2026-12-10
 - **Comisiones solo de ventas finalizadas (pedido de Francisco, ticket N° 11):** en **Usuarios y comisiones**, las columnas Ventas, Vendido y A liquidar, el **Detalle** de cada vendedor y los CSV cuentan solo las ventas en estado **Entregado**. Un pedido que sigue en curso (Recibido, A imprimir, En impresión, Listo para entregar) no comisiona; entra solo cuando se marca entregado, en el mes de la venta. Las ventas de feria y las "+ Nueva venta" ya nacen entregadas, así que comisionan como antes.
 
