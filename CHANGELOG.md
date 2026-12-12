@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.07 · 2026-12-12
+- **Tienda, Ordenar "En descuento":** el selector **Ordenar** del catálogo suma la opción **En descuento**, que muestra primero los productos que tienen unidades con descuento; después siguen los demás en el orden de Popular. Respeta la categoría, el buscador y Favoritos.
+
 ## V2.06 · 2026-12-12
 - **Tienda, oferta que se perdía al no pagar:** si el cliente hacía el pedido de un producto en oferta y no lo pagaba (cerraba la ventana del pago, volvía atrás desde Mercado Pago o el pago no se completaba), las unidades en oferta quedaban tomadas por ese pedido hasta que vencía el link, unos 7 días, y al volver a la tienda el producto ya no aparecía con descuento. Ahora, al volver sin pagar, esas unidades vuelven a la oferta en el momento y el catálogo se actualiza. El pedido sin pagar no se borra: si igual lo paga con el link, entra normal y las unidades se vuelven a descontar.
 
