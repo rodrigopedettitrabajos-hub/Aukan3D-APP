@@ -635,6 +635,9 @@ async function anotarPagoMp(env, numero, x) {
   await env.DB.prepare("UPDATE docs SET data = json_remove(data, '$.pendiente'), actualizado = ? WHERE col = 'clientes' AND id = ? AND json_extract(data, '$.pendiente') IS NOT NULL")
     .bind(Date.now(), String(v.cliente)).run();
   if (avanza) enSegundoPlano(env, avisarPush(env, v));
+  // V2.08: aviso al celular de todo el equipo (como "Tarea nueva"), aunque el panel esté cerrado.
+  enSegundoPlano(env, enviarPush(env, "numero LIKE 'panel:%'", [], { titulo: "Aukan3D · Pago aprobado", texto: `Pedido N° ${v.numero}: Mercado Pago aprobó $ ${monto}.`,
+    url: "admin/#ventas", tag: "pago-" + x.id }));
   return true;
 }
 // Pagos que no se anotan en el pedido (sin pedido, de más, devueltos): una fila en la Auditoría por operación (Mercado Pago avisa más de una vez).
