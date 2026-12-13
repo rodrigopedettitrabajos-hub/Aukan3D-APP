@@ -525,9 +525,58 @@ function barras(filas) { // filas: [[etiqueta, valor, texto]]
 }
 function tabla(cabeza, filas, vacio, clase = "") {
   if (!filas.length) return el("p", { className: "vacio caja", textContent: vacio });
-  return el("div", { className: "tabla-caja" }, el("table", { className: "tabla " + clase },
+  const t = el("table", { className: "tabla " + clase },
     el("thead", {}, el("tr", {}, ...cabeza.map((c) => typeof c === "string" ? el("th", { textContent: c.replace(/^#/, ""), className: c.startsWith("#") ? "num" : "" }) : c.tagName === "TH" ? c : el("th", {}, c)))),
-    el("tbody", {}, ...filas)));
+    el("tbody", {}, ...filas));
+  ordenable(t, cabeza, clase + "|" + cabeza.filter((c) => typeof c === "string").join("|"));
+  return el("div", { className: "tabla-caja" }, t);
+}
+// V2.09, norma de Rodrigo: toda tabla con datos se ordena tocando el encabezado (↕, otro toque invierte), como Productos.
+// Ordena las filas ya armadas por lo que se lee en la celda: fechas (dd/mm/aaaa [hh:mm]), números ($ 1.234, N° 12, 5 %) o texto.
+// No cuenta el texto chico de abajo (<small>) ni los botones; una columna de solo botones no se ordena. Las celdas vacías ("—") van al final.
+const ordenTablas = {}; // por tabla: { i, dir }; se mantiene al repintar
+function valorCelda(c) {
+  let t = "";
+  const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) if (!n.parentElement.closest("small, select, option, .btn")) t += n.textContent;
+  t = t.replace(/\s+/g, " ").trim();
+  const campo = !t && c.querySelector("input:not([type=checkbox]):not([type=file]), select"); // celda que se edita en la fila: vale lo que tiene
+  if (campo) t = campo.tagName === "SELECT" ? campo.selectedOptions[0]?.textContent.trim() || "" : campo.value.trim();
+  if (!t || t === "—" || t === "-") return null;
+  const f = t.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\D{1,3}(\d{1,2}):(\d{2}))?/);
+  if (f) return +(f[3] + f[2] + f[1] + (f[4] || "0").padStart(2, "0") + (f[5] || "00"));
+  const n = t.match(/^(?:\$|USD|N°|#)?\s*(-?\d[\d.]*(?:,\d+)?)(?:\s?[%a-záéíóúñ./ ]*)(?: · .*)?$/i); // con unidad atrás: "5 %", "0,5 kg", "$ 900 / kg", "4 unidades"; "$ 400 · USD 70" vale 400
+  return n ? +n[1].replace(/\./g, "").replace(",", ".") : normalizar(t);
+}
+function ordenable(t, cabeza, clave) {
+  const filas = [...t.tBodies[0].rows];
+  if (filas.some((r) => r.cells.length !== cabeza.length)) return; // filas raras (celdas unidas): se deja como viene
+  const vals = filas.map((r) => [...r.cells].map(valorCelda)), ths = [...t.tHead.rows[0].cells], botones = [];
+  const aplicar = () => {
+    const o = ordenTablas[clave];
+    for (const [i, b] of botones) {
+      const activo = o?.i === i;
+      b.classList.toggle("activo", activo); b.lastChild.textContent = activo ? (o.dir > 0 ? " ↑" : " ↓") : " ↕";
+      ths[i].ariaSort = activo ? (o.dir > 0 ? "ascending" : "descending") : "none";
+    }
+    if (!o) return;
+    const idx = filas.map((_, k) => k).sort((a, b) => {
+      const x = vals[a][o.i], y = vals[b][o.i];
+      if (x === null || y === null) return (x === null) - (y === null);
+      if (typeof x !== typeof y) return typeof x === "number" ? -1 : 1;
+      return o.dir * (typeof x === "number" ? (x > y) - (x < y) : x.localeCompare(y, "es", { numeric: true }));
+    });
+    t.tBodies[0].append(...idx.map((k) => filas[k]));
+  };
+  cabeza.forEach((c, i) => {
+    if (typeof c !== "string" || !c.replace(/^#/, "") || vals.every((v) => v[i] === null)) return;
+    const nombre = c.replace(/^#/, ""), num = vals.some((v) => typeof v[i] === "number");
+    const b = el("button", { type: "button", className: "orden", ariaLabel: `Ordenar por ${nombre}`, title: "Ordenar",
+      onclick: () => { const o = ordenTablas[clave]; ordenTablas[clave] = { i, dir: o?.i === i ? -o.dir : num ? -1 : 1 }; aplicar(); } }, nombre, el("span", { ariaHidden: "true", textContent: " ↕" }));
+    ths[i].replaceChildren(b); botones.push([i, b]);
+  });
+  if (ordenTablas[clave]?.i >= cabeza.length) delete ordenTablas[clave];
+  aplicar();
 }
 const td = (t, cls = "") => el("td", { className: cls }, t);
 // N° de operación de Mercado Pago de un pago: se toca para copiarlo y buscarlo en Mercado Pago (Actividad).
