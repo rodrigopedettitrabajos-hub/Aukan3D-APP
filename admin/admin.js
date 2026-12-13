@@ -520,20 +520,22 @@ function mpEnVivo(v) {
   const caja = el("div", { className: "mp-vivo" }, el("p", { className: "sub chico", textContent: "Mercado Pago: consultando…" }));
   llamar(`/api/admin/mp/pedido?n=${encodeURIComponent(v.numero)}`).then((r) => {
     if (!r.configurado || !r.pagos.length) return caja.remove();
-    caja.replaceChildren(el("p", { className: "sub chico", textContent: "Mercado Pago (en vivo)" }), ...r.pagos.map((x) => {
+    caja.replaceChildren(el("p", { className: "sub chico", textContent: "Mercado Pago (en vivo)" }), ...r.pagos.flatMap((x) => {
       const [txt, tono] = ESTADO_MP[x.estado] || [x.estado, "e4"];
       const parcial = x.devuelto > 0 && x.estado !== "refunded" ? ` · devolvió ${plata(x.devuelto, x.moneda)}` : "";
-      return el("p", { className: "linea", textContent: `${fecha(x.fecha)}${parcial} ` },
-        el("span", { className: `pill ${tono}`, textContent: txt, title: DETALLE_MP[x.detalle] || x.detalle }), opMp(x.id), el("b", { textContent: plata(x.monto, x.moneda) }));
+      const motivo = x.estado !== "approved" && (DETALLE_MP[x.detalle] || x.detalle); // el motivo a la vista: por qué no entró la plata
+      return [el("p", { className: "linea", textContent: `${fecha(x.fecha)}${parcial} ` },
+        el("span", { className: `pill ${tono}`, textContent: txt }), opMp(x.id), el("b", { textContent: plata(x.monto, x.moneda) })),
+        motivo ? el("p", { className: "sub chico mp-motivo", textContent: motivo }) : ""];
     }));
   }).catch((e) => { if (e.message === "sesion") return; caja.replaceChildren(el("p", { className: "sub chico", textContent: "Mercado Pago no respondió: abrí el pedido de nuevo en un rato." })); });
   return caja;
 }
-// Motivos más comunes de Mercado Pago, en criollo (se ven al pasar el mouse por el estado).
+// Motivos más comunes de Mercado Pago, en criollo (se ven debajo del estado).
 const DETALLE_MP = { accredited: "Acreditado", pending_contingency: "Mercado Pago lo está procesando", pending_review_manual: "En revisión manual de Mercado Pago",
   pending_waiting_payment: "Esperando que pague (Abitab/Redpagos)", cc_rejected_insufficient_amount: "Sin saldo suficiente", cc_rejected_bad_filled_security_code: "Código de seguridad mal",
   cc_rejected_bad_filled_date: "Vencimiento mal", cc_rejected_bad_filled_other: "Datos de tarjeta mal", cc_rejected_call_for_authorize: "Tiene que autorizarlo con el banco",
-  cc_rejected_high_risk: "Rechazado por seguridad", cc_rejected_other_reason: "El banco lo rechazó", expired: "Venció sin pagar", by_collector: "Lo canceló/devolvió el vendedor", by_payer: "Lo canceló el cliente" };
+  cc_rejected_high_risk: "Rechazado por seguridad", cc_rejected_other_reason: "El banco lo rechazó", expired: "Venció sin pagar", by_collector: "Lo hizo Aukan3D (devolución o cancelación)", by_payer: "Lo canceló el cliente" };
 const opsMp = (v) => v.pagos.filter((p) => p.mp).map((p) => opMp(p.mp));
 function filaVenta(v, extra = [], soloLectura = false) {
   const est = soloLectura ? pastilla(v) : celdaEstado(v);

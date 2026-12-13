@@ -1013,3 +1013,4 @@ legend { padding: 0 6px; font-weight: 600; }
 /* V2.08: cobros de Mercado Pago en vivo, en Ver pedido */
 .mp-vivo { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .mp-vivo .pill { align-self: center; }
+.mp-motivo { margin: -2px 0 4px; text-align: right; }
