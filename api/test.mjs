@@ -191,7 +191,7 @@ const mock = http.createServer((q, s) => {
   const ok = q.headers.authorization === "Bearer " + BUENA, enviar = (st, o) => { s.writeHead(st, { "Content-Type": "application/json" }); s.end(JSON.stringify(o)); };
   if (!ok) return enviar(401, { message: "invalid_token" });
   if (q.url === "/users/me") return enviar(200, { id: 123, nickname: "AUKAN3D", email: "x@y.uy", site_id: "MLU", tags: ["test_user"] });
-  if (q.url.startsWith("/v1/payments/search")) return enviar(200, { results: [
+  if (q.url.startsWith("/v1/payments/search")) return mpBuscas.push(q.url), enviar(200, { results: [
     { id: 991, date_created: "2026-11-28T10:00:00Z", status: "approved", status_detail: "accredited", transaction_amount: 950, currency_id: "UYU", external_reference: "AUKAN-1001", payment_method_id: "visa" },
     { id: 992, date_created: "2026-11-28T09:00:00Z", status: "rejected", status_detail: "cc_rejected_other_reason", transaction_amount: 500, currency_id: "UYU", external_reference: "AUKAN-1002", payment_method_id: "master" }] });
   if (q.url === "/v1/payments/555") return enviar(200, { id: 555, status: "approved", external_reference: "AUKAN-" + numMp, transaction_amount: montoMp, currency_id: "UYU", date_approved: "2026-11-28T10:00:00Z" });
@@ -202,7 +202,7 @@ const mock = http.createServer((q, s) => {
   enviar(404, {});
 }).listen(8799);
 let numMp = "0", montoMp = 0;
-const refs = [], prefs = [];
+const refs = [], prefs = [], mpBuscas = [];
 const mp = (body, tok = token, e = "") => pedir("/api/admin/mp" + e, { token: tok, body });
 assert.strictEqual((await pedir("/api/admin/mp")).r.status, 401); // sin sesión
 assert.strictEqual((await mp({ token: "" })).j.configurado, false);
@@ -255,6 +255,12 @@ assert.ok(prefTienda && new Date(prefTienda.expiration_date_to) > Date.now() + 5
 assert.strictEqual((await aviso("558")).j.registrado, false);
 await aviso("558");
 assert.strictEqual((await pedir("/api/admin/auditoria?q=" + encodeURIComponent("operación 558"), { token })).j.filas.filter((f) => f.accion === "Pago sin pedido").length, 1);
+// V2.08: Ver pedido consulta en vivo los cobros de un pedido, solo los de su referencia (el de mentira devuelve AUKAN-1001 y AUKAN-1002).
+const enVivo = (await pedir("/api/admin/mp/pedido?n=1002", { token })).j;
+assert.ok(enVivo.ok && enVivo.pagos.length === 1 && enVivo.pagos[0].id === "992" && enVivo.pagos[0].estado === "rejected" && enVivo.pagos[0].detalle === "cc_rejected_other_reason", JSON.stringify(enVivo));
+assert.ok(mpBuscas.at(-1).includes("external_reference=AUKAN-1002"), mpBuscas.at(-1));
+assert.strictEqual((await pedir("/api/admin/mp/pedido?n=abc", { token })).r.status, 400);
+assert.strictEqual((await pedir("/api/admin/mp/pedido?n=1002")).r.status, 401);
 assert.strictEqual((await mp({ token: "" })).j.configurado, false);
 mock.close();
 

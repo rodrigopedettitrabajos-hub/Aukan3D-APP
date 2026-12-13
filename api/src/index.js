@@ -94,11 +94,12 @@ async function rutaAdmin(req, env, url, p, m, quien, ip) {
     if (m === "GET" && /^\/api\/admin\/respaldos\/\d{4}-\d{2}-\d{2}$/.test(p)) { await anotar(env, quien, ip, "Bajó un respaldo", p.slice(-10)); return respaldo(env, p.slice(-10)); }
   }
   if (m === "GET" && p === "/api/admin/estado") return quien.permisos.includes("base") ? estadoBases(env) : no();
-  if (p.startsWith("/api/admin/mp/cobro")) { if (!puedeCobrar(quien)) return no(); }
+  if (p.startsWith("/api/admin/mp/cobro") || p === "/api/admin/mp/pedido") { if (!puedeCobrar(quien)) return no(); }
   else if (p.startsWith("/api/admin/mp") && !quien.permisos.includes("mp")) return no();
   if (m === "GET" && p === "/api/admin/mp") return estadoMp(env);
   if (m === "POST" && p === "/api/admin/mp") return guardarMp(req, env);
   if (m === "POST" && p === "/api/admin/mp/cobro") return cobroMp(req, env);
+  if (m === "GET" && p === "/api/admin/mp/pedido") return pagosMpPedido(env, url.searchParams.get("n"));
   if (p.startsWith("/api/admin/distribuidores") && !quien.permisos.includes("accesos")) return no();
   if (m === "GET" && p === "/api/admin/distribuidores") return json({ ok: true, accesos: (await cuentasDist(env)).map(sinClave), invitaciones: await invitacionesDist(env) });
   // La invitación abre los datos del distribuidor (WhatsApp, correo, zona): pide también ver clientes.
@@ -533,6 +534,18 @@ async function estadoMp(env) {
     pagos: (pagos?.results || []).map((x) => ({ id: String(x.id), fecha: x.date_created, estado: x.status, detalle: x.status_detail || "",
       monto: x.transaction_amount, moneda: x.currency_id, referencia: String(x.external_reference || ""), medio: x.payment_method_id || "" })) });
 }
+// Estado en vivo de los cobros de Mercado Pago de un pedido (aprobados, pendientes, rechazados, devueltos), para Ver pedido.
+async function pagosMpPedido(env, numero) {
+  if (!/^\d{1,12}$/.test(numero || "")) return json({ ok: false, error: "invalido" }, 400);
+  const { token } = await credencialMp(env);
+  if (!token) return json({ ok: true, configurado: false, pagos: [] });
+  const res = await pedirMp(env, token, `/v1/payments/search?sort=date_created&criteria=desc&limit=20&external_reference=${referencia(env, numero)}`).catch(() => null);
+  if (!res?.ok) return json({ ok: false, error: "mp" }, 502);
+  const r = await res.json();
+  return json({ ok: true, configurado: true, pagos: (r.results || []).filter((x) => String(x.external_reference) === referencia(env, numero)).map((x) => ({
+    id: String(x.id), fecha: x.date_created, estado: x.status, detalle: x.status_detail || "", monto: x.transaction_amount, moneda: x.currency_id,
+    devuelto: x.transaction_amount_refunded || 0, medio: x.payment_method_id || "" })) });
+}
 async function guardarMp(req, env) {
   let body;
   try { body = await leerJson(req, 2_000); } catch { return json({ ok: false, error: "invalido" }, 400); }
@@ -622,6 +635,9 @@ async function anotarPagoMp(env, numero, x) {
   await env.DB.prepare("UPDATE docs SET data = json_remove(data, '$.pendiente'), actualizado = ? WHERE col = 'clientes' AND id = ? AND json_extract(data, '$.pendiente') IS NOT NULL")
     .bind(Date.now(), String(v.cliente)).run();
   if (avanza) enSegundoPlano(env, avisarPush(env, v));
+  // V2.08: aviso al celular de todo el equipo (como "Tarea nueva"), aunque el panel esté cerrado.
+  enSegundoPlano(env, enviarPush(env, "numero LIKE 'panel:%'", [], { titulo: "Mercado Pago · Pago aprobado", texto: `Pedido N° ${v.numero}: Mercado Pago aprobó $ ${monto}.`,
+    url: "admin/#ventas", tag: "pago-" + x.id }));
   return true;
 }
 // Pagos que no se anotan en el pedido (sin pedido, de más, devueltos): una fila en la Auditoría por operación (Mercado Pago avisa más de una vez).

@@ -158,8 +158,8 @@ if (!API) for (const s of leerJson("aukan_suscriptores_demo", [])) if (!db.suscr
 function avisoPedidos(n) {
   if (n) notificar(n === 1 ? "Llegó 1 pedido nuevo de la tienda." : `Llegaron ${n} pedidos nuevos de la tienda.`);
 }
-function notificar(t, tag = "pedidos") {
-  avisar(t);
+function notificar(t, tag = "pedidos", mp = false) {
+  avisar(t, null, mp);
   // En otra pestaña o ventana: aviso del navegador, si se dio permiso desde la campana.
   try { if (document.hidden && Notification.permission === "granted") new Notification("Aukan3D", { body: t, icon: "../logo.webp", tag }); } catch { /* sin notificaciones */ }
 }
@@ -172,7 +172,7 @@ function avisoTareas(antes) {
 const pagosMp = () => new Set(db.ventas.flatMap((v) => v.pagos.filter((p) => p.mp).map((p) => p.mp)));
 function avisoPagosMp(antes) {
   for (const v of db.ventas) for (const p of v.pagos) if (p.mp && !antes.has(p.mp))
-    notificar(`Pedido N° ${v.numero}: Mercado Pago confirmó el pago de ${plata(p.monto, v.moneda)}.`, "pago-" + p.mp);
+    notificar(`Pago aprobado · Pedido N° ${v.numero} · ${plata(p.monto, v.moneda)}`, "pago-" + p.mp, true);
 }
 
 // Servidor: cada guardar() manda solo lo cambiado; cada 20 s se trae lo nuevo (pedidos web, otros dispositivos).
@@ -333,15 +333,33 @@ let avisoT;
 function mostrarAviso(si) {
   const a = $("#aviso");
   if (si) ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(a);
-  a.hidden = !si;
+  a.hidden = !si; a.style.translate = a.style.opacity = "";
+}
+// V2.08: el aviso se cierra deslizándolo hacia cualquier lado (más de 60 px); si se suelta antes, vuelve a su lugar.
+{
+  const a = $("#aviso"); let ini = null;
+  a.addEventListener("pointerdown", (e) => { if (!e.target.closest("button, a")) { ini = [e.clientX, e.clientY]; a.setPointerCapture(e.pointerId); } });
+  a.addEventListener("pointermove", (e) => {
+    if (!ini) return;
+    const dx = e.clientX - ini[0], dy = e.clientY - ini[1];
+    a.style.translate = `${dx}px ${dy}px`; a.style.opacity = String(Math.max(1 - Math.hypot(dx, dy) / 200, .3));
+  });
+  const soltar = (e) => {
+    if (!ini) return;
+    const lejos = Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) > 60; ini = null;
+    if (lejos) { clearTimeout(avisoT); mostrarAviso(false); } else a.style.translate = a.style.opacity = "";
+  };
+  a.addEventListener("pointerup", soltar); a.addEventListener("pointercancel", soltar);
 }
 // Si se cierra la ventana donde quedó el aviso (p. ej. Categorías, que avisa y después cierra), el aviso pasa afuera y se sigue viendo con su Deshacer.
 document.addEventListener("close", (e) => { if (e.target.contains?.($("#aviso"))) ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append($("#aviso")); }, true);
-function avisar(t, deshacer) {
-  $("#aviso").replaceChildren(t, deshacer ? el("button", { type: "button", className: "link", textContent: "Deshacer", onclick: () => { deshacer(); guardar(); repintar(); mostrarAviso(false); } }) : "");
+// mp: cartel con los colores de Mercado Pago, para distinguir un cobro aprobado de los demás avisos (V2.08).
+function avisar(t, deshacer, mp = false) {
+  $("#aviso").classList.toggle("aviso-mp", mp);
+  $("#aviso").replaceChildren(mp ? el("span", { className: "marca-mp", textContent: "Mercado Pago" }) : "", t, deshacer ? el("button", { type: "button", className: "link", textContent: "Deshacer", onclick: () => { deshacer(); guardar(); repintar(); mostrarAviso(false); } }) : "");
   mostrarAviso(true);
   clearTimeout(avisoT);
-  avisoT = setTimeout(() => mostrarAviso(false), deshacer ? 10000 : 3500); // Deshacer: 10 s (V1.45)
+  avisoT = setTimeout(() => mostrarAviso(false), deshacer ? 10000 : mp ? 6000 : 3500); // Deshacer: 10 s (V1.45)
 }
 
 // --- Navegación ---
@@ -515,6 +533,27 @@ const td = (t, cls = "") => el("td", { className: cls }, t);
 // N° de operación de Mercado Pago de un pago: se toca para copiarlo y buscarlo en Mercado Pago (Actividad).
 const opMp = (id, texto = `MP ${id}`) => el("button", { type: "button", className: "op-mp", textContent: texto, title: "Copiar el número de operación de Mercado Pago",
   onclick: async (e) => { e.stopPropagation(); const b = e.currentTarget; try { await navigator.clipboard.writeText(String(id)); b.textContent = "Copiado"; } catch { b.textContent = String(id); } setTimeout(() => { b.textContent = texto; }, 1500); } });
+// V2.08: estado en vivo de los cobros de Mercado Pago del pedido (también los pendientes o rechazados, que no quedan como pago).
+function mpEnVivo(v) {
+  const caja = el("div", { className: "mp-vivo" }, el("p", { className: "sub chico", textContent: "Mercado Pago: consultando…" }));
+  llamar(`/api/admin/mp/pedido?n=${encodeURIComponent(v.numero)}`).then((r) => {
+    if (!r.configurado || !r.pagos.length) return caja.remove();
+    caja.replaceChildren(el("p", { className: "sub chico", textContent: "Mercado Pago (en vivo)" }), ...r.pagos.flatMap((x) => {
+      const [txt, tono] = ESTADO_MP[x.estado] || [x.estado, "e4"];
+      const parcial = x.devuelto > 0 && x.estado !== "refunded" ? ` · devolvió ${plata(x.devuelto, x.moneda)}` : "";
+      const motivo = x.estado !== "approved" && (DETALLE_MP[x.detalle] || x.detalle); // el motivo a la vista: por qué no entró la plata
+      return [el("p", { className: "linea", textContent: `${fecha(x.fecha)}${parcial} ` },
+        el("span", { className: `pill ${tono}`, textContent: txt }), opMp(x.id), el("b", { textContent: plata(x.monto, x.moneda) })),
+        motivo ? el("p", { className: "sub chico mp-motivo", textContent: motivo }) : ""];
+    }));
+  }).catch((e) => { if (e.message === "sesion") return; caja.replaceChildren(el("p", { className: "sub chico", textContent: "Mercado Pago no respondió: abrí el pedido de nuevo en un rato." })); });
+  return caja;
+}
+// Motivos más comunes de Mercado Pago, en criollo (se ven debajo del estado).
+const DETALLE_MP = { accredited: "Acreditado", pending_contingency: "Mercado Pago lo está procesando", pending_review_manual: "En revisión manual de Mercado Pago",
+  pending_waiting_payment: "Esperando que pague (Abitab/Redpagos)", cc_rejected_insufficient_amount: "Sin saldo suficiente", cc_rejected_bad_filled_security_code: "Código de seguridad mal",
+  cc_rejected_bad_filled_date: "Vencimiento mal", cc_rejected_bad_filled_other: "Datos de tarjeta mal", cc_rejected_call_for_authorize: "Tiene que autorizarlo con el banco",
+  cc_rejected_high_risk: "Rechazado por seguridad", cc_rejected_other_reason: "El banco lo rechazó", expired: "Venció sin pagar", by_collector: "Lo hizo Aukan3D (devolución o cancelación)", by_payer: "Lo canceló el cliente" };
 const opsMp = (v) => v.pagos.filter((p) => p.mp).map((p) => opMp(p.mp));
 function filaVenta(v, extra = [], soloLectura = false) {
   const est = soloLectura ? pastilla(v) : celdaEstado(v);
@@ -674,6 +713,7 @@ function abrirDetalle(numero) {
       el("div", {}, el("h3", { textContent: "Pagos" }),
         ...(v.pagos.length ? v.pagos.map((p) => el("p", { className: "linea", textContent: `${fecha(p.fecha)} · ${medio(p.medio)}${p.devuelto ? " · devuelto por Mercado Pago" : ""}` }, p.mp ? opMp(p.mp) : "", el("b", { textContent: plata(p.monto, v.moneda) })))
           : [el("p", { className: "sub", textContent: "Todavía no pagó nada." })]),
+        API && !aCotizar(v) ? mpEnVivo(v) : "",
         el("p", { className: "linea total-linea", textContent: "Saldo" }, el("b", { className: saldo(v) || aCotizar(v) ? "ambar" : "verde", textContent: aCotizar(v) ? "Falta el precio" : saldo(v) ? plata(saldo(v), v.moneda) : "Pagado" })),
         saldo(v) ? el("div", { className: "acciones-pago" }, el("button", { type: "button", className: "btn chico", textContent: "Registrar pago", onclick: () => abrirPago(numero) }),
           API ? el("button", { type: "button", className: "btn sec chico", textContent: "Cobrar con QR", onclick: () => abrirQr(numero) }) : "") : "")),
