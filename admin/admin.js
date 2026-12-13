@@ -633,9 +633,12 @@ $("#ventas-csv").addEventListener("click", () => {
   const d = $("#ventas-desde").value, h = $("#ventas-hasta").value;
   bajarArchivo(new Blob([aCsv(ventasAFilas(db, lista))], { type: "text/csv;charset=utf-8" }), `ventas-aukan3d${d ? "-desde-" + d : ""}${h ? "-hasta-" + h : ""}.csv`);
 });
+// V2.09: en Ventas y pedidos el encabezado ordena, igual que en Productos (Estado queda oculta y sin orden).
+const COLS_VENTAS = { numero: ["Pedido", (v) => String(v.numero)], fecha: ["@Fecha", (v) => Date.parse(v.fecha) || 0], cliente: ["Cliente", (v) => cliente(v.cliente).nombre],
+  total: ["#Total", (v) => (aCotizar(v) ? -Infinity : totalVenta(v))], saldo: ["#Saldo", (v) => saldo(v)] };
 PINTAR.ventas = () => {
-  const lista = ventasFiltradas();
-  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")], true)), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
+  const lista = ordenar("ventas", COLS_VENTAS, ventasFiltradas());
+  $("#ventas-lista").replaceChildren(tabla([...Object.keys(COLS_VENTAS).map((k) => cabezaOrden("ventas", COLS_VENTAS, k)), "Estado", "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")], true)), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
 };
 
 // Hoja del pedido para imprimir (o guardar como PDF), en A4 o en ticket de 80 mm. Se arma en #imprimir y el CSS de
@@ -2050,31 +2053,34 @@ function filaEditable(p) {
       el("input", { type: "checkbox", className: "en-linea", checked: !!p.activo, ariaLabel: `Visible en la tienda: ${p.nombre}`, onchange: (e) => cambiarEnLinea(p.id, { activo: e.target.checked }) }), "Visible")),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ficha", onclick: () => abrirProducto(p) }), borrarFila("productos", p))));
 }
-// Ordenar tocando el encabezado: números de mayor a menor y textos de la A a la Z; otro toque invierte.
-let ordenProd = null; // { k, dir: 1 | -1 }
+// Ordenar tocando el encabezado: números de mayor a menor, fechas de la más nueva a la más vieja y textos de la A a la Z; otro toque invierte.
+// Columnas: { clave: [título, valor] }; "#" adelante = número, "@" = fecha. Sirve para Productos y para Ventas y pedidos (V2.09).
+const orden = {}; // por lista: { k, dir: 1 | -1 }
 const estadoTienda = (p) => (p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto");
 const COLS_PROD = { nombre: ["Producto", (p) => p.nombre], categoria: ["Categoría", (p) => `${p.categoria} ${p.subcategoria || ""}`], costo: ["#Costo", (p) => p.costo || 0],
   precio: ["#Precio", (p) => p.precio || 0], ganancia: ["#Ganancia", (p) => gananciaPct(p) ?? -Infinity], stock: ["#Stock", (p) => p.stock || 0], tienda: ["Tienda", estadoTienda] };
-function cabezaOrden(k) {
-  const [t] = COLS_PROD[k], num = t.startsWith("#"), nombre = t.replace(/^#/, ""), activo = ordenProd?.k === k;
-  const sig = activo ? -ordenProd.dir : num ? -1 : 1;
-  return el("th", { className: num ? "num" : "", ariaSort: activo ? (ordenProd.dir > 0 ? "ascending" : "descending") : "none" },
-    el("button", { type: "button", className: "orden" + (activo ? " activo" : ""), ariaLabel: `Ordenar por ${nombre}, ${num ? (sig < 0 ? "de mayor a menor" : "de menor a mayor") : sig > 0 ? "de la A a la Z" : "de la Z a la A"}`,
-      onclick: () => { ordenProd = { k, dir: sig }; PINTAR.productos(); } }, nombre, el("span", { ariaHidden: "true", textContent: activo ? (ordenProd.dir > 0 ? " ↑" : " ↓") : " ↕" })));
+function cabezaOrden(lista, cols, k) {
+  const [t] = cols[k], tipo = t[0] === "#" ? "num" : t[0] === "@" ? "fecha" : "", nombre = t.replace(/^[#@]/, ""), o = orden[lista], activo = o?.k === k;
+  const sig = activo ? -o.dir : tipo ? -1 : 1;
+  const como = tipo === "num" ? (sig < 0 ? "de mayor a menor" : "de menor a mayor") : tipo === "fecha" ? (sig < 0 ? "de la más nueva a la más vieja" : "de la más vieja a la más nueva") : sig > 0 ? "de la A a la Z" : "de la Z a la A";
+  return el("th", { className: tipo === "num" ? "num" : "", ariaSort: activo ? (o.dir > 0 ? "ascending" : "descending") : "none" },
+    el("button", { type: "button", className: "orden" + (activo ? " activo" : ""), ariaLabel: `Ordenar por ${nombre}, ${como}`,
+      onclick: () => { orden[lista] = { k, dir: sig }; PINTAR[lista](); } }, nombre, el("span", { ariaHidden: "true", textContent: activo ? (o.dir > 0 ? " ↑" : " ↓") : " ↕" })));
 }
-function ordenarProductos(lista) {
-  if (!ordenProd) return lista;
-  const val = COLS_PROD[ordenProd.k][1];
-  return lista.sort((a, b) => { const x = val(a), y = val(b); return ordenProd.dir * (typeof x === "number" ? x - y : normalizar(x).localeCompare(normalizar(y))); });
+function ordenar(lista, cols, filas) {
+  const o = orden[lista];
+  if (!o) return filas;
+  const val = cols[o.k][1];
+  return filas.sort((a, b) => { const x = val(a), y = val(b); return o.dir * (typeof x === "number" ? (x > y) - (x < y) : normalizar(x).localeCompare(normalizar(y), "es", { numeric: true })); });
 }
 PINTAR.productos = () => {
   opcionesFiltroCat();
-  const lista = listaProductos = ordenarProductos(filtrarProductos());
+  const lista = listaProductos = ordenar("productos", COLS_PROD, filtrarProductos());
   const mostrar = lista.slice(0, 60); // shortcut: muestra 60 por vez; paginar si el catálogo pasa de unos cientos
   const todos = el("input", { type: "checkbox", id: "sel-todos", ariaLabel: `Marcar los ${lista.length} productos de este filtro`, title: "Marcar todos los del filtro",
     onchange: (e) => { for (const p of lista) e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); PINTAR.productos(); } });
   $("#prod-lista").replaceChildren(editando ? el("p", { className: "sub chico", textContent: "Modo edición: cada cambio se guarda solo al salir del campo y queda en la Auditoría. Tocá la foto para cambiarla." }) : "",
-    tabla([todos, "", ...Object.keys(COLS_PROD).map(cabezaOrden), ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
+    tabla([todos, "", ...Object.keys(COLS_PROD).map((k) => cabezaOrden("productos", COLS_PROD, k)), ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
     marcaFila(p),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
     td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }),
