@@ -1014,3 +1014,6 @@ legend { padding: 0 6px; font-weight: 600; }
 .mp-vivo { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .mp-vivo .pill { align-self: center; }
 .mp-motivo { margin: -2px 0 4px; text-align: right; }
+/* V2.08: aviso de pago aprobado con la identidad de Mercado Pago (celeste #009EE3) */
+.aviso.aviso-mp { background: #009ee3; color: #fff; font-weight: 600; box-shadow: 0 10px 30px rgb(0 158 227 / .35); }
+.marca-mp { background: #fff; color: #009ee3; font-weight: 800; font-size: 12px; letter-spacing: .02em; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }

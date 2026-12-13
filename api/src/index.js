@@ -636,7 +636,7 @@ async function anotarPagoMp(env, numero, x) {
     .bind(Date.now(), String(v.cliente)).run();
   if (avanza) enSegundoPlano(env, avisarPush(env, v));
   // V2.08: aviso al celular de todo el equipo (como "Tarea nueva"), aunque el panel esté cerrado.
-  enSegundoPlano(env, enviarPush(env, "numero LIKE 'panel:%'", [], { titulo: "Aukan3D · Pago aprobado", texto: `Pedido N° ${v.numero}: Mercado Pago aprobó $ ${monto}.`,
+  enSegundoPlano(env, enviarPush(env, "numero LIKE 'panel:%'", [], { titulo: "Mercado Pago · Pago aprobado", texto: `Pedido N° ${v.numero}: Mercado Pago aprobó $ ${monto}.`,
     url: "admin/#ventas", tag: "pago-" + x.id }));
   return true;
 }

@@ -158,8 +158,8 @@ if (!API) for (const s of leerJson("aukan_suscriptores_demo", [])) if (!db.suscr
 function avisoPedidos(n) {
   if (n) notificar(n === 1 ? "Llegó 1 pedido nuevo de la tienda." : `Llegaron ${n} pedidos nuevos de la tienda.`);
 }
-function notificar(t, tag = "pedidos") {
-  avisar(t);
+function notificar(t, tag = "pedidos", mp = false) {
+  avisar(t, null, mp);
   // En otra pestaña o ventana: aviso del navegador, si se dio permiso desde la campana.
   try { if (document.hidden && Notification.permission === "granted") new Notification("Aukan3D", { body: t, icon: "../logo.webp", tag }); } catch { /* sin notificaciones */ }
 }
@@ -172,7 +172,7 @@ function avisoTareas(antes) {
 const pagosMp = () => new Set(db.ventas.flatMap((v) => v.pagos.filter((p) => p.mp).map((p) => p.mp)));
 function avisoPagosMp(antes) {
   for (const v of db.ventas) for (const p of v.pagos) if (p.mp && !antes.has(p.mp))
-    notificar(`Pedido N° ${v.numero}: Mercado Pago confirmó el pago de ${plata(p.monto, v.moneda)}.`, "pago-" + p.mp);
+    notificar(`Pago aprobado · Pedido N° ${v.numero} · ${plata(p.monto, v.moneda)}`, "pago-" + p.mp, true);
 }
 
 // Servidor: cada guardar() manda solo lo cambiado; cada 20 s se trae lo nuevo (pedidos web, otros dispositivos).
@@ -337,11 +337,13 @@ function mostrarAviso(si) {
 }
 // Si se cierra la ventana donde quedó el aviso (p. ej. Categorías, que avisa y después cierra), el aviso pasa afuera y se sigue viendo con su Deshacer.
 document.addEventListener("close", (e) => { if (e.target.contains?.($("#aviso"))) ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append($("#aviso")); }, true);
-function avisar(t, deshacer) {
-  $("#aviso").replaceChildren(t, deshacer ? el("button", { type: "button", className: "link", textContent: "Deshacer", onclick: () => { deshacer(); guardar(); repintar(); mostrarAviso(false); } }) : "");
+// mp: cartel con los colores de Mercado Pago, para distinguir un cobro aprobado de los demás avisos (V2.08).
+function avisar(t, deshacer, mp = false) {
+  $("#aviso").classList.toggle("aviso-mp", mp);
+  $("#aviso").replaceChildren(mp ? el("span", { className: "marca-mp", textContent: "Mercado Pago" }) : "", t, deshacer ? el("button", { type: "button", className: "link", textContent: "Deshacer", onclick: () => { deshacer(); guardar(); repintar(); mostrarAviso(false); } }) : "");
   mostrarAviso(true);
   clearTimeout(avisoT);
-  avisoT = setTimeout(() => mostrarAviso(false), deshacer ? 10000 : 3500); // Deshacer: 10 s (V1.45)
+  avisoT = setTimeout(() => mostrarAviso(false), deshacer ? 10000 : mp ? 6000 : 3500); // Deshacer: 10 s (V1.45)
 }
 
 // --- Navegación ---
