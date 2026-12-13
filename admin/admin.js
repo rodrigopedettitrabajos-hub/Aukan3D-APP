@@ -525,9 +525,58 @@ function barras(filas) { // filas: [[etiqueta, valor, texto]]
 }
 function tabla(cabeza, filas, vacio, clase = "") {
   if (!filas.length) return el("p", { className: "vacio caja", textContent: vacio });
-  return el("div", { className: "tabla-caja" }, el("table", { className: "tabla " + clase },
+  const t = el("table", { className: "tabla " + clase },
     el("thead", {}, el("tr", {}, ...cabeza.map((c) => typeof c === "string" ? el("th", { textContent: c.replace(/^#/, ""), className: c.startsWith("#") ? "num" : "" }) : c.tagName === "TH" ? c : el("th", {}, c)))),
-    el("tbody", {}, ...filas)));
+    el("tbody", {}, ...filas));
+  ordenable(t, cabeza, clase + "|" + cabeza.filter((c) => typeof c === "string").join("|"));
+  return el("div", { className: "tabla-caja" }, t);
+}
+// V2.09, norma de Rodrigo: toda tabla con datos se ordena tocando el encabezado (↕, otro toque invierte), como Productos.
+// Ordena las filas ya armadas por lo que se lee en la celda: fechas (dd/mm/aaaa [hh:mm]), números ($ 1.234, N° 12, 5 %) o texto.
+// No cuenta el texto chico de abajo (<small>) ni los botones; una columna de solo botones no se ordena. Las celdas vacías ("—") van al final.
+const ordenTablas = {}; // por tabla: { i, dir }; se mantiene al repintar
+function valorCelda(c) {
+  let t = "";
+  const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) if (!n.parentElement.closest("small, select, option, .btn")) t += n.textContent;
+  t = t.replace(/\s+/g, " ").trim();
+  const campo = !t && c.querySelector("input:not([type=checkbox]):not([type=file]), select"); // celda que se edita en la fila: vale lo que tiene
+  if (campo) t = campo.tagName === "SELECT" ? campo.selectedOptions[0]?.textContent.trim() || "" : campo.value.trim();
+  if (!t || t === "—" || t === "-") return null;
+  const f = t.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\D{1,3}(\d{1,2}):(\d{2}))?/);
+  if (f) return +(f[3] + f[2] + f[1] + (f[4] || "0").padStart(2, "0") + (f[5] || "00"));
+  const n = t.match(/^(?:\$|USD|N°|#)?\s*(-?\d[\d.]*(?:,\d+)?)(?:\s?[%a-záéíóúñ./ ]*)(?: · .*)?$/i); // con unidad atrás: "5 %", "0,5 kg", "$ 900 / kg", "4 unidades"; "$ 400 · USD 70" vale 400
+  return n ? +n[1].replace(/\./g, "").replace(",", ".") : normalizar(t);
+}
+function ordenable(t, cabeza, clave) {
+  const filas = [...t.tBodies[0].rows];
+  if (filas.some((r) => r.cells.length !== cabeza.length)) return; // filas raras (celdas unidas): se deja como viene
+  const vals = filas.map((r) => [...r.cells].map(valorCelda)), ths = [...t.tHead.rows[0].cells], botones = [];
+  const aplicar = () => {
+    const o = ordenTablas[clave];
+    for (const [i, b] of botones) {
+      const activo = o?.i === i;
+      b.classList.toggle("activo", activo); b.lastChild.textContent = activo ? (o.dir > 0 ? " ↑" : " ↓") : " ↕";
+      ths[i].ariaSort = activo ? (o.dir > 0 ? "ascending" : "descending") : "none";
+    }
+    if (!o) return;
+    const idx = filas.map((_, k) => k).sort((a, b) => {
+      const x = vals[a][o.i], y = vals[b][o.i];
+      if (x === null || y === null) return (x === null) - (y === null);
+      if (typeof x !== typeof y) return typeof x === "number" ? -1 : 1;
+      return o.dir * (typeof x === "number" ? (x > y) - (x < y) : x.localeCompare(y, "es", { numeric: true }));
+    });
+    t.tBodies[0].append(...idx.map((k) => filas[k]));
+  };
+  cabeza.forEach((c, i) => {
+    if (typeof c !== "string" || !c.replace(/^#/, "") || vals.every((v) => v[i] === null)) return;
+    const nombre = c.replace(/^#/, ""), num = vals.some((v) => typeof v[i] === "number");
+    const b = el("button", { type: "button", className: "orden", ariaLabel: `Ordenar por ${nombre}`, title: "Ordenar",
+      onclick: () => { const o = ordenTablas[clave]; ordenTablas[clave] = { i, dir: o?.i === i ? -o.dir : num ? -1 : 1 }; aplicar(); } }, nombre, el("span", { ariaHidden: "true", textContent: " ↕" }));
+    ths[i].replaceChildren(b); botones.push([i, b]);
+  });
+  if (ordenTablas[clave]?.i >= cabeza.length) delete ordenTablas[clave];
+  aplicar();
 }
 const td = (t, cls = "") => el("td", { className: cls }, t);
 // N° de operación de Mercado Pago de un pago: se toca para copiarlo y buscarlo en Mercado Pago (Actividad).
@@ -633,9 +682,12 @@ $("#ventas-csv").addEventListener("click", () => {
   const d = $("#ventas-desde").value, h = $("#ventas-hasta").value;
   bajarArchivo(new Blob([aCsv(ventasAFilas(db, lista))], { type: "text/csv;charset=utf-8" }), `ventas-aukan3d${d ? "-desde-" + d : ""}${h ? "-hasta-" + h : ""}.csv`);
 });
+// V2.09: en Ventas y pedidos el encabezado ordena, igual que en Productos (Estado queda oculta y sin orden).
+const COLS_VENTAS = { numero: ["Pedido", (v) => String(v.numero)], fecha: ["@Fecha", (v) => Date.parse(v.fecha) || 0], cliente: ["Cliente", (v) => cliente(v.cliente).nombre],
+  total: ["#Total", (v) => (aCotizar(v) ? -Infinity : totalVenta(v))], saldo: ["#Saldo", (v) => saldo(v)] };
 PINTAR.ventas = () => {
-  const lista = ventasFiltradas();
-  $("#ventas-lista").replaceChildren(tabla([...CAB_VENTAS, "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")], true)), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
+  const lista = ordenar("ventas", COLS_VENTAS, ventasFiltradas());
+  $("#ventas-lista").replaceChildren(tabla([...Object.keys(COLS_VENTAS).map((k) => cabezaOrden("ventas", COLS_VENTAS, k)), "Estado", "#Comprobante", ""], lista.map((v) => filaVenta(v, [celdaComprobante(v), td(accionesPedido(v), "num")], true)), "No hay ventas con esos filtros.", "t-ventas t-ventas-acc"));
 };
 
 // Hoja del pedido para imprimir (o guardar como PDF), en A4 o en ticket de 80 mm. Se arma en #imprimir y el CSS de
@@ -2050,31 +2102,34 @@ function filaEditable(p) {
       el("input", { type: "checkbox", className: "en-linea", checked: !!p.activo, ariaLabel: `Visible en la tienda: ${p.nombre}`, onchange: (e) => cambiarEnLinea(p.id, { activo: e.target.checked }) }), "Visible")),
     td(el("span", { className: "acciones" }, el("button", { type: "button", className: "btn sec chico", textContent: "Ficha", onclick: () => abrirProducto(p) }), borrarFila("productos", p))));
 }
-// Ordenar tocando el encabezado: números de mayor a menor y textos de la A a la Z; otro toque invierte.
-let ordenProd = null; // { k, dir: 1 | -1 }
+// Ordenar tocando el encabezado: números de mayor a menor, fechas de la más nueva a la más vieja y textos de la A a la Z; otro toque invierte.
+// Columnas: { clave: [título, valor] }; "#" adelante = número, "@" = fecha. Sirve para Productos y para Ventas y pedidos (V2.09).
+const orden = {}; // por lista: { k, dir: 1 | -1 }
 const estadoTienda = (p) => (p.descatalogado ? "Descatalogado" : p.activo ? "Visible" : "Oculto");
 const COLS_PROD = { nombre: ["Producto", (p) => p.nombre], categoria: ["Categoría", (p) => `${p.categoria} ${p.subcategoria || ""}`], costo: ["#Costo", (p) => p.costo || 0],
   precio: ["#Precio", (p) => p.precio || 0], ganancia: ["#Ganancia", (p) => gananciaPct(p) ?? -Infinity], stock: ["#Stock", (p) => p.stock || 0], tienda: ["Tienda", estadoTienda] };
-function cabezaOrden(k) {
-  const [t] = COLS_PROD[k], num = t.startsWith("#"), nombre = t.replace(/^#/, ""), activo = ordenProd?.k === k;
-  const sig = activo ? -ordenProd.dir : num ? -1 : 1;
-  return el("th", { className: num ? "num" : "", ariaSort: activo ? (ordenProd.dir > 0 ? "ascending" : "descending") : "none" },
-    el("button", { type: "button", className: "orden" + (activo ? " activo" : ""), ariaLabel: `Ordenar por ${nombre}, ${num ? (sig < 0 ? "de mayor a menor" : "de menor a mayor") : sig > 0 ? "de la A a la Z" : "de la Z a la A"}`,
-      onclick: () => { ordenProd = { k, dir: sig }; PINTAR.productos(); } }, nombre, el("span", { ariaHidden: "true", textContent: activo ? (ordenProd.dir > 0 ? " ↑" : " ↓") : " ↕" })));
+function cabezaOrden(lista, cols, k) {
+  const [t] = cols[k], tipo = t[0] === "#" ? "num" : t[0] === "@" ? "fecha" : "", nombre = t.replace(/^[#@]/, ""), o = orden[lista], activo = o?.k === k;
+  const sig = activo ? -o.dir : tipo ? -1 : 1;
+  const como = tipo === "num" ? (sig < 0 ? "de mayor a menor" : "de menor a mayor") : tipo === "fecha" ? (sig < 0 ? "de la más nueva a la más vieja" : "de la más vieja a la más nueva") : sig > 0 ? "de la A a la Z" : "de la Z a la A";
+  return el("th", { className: tipo === "num" ? "num" : "", ariaSort: activo ? (o.dir > 0 ? "ascending" : "descending") : "none" },
+    el("button", { type: "button", className: "orden" + (activo ? " activo" : ""), ariaLabel: `Ordenar por ${nombre}, ${como}`,
+      onclick: () => { orden[lista] = { k, dir: sig }; PINTAR[lista](); } }, nombre, el("span", { ariaHidden: "true", textContent: activo ? (o.dir > 0 ? " ↑" : " ↓") : " ↕" })));
 }
-function ordenarProductos(lista) {
-  if (!ordenProd) return lista;
-  const val = COLS_PROD[ordenProd.k][1];
-  return lista.sort((a, b) => { const x = val(a), y = val(b); return ordenProd.dir * (typeof x === "number" ? x - y : normalizar(x).localeCompare(normalizar(y))); });
+function ordenar(lista, cols, filas) {
+  const o = orden[lista];
+  if (!o) return filas;
+  const val = cols[o.k][1];
+  return filas.sort((a, b) => { const x = val(a), y = val(b); return o.dir * (typeof x === "number" ? (x > y) - (x < y) : normalizar(x).localeCompare(normalizar(y), "es", { numeric: true })); });
 }
 PINTAR.productos = () => {
   opcionesFiltroCat();
-  const lista = listaProductos = ordenarProductos(filtrarProductos());
+  const lista = listaProductos = ordenar("productos", COLS_PROD, filtrarProductos());
   const mostrar = lista.slice(0, 60); // shortcut: muestra 60 por vez; paginar si el catálogo pasa de unos cientos
   const todos = el("input", { type: "checkbox", id: "sel-todos", ariaLabel: `Marcar los ${lista.length} productos de este filtro`, title: "Marcar todos los del filtro",
     onchange: (e) => { for (const p of lista) e.target.checked ? seleccion.add(p.id) : seleccion.delete(p.id); PINTAR.productos(); } });
   $("#prod-lista").replaceChildren(editando ? el("p", { className: "sub chico", textContent: "Modo edición: cada cambio se guarda solo al salir del campo y queda en la Auditoría. Tocá la foto para cambiarla." }) : "",
-    tabla([todos, "", ...Object.keys(COLS_PROD).map(cabezaOrden), ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
+    tabla([todos, "", ...Object.keys(COLS_PROD).map((k) => cabezaOrden("productos", COLS_PROD, k)), ""], mostrar.map((p) => editando ? filaEditable(p) : el("tr", { className: seleccion.has(p.id) ? "marcado" : "" },
     marcaFila(p),
     td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
     td(el("span", {}, el("b", { textContent: p.nombre }), el("small", { textContent: [p.subcategoria, p.tamano, p.material].filter(Boolean).join(" · ") || "Sin tamaño ni material" }),
