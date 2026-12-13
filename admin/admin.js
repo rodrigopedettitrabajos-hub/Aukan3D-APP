@@ -333,7 +333,23 @@ let avisoT;
 function mostrarAviso(si) {
   const a = $("#aviso");
   if (si) ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(a);
-  a.hidden = !si;
+  a.hidden = !si; a.style.translate = a.style.opacity = "";
+}
+// V2.08: el aviso se cierra deslizándolo hacia cualquier lado (más de 60 px); si se suelta antes, vuelve a su lugar.
+{
+  const a = $("#aviso"); let ini = null;
+  a.addEventListener("pointerdown", (e) => { if (!e.target.closest("button, a")) { ini = [e.clientX, e.clientY]; a.setPointerCapture(e.pointerId); } });
+  a.addEventListener("pointermove", (e) => {
+    if (!ini) return;
+    const dx = e.clientX - ini[0], dy = e.clientY - ini[1];
+    a.style.translate = `${dx}px ${dy}px`; a.style.opacity = String(Math.max(1 - Math.hypot(dx, dy) / 200, .3));
+  });
+  const soltar = (e) => {
+    if (!ini) return;
+    const lejos = Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) > 60; ini = null;
+    if (lejos) { clearTimeout(avisoT); mostrarAviso(false); } else a.style.translate = a.style.opacity = "";
+  };
+  a.addEventListener("pointerup", soltar); a.addEventListener("pointercancel", soltar);
 }
 // Si se cierra la ventana donde quedó el aviso (p. ej. Categorías, que avisa y después cierra), el aviso pasa afuera y se sigue viendo con su Deshacer.
 document.addEventListener("close", (e) => { if (e.target.contains?.($("#aviso"))) ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append($("#aviso")); }, true);

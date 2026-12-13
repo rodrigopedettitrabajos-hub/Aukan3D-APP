@@ -1017,3 +1017,5 @@ legend { padding: 0 6px; font-weight: 600; }
 /* V2.08: aviso de pago aprobado con la identidad de Mercado Pago (celeste #009EE3) */
 .aviso.aviso-mp { background: #009ee3; color: #fff; font-weight: 600; box-shadow: 0 10px 30px rgb(0 158 227 / .35); }
 .marca-mp { background: #fff; color: #009ee3; font-weight: 800; font-size: 12px; letter-spacing: .02em; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+/* V2.08: se desliza para cerrarlo */
+.aviso { touch-action: none; cursor: grab; user-select: none; }
