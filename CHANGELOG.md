@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.10 · 2026-12-15
+- **Modo feria, botones de "Cómo paga" parejos:** los cuatro medios de pago (Efectivo, Transferencia BROU, Mercado Pago, Tarjeta) quedan del mismo ancho y alto, alineados en dos columnas y siempre dentro del recuadro, estén elegidos o no, en computadora y celular. Antes el elegido se agrandaba y podía salirse por la derecha. Si un nombre no entra en una línea, pasa a dos.
+
 ## V2.09 · 2026-12-13
 - **Panel, ordenar cualquier tabla tocando el encabezado (norma general):** todas las tablas con datos del panel se ordenan tocando el título de la columna, igual que Productos (flechita ↕): Ventas y pedidos, Panel principal, Tareas, Reparto, Stock, Clientes, Distribuidores, Materiales, Proveedores, Gastos, Cuentas pendientes, Eventos, Feria, Estadísticas, Usuarios y comisiones, Accesos, Auditoría, Respaldos, Mercado Pago, Novedades, Suscriptores, Códigos de descuento y Feedback. El primer toque ordena números y fechas de mayor a menor (la más nueva primero) y textos de la A a la Z; otro toque lo invierte (↑ / ↓). Las celdas vacías ("—") quedan siempre al final. El orden elegido se mantiene al cambiar filtros o al volver a la pantalla. Las columnas de solo botones no se ordenan.
 - En Ventas y pedidos, los pedidos "A cotizar" quedan al final al ordenar por Total.
