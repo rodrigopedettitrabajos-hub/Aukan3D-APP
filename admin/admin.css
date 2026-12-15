@@ -363,8 +363,9 @@ legend { padding: 0 6px; font-weight: 600; }
 .pos-desc-linea:empty { display: none; }
 .pos-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-family: Oswald, sans-serif; font-size: 18px; }
 .pos-total b { font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pos-medios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pos-medios .chip { border-radius: 10px; min-height: 44px; }
+.pos-medios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; } /* V2.10: columnas y filas parejas, el elegido no se agranda ni se sale */
+.pos-medios .chip { border-radius: 10px; min-height: 44px; min-width: 0; width: 100%; justify-content: flex-start; gap: 6px; padding: 6px 10px; font-size: 13px; line-height: 1.25; hyphens: auto; overflow-wrap: break-word; }
+.pos-medios .chip svg { flex: none; }
 .pos-medios .chip[aria-pressed="true"] { background: var(--brand-ink); border-color: var(--brand-ink); color: var(--on-brand); font-weight: 600; }
 .pos-efectivo { display: grid; gap: 8px; }
 .pos-efectivo .atajos { margin: 0; }
