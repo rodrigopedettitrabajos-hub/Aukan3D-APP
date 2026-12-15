@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.11 · 2026-12-15
+- **Panel > Stock, Generar inventario:** botón nuevo, separado de los de la planilla por una línea, para contar sin imprimir ni importar. Al tocarlo la tabla muestra todos los productos con la columna **Contado**: escribís lo que hay de cada uno (Enter pasa al siguiente) y la fila se pinta de verde con la diferencia. Lo que dejás vacío no cambia. Arriba se ve cuántos productos cambian y **Guardar inventario** actualiza todo junto, con Deshacer en el aviso. Lo escrito no se pierde al buscar o filtrar; si salís sin guardar, pregunta antes de descartarlo.
+
 ## V2.10 · 2026-12-15
 - **Modo feria, botones de "Cómo paga" parejos:** los cuatro medios de pago (Efectivo, Transferencia BROU, Mercado Pago, Tarjeta) quedan del mismo ancho y alto, alineados en dos columnas y siempre dentro del recuadro, estén elegidos o no, en computadora y celular. Antes el elegido se agrandaba y podía salirse por la derecha. Si un nombre no entra en una línea, pasa a dos.
 
