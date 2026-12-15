@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.png?v=2.09">
-  <link rel="stylesheet" href="admin.css?v=2.09">
-  <script src="../tema.js?v=2.09"></script>
+  <link rel="icon" href="../favicon.png?v=2.11">
+  <link rel="stylesheet" href="admin.css?v=2.11">
+  <script src="../tema.js?v=2.11"></script>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -226,7 +226,14 @@
 
       <section id="v-stock" class="vista" hidden>
         <div class="cabeza"><div><p class="eyebrow">Catálogo</p><h1>Stock</h1><p class="sub">Lo que tenés hecho y listo para entregar, valorizado al costo y a precio de venta. Sin stock, el producto se imprime a pedido.</p></div>
-          <div class="botones"><button class="btn" type="button" id="inv-imprimir">Imprimir planilla</button><button class="btn sec" type="button" id="inv-subir">Importar inventario</button><button class="btn sec" type="button" id="inv-excel">Planilla de stock a Excel</button></div></div>
+          <div class="botones grupos-btn">
+            <div class="grupo-btn" role="group" aria-label="Contar"><button class="btn" type="button" id="inv-generar" aria-pressed="false">Generar inventario</button></div>
+            <div class="grupo-btn" role="group" aria-label="Planilla"><button class="btn sec" type="button" id="inv-imprimir">Imprimir planilla</button><button class="btn sec" type="button" id="inv-subir">Importar inventario</button><button class="btn sec" type="button" id="inv-excel">Planilla de stock a Excel</button></div>
+          </div></div>
+        <div class="barra-sel caja" id="inv-barra" hidden>
+          <span><strong id="inv-n" aria-live="polite"></strong><small class="sub chico" id="inv-pista">Escribí en Contado lo que hay de cada producto (Enter pasa al siguiente). Lo que dejes vacío no cambia.</small></span>
+          <span class="acciones"><button class="btn chico" type="button" id="inv-guardar">Guardar inventario</button><button class="btn sec chico" type="button" id="inv-cancelar">Cancelar</button></span>
+        </div>
         <div class="kpis" id="inv-kpis"></div>
         <div id="avisos-stock"></div>
         <div class="filtros">
@@ -236,7 +243,7 @@
           <select id="stock-filtro" aria-label="Stock"><option value="con">Con stock</option><option value="">Todos</option><option value="sin">Sin stock (a pedido)</option><option value="bajo">Bajo el mínimo</option></select>
         </div>
         <div id="stock-lista"></div>
-        <p class="sub chico">Mínimo: cuántos querés tener hechos. Si hay menos, el producto se marca y aparece un aviso en el panel principal. Para contar: bajá o imprimí la planilla, anotá lo que hay en la columna Nuevo stock (en amarillo) y subila con "Importar inventario". El stock se actualiza solo.</p>
+        <p class="sub chico">Mínimo: cuántos querés tener hechos. Si hay menos, el producto se marca y aparece un aviso en el panel principal. Para contar: tocá "Generar inventario", escribí lo que contaste de cada producto y guardá todo junto. También podés bajar o imprimir la planilla, anotar lo que hay en la columna Nuevo stock (en amarillo) y subirla con "Importar inventario".</p>
       </section>
 
       <section id="v-cupones" class="vista" hidden>
@@ -1141,12 +1148,12 @@
 <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
 
 <section id="imprimir" aria-hidden="true"></section>
-<script src="../config.js?v=2.09"></script>
-<script src="../productos.js?v=2.09"></script>
-<script src="../catalogo.js?v=2.09"></script>
-<script src="datos.js?v=2.09"></script>
-<script src="excel.js?v=2.09"></script>
-<script src="ayuda.js?v=2.09"></script>
-<script src="admin.js?v=2.09"></script>
+<script src="../config.js?v=2.11"></script>
+<script src="../productos.js?v=2.11"></script>
+<script src="../catalogo.js?v=2.11"></script>
+<script src="datos.js?v=2.11"></script>
+<script src="excel.js?v=2.11"></script>
+<script src="ayuda.js?v=2.11"></script>
+<script src="admin.js?v=2.11"></script>
 </body>
 </html>

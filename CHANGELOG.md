@@ -2,6 +2,9 @@
 
 Versiones `V0.XX` mientras la app está en desarrollo. Cada entrega sube el número, actualiza `version` en `config.js` y el `?v=` de los archivos en `index.html` (para que el navegador no use copias viejas).
 
+## V2.11 · 2026-12-15
+- **Panel > Stock, Generar inventario:** botón nuevo, separado de los de la planilla por una línea, para contar sin imprimir ni importar. Al tocarlo la tabla muestra todos los productos con la columna **Contado**: escribís lo que hay de cada uno (Enter pasa al siguiente) y la fila se pinta de verde con la diferencia. Lo que dejás vacío no cambia. Arriba se ve cuántos productos cambian y **Guardar inventario** actualiza todo junto, con Deshacer en el aviso. Lo escrito no se pierde al buscar o filtrar; si salís sin guardar, pregunta antes de descartarlo.
+
 ## V2.09 · 2026-12-13
 - **Panel, ordenar cualquier tabla tocando el encabezado (norma general):** todas las tablas con datos del panel se ordenan tocando el título de la columna, igual que Productos (flechita ↕): Ventas y pedidos, Panel principal, Tareas, Reparto, Stock, Clientes, Distribuidores, Materiales, Proveedores, Gastos, Cuentas pendientes, Eventos, Feria, Estadísticas, Usuarios y comisiones, Accesos, Auditoría, Respaldos, Mercado Pago, Novedades, Suscriptores, Códigos de descuento y Feedback. El primer toque ordena números y fechas de mayor a menor (la más nueva primero) y textos de la A a la Z; otro toque lo invierte (↑ / ↓). Las celdas vacías ("—") quedan siempre al final. El orden elegido se mantiene al cambiar filtros o al volver a la pantalla. Las columnas de solo botones no se ordenan.
 - En Ventas y pedidos, los pedidos "A cotizar" quedan al final al ordenar por Total.

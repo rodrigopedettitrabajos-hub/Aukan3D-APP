@@ -2205,6 +2205,10 @@ fpr.addEventListener("submit", (e) => {
 });
 
 // Stock: lo que hay hecho, valorizado al costo y al precio de venta, con la planilla de conteo.
+// V2.11, Generar inventario: se cuenta en la misma tabla (columna Contado) y se guarda todo junto, sin planilla.
+// Lo escrito queda en `contando` (id → cantidad) hasta guardar o cancelar: filtrar o el refresco del servidor no lo borran.
+let contando = null;
+const miniFoto = (p) => p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" });
 for (const id of ["#stock-q", "#stock-cat", "#stock-sub", "#stock-filtro"]) $(id).addEventListener("input", () => PINTAR.stock());
 const productosStock = () => {
   const q = normalizar($("#stock-q").value.trim()), cat = $("#stock-cat").value, sub = $("#stock-sub").value, f = $("#stock-filtro").value;
@@ -2243,9 +2247,12 @@ PINTAR.stock = () => {
   $("#inv-kpis").replaceChildren(kpi("Unidades", String(t.unidades), plural(db.productos.filter((p) => vivo(p) && p.stock > 0).length, "producto")),
     kpi("Valor al costo", plata(t.costo), t.sinCosto ? `${plural(t.sinCosto, "producto")} sin costo` : "Lo que te costó"),
     kpi("Valor de venta", plata(t.venta), "A precio de la tienda"), kpi("Ganancia posible", plata(t.venta - t.costo), "Venta menos costo", "verde"));
-  const lista = productosStock(), mostrar = lista.slice(0, 60);
+  const lista = productosStock(), mostrar = contando ? lista : lista.slice(0, 60);
+  pintarBarraConteo();
+  if (contando) return $("#stock-lista").replaceChildren(tabla(["", "Producto", "Categoría", "#Stock listo", "#Contado", "#Diferencia"], mostrar.map(filaConteo),
+    "No hay productos con esos filtros.", "t-conteo"));
   $("#stock-lista").replaceChildren(tabla(["", "Producto", "Categoría", "#Costo", "#Precio", "#Stock listo", "#Mínimo", "#Valor costo", "#Valor venta"], mostrar.map((p) => el("tr", { className: bajoMinimo(p) ? "bajo" : "" },
-    td(p.foto ? el("img", { src: foto(p.foto), alt: "", width: 44, height: 44, loading: "lazy", className: "mini-foto" }) : el("span", { className: "mini-foto vacia", textContent: "3D" })),
+    td(miniFoto(p)),
     td(el("span", {}, el("b", { textContent: p.nombre }), p.subcategoria ? el("small", { textContent: p.subcategoria }) : "")), td(p.categoria),
     td(p.costo ? plata(p.costo) : "—", "num"), td(p.precio ? plata(p.precio) : "—", "num"),
     td(el("span", { className: "stock" },
@@ -2258,6 +2265,52 @@ PINTAR.stock = () => {
   $("#stock-filtro").value === "con" ? "No hay productos con stock con esos filtros. Usá + en \"Todos\" para cargar lo que tenés hecho." : "No hay productos con esos filtros.", "t-stock"),
   lista.length > mostrar.length ? el("p", { className: "sub", textContent: `Se muestran 60 de ${lista.length}. Buscá para encontrar el resto; la planilla los incluye todos.` }) : "");
 };
+// V2.11, Generar inventario: ver `contando` arriba de la pantalla Stock.
+const cambiosConteo = () => [...contando].map(([id, n]) => [productoDe(id), n]).filter(([p, n]) => p && !p._borrado && n !== (p.stock || 0));
+const dif = (n) => (n > 0 ? "+" : "") + n;
+function filaConteo(p) {
+  const n = contando.get(p.id), d = el("td", { className: "num" });
+  const marcar = (v) => { fila.classList.toggle("cambia", v != null && v !== (p.stock || 0)); d.textContent = v == null || v === (p.stock || 0) ? "—" : dif(v - (p.stock || 0)); };
+  const fila = el("tr", {}, td(miniFoto(p)), td(el("span", {}, el("b", { textContent: p.nombre }), p.subcategoria ? el("small", { textContent: p.subcategoria }) : "")), td(p.categoria),
+    td(String(p.stock || 0), "num"),
+    td(el("input", { type: "number", min: 0, step: 1, inputMode: "numeric", className: "en-linea num contado", value: n ?? "", placeholder: String(p.stock || 0), ariaLabel: `Contado de ${p.nombre}`,
+      oninput: (e) => { const v = e.target.value.trim() === "" ? null : Math.max(Math.round(+e.target.value || 0), 0);
+        v == null ? contando.delete(p.id) : contando.set(p.id, v); marcar(v); pintarBarraConteo(); },
+      onkeydown: (e) => { if (e.key !== "Enter") return; e.preventDefault(); const t = [...document.querySelectorAll("#stock-lista input.contado")]; t[t.indexOf(e.target) + 1]?.focus(); } }), "num"), d);
+  marcar(n);
+  return fila;
+}
+function pintarBarraConteo() {
+  const b = $("#inv-generar");
+  Object.assign(b, { ariaPressed: String(!!contando), textContent: contando ? "Terminar inventario" : "Generar inventario" });
+  $("#inv-barra").hidden = !contando;
+  if (!contando) return;
+  const c = cambiosConteo().length;
+  $("#inv-n").textContent = c ? `${plural(c, "producto")} con stock distinto` : "Generando inventario";
+  $("#inv-guardar").disabled = !c;
+}
+function salirConteo() { contando = null; PINTAR.stock(); }
+function cerrarConteo() {
+  const c = cambiosConteo().length;
+  if (!c) return salirConteo();
+  confirmar("¿Descartar el conteo?", `Escribiste el stock de ${plural(c, "producto")} y todavía no lo guardaste. Si salís, se pierde.`, "Descartar", salirConteo);
+}
+$("#inv-generar").addEventListener("click", () => {
+  if (contando) return cerrarConteo();
+  contando = new Map();
+  $("#stock-filtro").value = ""; // para contar hacen falta todos, también los que hoy están en 0
+  PINTAR.stock();
+  $("#stock-lista input.contado")?.focus();
+});
+$("#inv-cancelar").addEventListener("click", cerrarConteo);
+$("#inv-guardar").addEventListener("click", () => {
+  const cambios = cambiosConteo();
+  if (!cambios.length) return;
+  const antes = cambios.map(([p]) => [p, p.stock || 0]);
+  for (const [p, n] of cambios) p.stock = n;
+  guardar(); salirConteo();
+  avisar(`Inventario guardado: cambiamos el stock de ${plural(cambios.length, "producto")}.`, () => { for (const [p, n] of antes) p.stock = n; });
+});
 const bajarArchivo = (blob, nombre) => { const url = URL.createObjectURL(blob); el("a", { href: url, download: nombre }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 let modoImport = "precios"; // "stock" desde la pantalla Stock: solo cambia el stock
 $("#inv-subir").addEventListener("click", () => { modoImport = "stock"; $("#excel-input").click(); });
